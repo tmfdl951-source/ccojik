@@ -14,7 +14,7 @@
 
 <div class="app" id="app">
 
-  <!-- 글로벌 헤더 -->
+  <!-- 글로벌 헤더 (고정) -->
   <header class="app-header">
     <h1 class="app-brand">꼬직 DESK</h1>
     <div class="app-header-actions">
@@ -23,55 +23,45 @@
     </div>
   </header>
 
-  <!-- 기능 탭 -->
+  <!-- 상단 요약 (고정, 탭을 바꿔도 유지) -->
+  <section class="summary" id="summary" aria-label="오늘 요약">
+    <div class="sum-char deco" id="w-char" aria-hidden="true"></div>
+
+    <div class="sum-head">
+      <p class="sum-label" id="w-label">퇴근까지</p>
+      <p class="sum-time" id="w-time">-</p>
+      <p class="sum-label sum-money-label">오늘 번 돈<span class="tax-note" id="w-tax"></span></p>
+      <p class="sum-money"><span class="won">₩</span><span id="w-amount">0</span></p>
+    </div>
+
+    <div class="bar-wrap">
+      <div class="bar-meta">
+        <span>출근 <b id="w-start">09:00</b></span>
+        <span>퇴근 <b id="w-end">18:00</b></span>
+      </div>
+      <div class="bar" role="progressbar" aria-labelledby="w-label"
+           aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="w-bar">
+        <div class="bar-fill" id="w-fill"></div>
+        <div class="bar-dot" id="w-dot"></div>
+      </div>
+    </div>
+
+    <p class="info-row" id="w-info">-</p>
+    <p class="status-text" id="w-status">-</p>
+  </section>
+
+  <!-- 기능 탭 (고정) -->
   <nav class="app-tabs" aria-label="기능">
-    <button type="button" class="tab is-on" data-screen="home" aria-current="page">홈</button>
-    <button type="button" class="tab" data-screen="translator">회사어</button>
+    <button type="button" class="tab is-on" data-screen="translator" aria-current="page">회사어</button>
     <button type="button" class="tab" data-screen="clip">복붙</button>
     <button type="button" class="tab" data-screen="calendar">캘린더</button>
   </nav>
 
-  <main class="app-body" id="app-body">
-
-    <!-- ===== 홈 ===== -->
-    <section class="screen is-on" id="screen-home">
-      <div class="hero">
-        <div class="hero-text">
-          <p class="hero-label" id="w-label">퇴근까지</p>
-          <p class="hero-value" id="w-time">-</p>
-        </div>
-        <div class="hero-char deco" id="w-char" aria-hidden="true"></div>
-      </div>
-
-      <hr class="rule" />
-
-      <div class="home-mid">
-      <p class="money-label">오늘 번 돈<span class="tax-note" id="w-tax"></span></p>
-      <p class="money-value"><span class="won">₩</span><span id="w-amount">0</span></p>
-
-      <div class="bar-wrap">
-        <div class="bar-meta">
-          <span>출근 <b id="w-start">09:00</b></span>
-          <span>퇴근 <b id="w-end">18:00</b></span>
-        </div>
-        <div class="bar" role="progressbar" aria-labelledby="w-label"
-             aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="w-bar">
-          <div class="bar-fill" id="w-fill"></div>
-          <div class="bar-dot" id="w-dot"></div>
-        </div>
-      </div>
-      </div>
-
-      <div class="home-foot">
-        <hr class="rule" />
-        <p class="info-row" id="w-info">-</p>
-        <p class="status-text" id="w-status">-</p>
-      </div>
-    </section>
+  <!-- 하단 콘텐츠 (여기만 스크롤) -->
+  <main class="content-panel" id="content-panel">
 
     <!-- ===== 회사어 ===== -->
-    <section class="screen" id="screen-translator" hidden>
-      <h2 class="screen-title">회사어 번역기</h2>
+    <section class="screen" id="screen-translator">
       <label class="sr-only" for="tr-input">번역할 문장</label>
       <textarea id="tr-input" class="input-area" rows="3"
                 placeholder="예: 이거 왜 아직 안 했어요?"></textarea>
@@ -108,7 +98,7 @@
     <section class="screen" id="screen-clip" hidden>
       <div class="screen-head">
         <h2 class="screen-title">복붙 보관함</h2>
-        <button type="button" class="btn btn-ghost btn-sm" id="clip-add-toggle">+ 문구 추가</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="clip-add-toggle">+ 추가</button>
       </div>
 
       <div class="chips" role="group" aria-label="분류" id="chips-category"></div>

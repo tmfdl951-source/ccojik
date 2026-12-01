@@ -5,10 +5,11 @@
 
   const { $, $$, el, setText, toast, toMinutes, formatDuration, formatWon } = DESK.ui;
 
-  const SCREENS = ['home', 'translator', 'clip', 'calendar', 'theme', 'settings'];
+  // 상단 요약이 홈 역할을 하므로 별도 홈 화면은 없다
+  const SCREENS = ['translator', 'clip', 'calendar', 'theme', 'settings'];
   const TAX_LABEL = { gross: '세전', net: '세후' };
 
-  let current = 'home';
+  let current = 'translator';
   let stage = null;
   let timer = 0;
 
@@ -27,16 +28,15 @@
       else b.removeAttribute('aria-current');
     });
     $$('.hbtn').forEach((b) => b.classList.toggle('is-on', b.dataset.screen === name));
-    $('#app-body').scrollTop = 0;
+    $('#content-panel').scrollTop = 0;
 
-    if (name === 'home') renderHome();
     if (name === 'calendar') { DESK.calendar.repaint(); renderCalendarFoot(); }
     if (name === 'theme') renderThemes();
     if (name === 'settings') fillSettings();
   }
 
-  // ---- 홈 ----
-  function renderHome() {
+  // ---- 상단 요약 (항상 갱신) ----
+  function renderSummary() {
     const state = DESK.store.get();
     const now = new Date();
     const d = DESK.salary.compute(now, state);
@@ -125,7 +125,7 @@
       b.addEventListener('click', () => {
         DESK.store.update((s) => { s.salary.taxMode = key; });
         renderTaxChips();
-        renderHome();
+        renderSummary();
       });
       box.appendChild(b);
     });
@@ -172,7 +172,7 @@
     });
     DESK.calendar.repaint();
     toast('저장했어요');
-    show('home');
+    show('translator');
   }
 
   function resetAll() {
@@ -183,7 +183,7 @@
     DESK.calendar.repaint();
     fillSettings();
     toast('초기화했어요');
-    show('home');
+    show('translator');
   }
 
   // ---- 시작 ----
@@ -204,9 +204,10 @@
     $('#settings-form').addEventListener('submit', saveSettings);
     $('#reset-btn').addEventListener('click', resetAll);
 
-    show('home');
+    show('translator');
+    renderSummary();
     clearInterval(timer);
-    timer = setInterval(() => { if (current === 'home') renderHome(); }, 1000);
+    timer = setInterval(renderSummary, 1000);
   }
 
   if (document.readyState === 'loading') {
