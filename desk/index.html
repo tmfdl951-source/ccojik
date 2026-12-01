@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="lavender">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>꼬직 DESK</title>
+<meta name="description" content="오늘 번 돈, 회사어 번역, 복붙 문구를 한 화면에. 회사 PC에 켜두는 데스크 위젯." />
+<link rel="stylesheet" as="style" crossorigin
+  href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ===== 상단 네비게이션 ===== -->
+<header class="nav">
+  <div class="nav-inner">
+    <h1 class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
+             stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="7" width="18" height="12" rx="3.5" />
+          <path d="M8 7V5.5A1.5 1.5 0 0 1 9.5 4h5A1.5 1.5 0 0 1 16 5.5V7" />
+          <path d="M3 12h18" />
+        </svg>
+      </span>
+      꼬직 DESK
+    </h1>
+
+    <nav class="nav-menu" aria-label="주요 메뉴">
+      <button type="button" class="nav-btn is-on" data-nav="home">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 10.5 12 4l8 6.5" /><path d="M6 10v9h12v-9" />
+        </svg>
+        홈
+      </button>
+      <button type="button" class="nav-btn" data-nav="theme" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 4a8 8 0 1 0 0 16c1 0 1.6-.7 1.6-1.5 0-1.3-1-1.5-1-2.5s.8-1.5 1.8-1.5H16a4 4 0 0 0 4-4c0-3.6-3.6-6.5-8-6.5Z" />
+          <circle cx="8.5" cy="11" r="1" fill="currentColor" stroke="none" />
+          <circle cx="12" cy="8" r="1" fill="currentColor" stroke="none" />
+          <circle cx="15.5" cy="10" r="1" fill="currentColor" stroke="none" />
+        </svg>
+        꾸미기
+      </button>
+      <button type="button" class="nav-btn" data-nav="settings" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M18 6l-1.4 1.4M7.4 16.6 6 18" />
+        </svg>
+        설정
+      </button>
+    </nav>
+  </div>
+</header>
+
+<!-- ===== 메인 데스크 ===== -->
+<main class="desk" id="desk">
+
+  <div class="col-left">
+
+  <!-- 월급 체감 위젯 -->
+  <section class="card card-salary" id="w-salary" data-size="L" aria-labelledby="salary-title">
+    <div class="card-head">
+      <h2 class="card-title" id="salary-title">오늘도 버는 중 💸</h2>
+      <span class="badge" id="salary-badge">근무 중</span>
+    </div>
+
+    <div class="salary-body">
+      <div class="salary-main">
+        <p class="amount">
+          <span class="amount-unit" aria-hidden="true">₩</span><span id="amount-value">0</span>
+        </p>
+        <p class="amount-caption" id="amount-caption">지금까지 번 돈</p>
+
+        <div class="stat-row">
+          <div class="stat">
+            <span class="stat-label">퇴근까지</span>
+            <strong class="stat-value" id="stat-left">-</strong>
+          </div>
+          <div class="stat">
+            <span class="stat-label">근무시간</span>
+            <strong class="stat-value" id="stat-worked">-</strong>
+          </div>
+          <div class="stat">
+            <span class="stat-label">월급일</span>
+            <strong class="stat-value" id="stat-payday">-</strong>
+          </div>
+          <div class="stat">
+            <span class="stat-label">오늘 진행률</span>
+            <strong class="stat-value" id="stat-progress">-</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="salary-char deco" id="salary-char" aria-hidden="true"></div>
+    </div>
+
+    <div class="progress-wrap">
+      <div class="progress-meta">
+        <span>출근 <b id="label-start">09:00</b></span>
+        <span>퇴근 <b id="label-end">18:00</b></span>
+      </div>
+      <div class="progress" role="progressbar" aria-labelledby="salary-title"
+           aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress">
+        <div class="progress-fill" id="progress-fill"></div>
+        <div class="progress-dot" id="progress-dot"></div>
+      </div>
+    </div>
+
+    <p class="status-line" id="status-line">오늘도 열심히 버티는 중</p>
+  </section>
+
+  <!-- 캘린더 -->
+  <section class="card card-calendar" id="w-calendar" aria-labelledby="cal-title">
+    <div class="card-head">
+      <div class="cal-nav">
+        <button type="button" class="icon-btn" id="cal-prev" aria-label="이전 달">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l-6 6 6 6" /></svg>
+        </button>
+        <h2 class="card-title" id="cal-title">2026년 12월</h2>
+        <button type="button" class="icon-btn" id="cal-next" aria-label="다음 달">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6l6 6-6 6" /></svg>
+        </button>
+      </div>
+      <span class="leave-badge">남은 연차 <b id="leave-value">13.5</b>일</span>
+    </div>
+    <div class="cal-grid" id="cal-grid"></div>
+    <p class="cal-legend"><span class="dot-payday" aria-hidden="true"></span> 월급일</p>
+  </section>
+
+  </div>
+
+  <div class="col-right">
+
+    <!-- 회사어 번역기 -->
+    <section class="card card-translator" id="w-translator" data-size="M" aria-labelledby="tr-title">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title" id="tr-title">회사어 번역기</h2>
+          <p class="card-sub">하고 싶은 말을 상황에 맞게 바꿔드려요.</p>
+        </div>
+      </div>
+
+      <label class="sr-only" for="tr-input">번역할 문장</label>
+      <textarea id="tr-input" class="input-area" rows="3"
+                placeholder="예: 이거 왜 아직 안 했어요?"></textarea>
+      <p class="field-error" id="tr-error" hidden>먼저 문장을 입력해주세요</p>
+
+      <div class="chip-group">
+        <span class="chip-label" id="lb-relation">누구에게 보내나요?</span>
+        <div class="chips" role="group" aria-labelledby="lb-relation" id="chips-relation"></div>
+      </div>
+
+      <div class="chip-group">
+        <span class="chip-label" id="lb-intent">어떤 상황인가요?</span>
+        <div class="chips" role="group" aria-labelledby="lb-intent" id="chips-intent"></div>
+      </div>
+
+      <div class="chip-group">
+        <span class="chip-label" id="lb-tone">말투</span>
+        <div class="chips" role="group" aria-labelledby="lb-tone" id="chips-tone"></div>
+      </div>
+
+      <button type="button" class="btn btn-primary btn-block" id="tr-run">변환하기</button>
+
+      <div class="tr-results" id="tr-results">
+        <p class="empty-state">하고 싶은 말을 입력해보세요</p>
+      </div>
+
+      <div class="tr-after" id="tr-after" hidden>
+        <div class="pills">
+          <button type="button" class="pill" data-refine="soft">더 부드럽게</button>
+          <button type="button" class="pill" data-refine="short">더 짧게</button>
+          <button type="button" class="pill" data-refine="firm">더 단호하게</button>
+        </div>
+        <div class="char-note">
+          <span class="char-note-img deco" id="tr-char" aria-hidden="true"></span>
+          <span class="char-note-bubble" id="tr-comment">이 정도면 무난해요</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 복붙 보관함 -->
+    <section class="card card-clip" id="w-clipboard" data-size="M" aria-labelledby="clip-title">
+      <div class="card-head">
+        <h2 class="card-title" id="clip-title">복붙 보관함</h2>
+        <button type="button" class="btn btn-ghost btn-sm" id="clip-add-toggle">+ 문구 추가</button>
+      </div>
+
+      <div class="chips" role="group" aria-label="분류" id="chips-category"></div>
+
+      <form class="add-form" id="clip-form" hidden>
+        <label class="sr-only" for="clip-text">문구</label>
+        <input type="text" id="clip-text" class="input" placeholder="자주 쓰는 문구를 입력하세요" />
+        <div class="add-form-row">
+          <label class="sr-only" for="clip-cat">카테고리</label>
+          <select id="clip-cat" class="input select">
+            <option value="보고">보고</option>
+            <option value="메일">메일</option>
+            <option value="메신저">메신저</option>
+            <option value="일정">일정</option>
+          </select>
+          <label class="check">
+            <input type="checkbox" id="clip-fav" /> 즐겨찾기
+          </label>
+        </div>
+        <p class="field-error" id="clip-error" hidden>먼저 문장을 입력해주세요</p>
+        <div class="add-form-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="clip-cancel">취소</button>
+          <button type="submit" class="btn btn-primary btn-sm">추가</button>
+        </div>
+      </form>
+
+      <ul class="clip-list" id="clip-list"></ul>
+    </section>
+  </div>
+</main>
+
+<!-- ===== 꾸미기 패널 ===== -->
+<div class="panel-scrim" id="scrim" hidden></div>
+
+<aside class="panel" id="panel-theme" role="dialog" aria-modal="true" aria-labelledby="pt-title" hidden>
+  <div class="panel-head">
+    <h2 id="pt-title">꾸미기</h2>
+    <button type="button" class="icon-btn" data-close-panel aria-label="닫기">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
+    </button>
+  </div>
+  <div class="panel-body">
+    <section class="panel-sec">
+      <h3>테마</h3>
+      <div class="theme-grid" id="theme-grid"></div>
+    </section>
+    <section class="panel-sec">
+      <h3>캐릭터</h3>
+      <div class="char-grid" id="char-grid"></div>
+    </section>
+    <section class="panel-sec">
+      <h3>위젯 크기</h3>
+      <div class="size-rows" id="size-rows"></div>
+    </section>
+  </div>
+</aside>
+
+<!-- ===== 설정 패널 ===== -->
+<aside class="panel" id="panel-settings" role="dialog" aria-modal="true" aria-labelledby="ps-title" hidden>
+  <div class="panel-head">
+    <h2 id="ps-title">설정</h2>
+    <button type="button" class="icon-btn" data-close-panel aria-label="닫기">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
+    </button>
+  </div>
+  <div class="panel-body">
+    <form id="settings-form" class="form">
+      <label class="field">
+        <span>월급 (세전, 원)</span>
+        <input type="number" name="monthly" class="input" min="0" step="10000" required />
+      </label>
+      <div class="field-grid">
+        <label class="field"><span>출근</span><input type="time" name="start" class="input" required /></label>
+        <label class="field"><span>퇴근</span><input type="time" name="end" class="input" required /></label>
+      </div>
+      <div class="field-grid">
+        <label class="field"><span>점심 시작</span><input type="time" name="lunchStart" class="input" /></label>
+        <label class="field"><span>점심 종료</span><input type="time" name="lunchEnd" class="input" /></label>
+      </div>
+      <div class="field-grid">
+        <label class="field"><span>월급일</span><input type="number" name="payday" class="input" min="1" max="31" required /></label>
+        <label class="field"><span>월 근무일</span><input type="number" name="workDays" class="input" min="1" max="31" required /></label>
+      </div>
+      <label class="field">
+        <span>남은 연차 (일)</span>
+        <input type="number" name="leave" class="input" min="0" step="0.5" />
+      </label>
+      <p class="field-error" id="settings-error" hidden>출퇴근 시간을 확인해주세요</p>
+      <div class="form-actions">
+        <button type="button" class="btn btn-ghost" id="reset-btn">초기화</button>
+        <button type="submit" class="btn btn-primary">저장</button>
+      </div>
+    </form>
+  </div>
+</aside>
+
+<!-- ===== 초기 설정 ===== -->
+<div class="overlay" id="onboarding" role="dialog" aria-modal="true" aria-labelledby="ob-title" hidden>
+  <div class="overlay-card">
+    <div class="ob-char deco" id="ob-char" aria-hidden="true"></div>
+    <h2 id="ob-title">꼬직 DESK에 오신 걸 환영해요</h2>
+    <p class="overlay-sub">처음 한 번만 알려주시면, 오늘 번 돈을 바로 세어드릴게요.</p>
+    <form id="onboarding-form" class="form">
+      <label class="field">
+        <span>월급 (세전, 원)</span>
+        <input type="number" name="monthly" class="input" min="0" step="10000" value="3000000" required />
+      </label>
+      <div class="field-grid">
+        <label class="field"><span>출근</span><input type="time" name="start" class="input" value="09:00" required /></label>
+        <label class="field"><span>퇴근</span><input type="time" name="end" class="input" value="18:00" required /></label>
+      </div>
+      <div class="field-grid">
+        <label class="field"><span>점심 시작</span><input type="time" name="lunchStart" class="input" value="12:00" /></label>
+        <label class="field"><span>점심 종료</span><input type="time" name="lunchEnd" class="input" value="13:00" /></label>
+      </div>
+      <div class="field-grid">
+        <label class="field"><span>월급일</span><input type="number" name="payday" class="input" min="1" max="31" value="25" required /></label>
+        <label class="field"><span>월 근무일</span><input type="number" name="workDays" class="input" min="1" max="31" value="21" required /></label>
+      </div>
+      <p class="field-error" id="ob-error" hidden>출퇴근 시간을 확인해주세요</p>
+      <button type="submit" class="btn btn-primary btn-block">시작하기</button>
+    </form>
+  </div>
+</div>
+
+<!-- ===== 초기화 확인 ===== -->
+<div class="overlay" id="confirm-reset" role="dialog" aria-modal="true" aria-labelledby="cr-title" hidden>
+  <div class="overlay-card overlay-card-sm">
+    <h2 id="cr-title">정말 초기화할까요?</h2>
+    <p class="overlay-sub">저장한 설정과 복붙 문구가 모두 사라집니다.</p>
+    <div class="form-actions">
+      <button type="button" class="btn btn-ghost" id="reset-cancel">취소</button>
+      <button type="button" class="btn btn-danger" id="reset-confirm">초기화</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/ui.js"></script>
+<script src="js/store.js"></script>
+<script src="js/characters.js"></script>
+<script src="js/salary.js"></script>
+<script src="js/translator.js"></script>
+<script src="js/clipboard.js"></script>
+<script src="js/calendar.js"></script>
+<script src="js/panels.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
