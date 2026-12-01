@@ -205,7 +205,39 @@ button { font: inherit; color: inherit; border: none; background: none; cursor: 
 }
 
 .salary-char { width: 132px; flex-shrink: 0; margin-top: -4px; }
-.salary-char svg { width: 100%; height: auto; display: block; }
+
+/* ---- 캐릭터 이미지 레이어 (장식 전용) ---- */
+.char-stage {
+  display: block;
+  position: relative;
+  aspect-ratio: 1 / 1;
+  pointer-events: none;
+}
+.char-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 180ms ease;
+  pointer-events: none;
+}
+.char-layer.is-on { opacity: 1; }
+.char-base {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* 월급날 임박 오버레이: 얼굴을 가리지 않게 왼쪽 아래 모서리로 빼고
+   캐릭터와 겹쳐도 형태가 읽히도록 아주 옅은 그림자만 준다 */
+.char-overlay {
+  position: absolute;
+  left: -2%;
+  bottom: -2%;
+  width: 52%;
+  height: auto;
+  filter: drop-shadow(0 1px 2px rgba(49, 43, 58, 0.22));
+}
+.char-fallback { display: block; width: 100%; height: 100%; }
 
 .progress-wrap { margin-top: 20px; }
 .progress-meta {
@@ -335,7 +367,6 @@ button { font: inherit; color: inherit; border: none; background: none; cursor: 
 
 .char-note { display: flex; align-items: center; gap: 8px; margin-top: 13px; }
 .char-note-img { width: 42px; flex-shrink: 0; }
-.char-note-img svg { width: 100%; height: auto; display: block; }
 .char-note-bubble {
   position: relative;
   background: var(--bg-sub); border-radius: 14px;
@@ -461,17 +492,6 @@ button { font: inherit; color: inherit; border: none; background: none; cursor: 
 .theme-name { font-size: 11.5px; color: var(--sub); }
 .theme-item[aria-pressed="true"] .theme-name { color: var(--text); font-weight: 600; }
 
-.char-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
-.char-item {
-  border: 1px solid var(--border); border-radius: var(--radius-sm);
-  padding: 7px 3px; text-align: center;
-  transition: border-color 0.18s ease, transform 0.12s ease;
-}
-.char-item:hover { transform: translateY(-2px); }
-.char-item[aria-pressed="true"] { border-color: var(--accent); border-width: 2px; padding: 6px 2px; }
-.char-item svg { display: block; width: 100%; height: auto; max-width: 44px; margin: 0 auto 3px; }
-.char-name { display: block; font-size: 11px; color: var(--sub); }
-
 .size-rows { display: grid; gap: 11px; }
 .size-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .size-row span { font-size: 13.5px; }
@@ -517,7 +537,6 @@ button { font: inherit; color: inherit; border: none; background: none; cursor: 
 .overlay-sub { font-size: 13.5px; color: var(--sub); margin: 7px 0 18px; word-break: keep-all; }
 .overlay-card-sm .form-actions { justify-content: center; margin-top: 18px; }
 .ob-char { width: 76px; margin-bottom: 10px; }
-.ob-char svg { width: 100%; height: auto; display: block; }
 
 /* ===================== 토스트 ===================== */
 .toast {
@@ -564,10 +583,6 @@ button { font: inherit; color: inherit; border: none; background: none; cursor: 
   .cal-cell { height: 36px; font-size: 12.5px; border-radius: 9px; }
   .theme-grid { grid-template-columns: repeat(2, 1fr); }
   .toast { bottom: 18px; width: max-content; max-width: calc(100vw - 32px); text-align: center; }
-}
-
-@media (max-width: 380px) {
-  .char-grid { grid-template-columns: repeat(3, 1fr); }
 }
 
 /* 모션 최소화 선호 */

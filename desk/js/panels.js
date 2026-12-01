@@ -32,13 +32,6 @@
     });
   }
 
-  function applyCharacter() {
-    DESK.salary.refresh();
-    DESK.translator.repaintChar();
-    const ob = $('#ob-char');
-    if (ob) ob.innerHTML = DESK.characters.draw(DESK.store.get().character, 'happy');
-  }
-
   // ---- 꾸미기 패널 ----
   function paintThemeGrid() {
     const box = $('#theme-grid');
@@ -61,25 +54,6 @@
         DESK.store.update((s) => { s.theme = t.key; });
         applyTheme();
         paintThemeGrid();
-      });
-      box.appendChild(b);
-    });
-  }
-
-  function paintCharGrid() {
-    const box = $('#char-grid');
-    const current = DESK.store.get().character;
-    box.innerHTML = '';
-    DESK.characters.LIST.forEach((c) => {
-      const b = el('button', 'char-item');
-      b.type = 'button';
-      b.setAttribute('aria-pressed', c.key === current ? 'true' : 'false');
-      b.setAttribute('aria-label', c.name);
-      b.innerHTML = DESK.characters.draw(c.key, 'fine') + '<span class="char-name">' + c.name + '</span>';
-      b.addEventListener('click', () => {
-        DESK.store.update((s) => { s.character = c.key; });
-        applyCharacter();
-        paintCharGrid();
       });
       box.appendChild(b);
     });
@@ -175,7 +149,6 @@
     const panel = name === 'theme' ? $('#panel-theme') : $('#panel-settings');
     if (name === 'theme') {
       paintThemeGrid();
-      paintCharGrid();
       paintSizeRows();
     } else {
       fillSettings();
@@ -191,7 +164,7 @@
   // ---- 초기 설정 ----
   function showOnboarding() {
     const box = $('#onboarding');
-    $('#ob-char').innerHTML = DESK.characters.draw(DESK.store.get().character, 'happy');
+    DESK.characters.insert($('#ob-char'), 'day_off', false);
     box.hidden = false;
     const first = box.querySelector('input');
     if (first) first.focus();
@@ -253,5 +226,5 @@
     });
   }
 
-  DESK.panels = { init, showOnboarding, applyTheme, applySizes, applyCharacter, THEMES };
+  DESK.panels = { init, showOnboarding, applyTheme, applySizes, THEMES };
 })(window.DESK);

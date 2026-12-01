@@ -20,6 +20,13 @@
     weekend: '쉬는 날', before: '출근 전', work: '근무 중', lunch: '점심시간', after: '퇴근 후',
   };
 
+  // 캐릭터 상태 전환 기준 (분). 시각은 저장된 설정에서 가져오므로 하드코딩하지 않는다.
+  const COMMUTE_LEAD_MIN = 30;   // 출근 30분 전부터 commute
+  const HUNGRY_LEAD_MIN = 60;    // 점심 1시간 전부터 hungry
+  const SLEEPY_SPAN_MIN = 150;   // 점심 종료 후 2시간 30분 sleepy
+  const OFFWORK_SOON_MIN = 60;   // 퇴근 1시간 전부터 offwork_soon
+  const PAYDAY_SOON_DAYS = 3;    // 월급 D-3 ~ D-1 오버레이
+
   // 하루 실근무 분 (점심 제외)
   function dailyWorkMinutes(work) {
     const start = toMinutes(work.start);
@@ -82,20 +89,36 @@
     const earned = perMinute * worked;
     const leftMinutes = Math.max(0, end - nowMin);
 
-    let mood = 'fine';
-    if (phase === 'weekend') mood = 'happy';
-    else if (phase === 'after') mood = 'tired';
-    else if (phase === 'before') mood = 'fine';
-    else if (nowMin >= ls - 60 && nowMin < ls) mood = 'hungry';
-    else if (nowMin >= le && nowMin < le + 180) mood = 'sleepy';
-    else if (nowMin >= end - 60) mood = 'happy';
+    const activity = pickActivity({ nowMin, start, end, ls, le, weekend });
 
     let status = STATUS[phase];
     if (phase === 'work') {
       status = WORK_STATUS.find((row) => progress < row[0])[1];
     }
 
-    return { phase, mood, status, earned, worked, progress, leftMinutes, perMinute, daily };
+    const pay = paydayInfo(now, state.salary.payday);
+    // 월급날 임박(D-3 ~ D-1)에만 오버레이를 얹는다. 당일(D-0)에는 떼어낸다.
+    const modifier = pay.days >= 1 && pay.days <= PAYDAY_SOON_DAYS ? 'payday_wait' : null;
+
+    return {
+      phase, activity, modifier, status, earned, worked, progress,
+      leftMinutes, perMinute, daily, paydayDays: pay.days,
+    };
+  }
+
+  /** 저장된 출퇴근/점심 시각 기준 상대 계산. 우선순위대로 먼저 맞는 것을 쓴다. */
+  function pickActivity(t) {
+    const { nowMin, start, end, ls, le, weekend } = t;
+    const hasLunch = le > ls;
+
+    if (weekend) return 'day_off';                                   // 휴무일 최우선
+    if (nowMin >= end) return 'overtime';                            // 퇴근 이후
+    if (nowMin >= end - OFFWORK_SOON_MIN) return 'offwork_soon';     // 퇴근 1시간 전 ~ 퇴근
+    if (hasLunch && nowMin >= ls - HUNGRY_LEAD_MIN && nowMin < le) return 'hungry';
+    if (hasLunch && nowMin >= le && nowMin < le + SLEEPY_SPAN_MIN) return 'sleepy';
+    if (nowMin >= start - COMMUTE_LEAD_MIN && nowMin < start) return 'commute';
+    if (nowMin >= start) return 'working';
+    return 'before_work';
   }
 
   // ---- 렌더 ----
@@ -125,7 +148,7 @@
     rafId = requestAnimationFrame(step);
   }
 
-  let lastMood = null;
+  let charStage = null;
 
   function render(animate) {
     const state = DESK.store.get();
@@ -144,8 +167,7 @@
     setText($('#label-start'), state.work.start);
     setText($('#label-end'), state.work.end);
 
-    const pay = paydayInfo(new Date(), state.salary.payday);
-    setText($('#stat-payday'), pay.days === 0 ? '오늘!' : 'D-' + pay.days);
+    setText($('#stat-payday'), data.paydayDays === 0 ? '오늘!' : 'D-' + data.paydayDays);
 
     const pct = Math.round(data.progress * 100);
     const bar = $('#progress');
@@ -153,25 +175,23 @@
     $('#progress-dot').style.left = pct + '%';
     if (bar) bar.setAttribute('aria-valuenow', String(pct));
 
-    if (data.mood !== lastMood) {
-      lastMood = data.mood;
-      const box = $('#salary-char');
-      if (box) box.innerHTML = DESK.characters.draw(state.character, data.mood);
-    }
+    // 같은 상태면 stage 가 알아서 무시한다 (불필요한 교체 없음)
+    if (charStage) charStage.set(data.activity, data.modifier);
     return data;
   }
 
   function refresh() {
-    lastMood = null; // 캐릭터도 다시 그린다 (테마/캐릭터 변경 대응)
     render(true);
   }
 
   function init() {
     shown = 0;
+    const box = $('#salary-char');
+    if (box) charStage = DESK.characters.stage(box);
     render(true);
     clearInterval(timer);
     timer = setInterval(() => render(false), 1000);
   }
 
-  DESK.salary = { init, refresh, render, compute, dailyWorkMinutes, paydayInfo };
+  DESK.salary = { init, refresh, render, compute, dailyWorkMinutes, paydayInfo, pickActivity };
 })(window.DESK);

@@ -7,7 +7,6 @@
   const DEFAULTS = {
     onboarded: false,
     theme: 'lavender',
-    character: 'cat',
     sizes: { salary: 'L', translator: 'M', clipboard: 'M' },
     salary: { monthly: 3000000, workDays: 21, payday: 25 },
     work: { start: '09:00', end: '18:00', lunchStart: '12:00', lunchEnd: '13:00' },
