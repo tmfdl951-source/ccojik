@@ -8,7 +8,8 @@
     onboarded: false,
     theme: 'lavender',
     sizes: { salary: 'L', translator: 'M', clipboard: 'M' },
-    salary: { monthly: 3000000, workDays: 21, payday: 25 },
+    // taxMode 는 입력한 월급이 세전인지 세후인지를 기록한다 (금액 자체는 그대로 쓴다)
+    salary: { monthly: 3000000, workDays: 21, payday: 25, taxMode: 'gross' },
     work: { start: '09:00', end: '18:00', lunchStart: '12:00', lunchEnd: '13:00' },
     leave: 13.5,
     translator: { relation: '상사', intent: '확인', tone: 'soft' },

@@ -1,0 +1,242 @@
+/* 꼬직 DESK 위젯 셸 — 360x660 작은 창 하나.
+   색 토큰과 공통 컴포넌트(.chip/.btn/.input/.clip-item/.cal-* 등)는 style.css 를 그대로 쓴다. */
+
+.widget-body {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #eceaf0; /* 브라우저에서 볼 때 창처럼 보이도록 중립 바탕 */
+  font-size: 13.5px;
+}
+
+/* ---- 창 ---- */
+.app {
+  width: min(380px, 100vw);
+  height: min(660px, 100dvh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: 0 14px 40px rgba(49, 43, 58, 0.16);
+}
+
+/* ---- 헤더 ---- */
+.app-header {
+  flex: 0 0 auto;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  background: var(--card-soft);
+  border-bottom: 1px solid var(--border);
+  -webkit-app-region: drag; /* Electron 에서 창 끌기 */
+}
+.app-brand { font-size: 13.5px; font-weight: 700; letter-spacing: -0.02em; }
+.app-header-actions { display: flex; gap: 2px; -webkit-app-region: no-drag; }
+.hbtn {
+  min-height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  color: var(--sub);
+  transition: background 0.16s ease, color 0.16s ease;
+}
+.hbtn:hover { background: var(--card); color: var(--text); }
+.hbtn.is-on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+
+/* ---- 탭 ---- */
+.app-tabs {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background: var(--card-soft);
+  border-bottom: 1px solid var(--border);
+}
+.tab {
+  min-height: 36px;
+  font-size: 12.5px;
+  color: var(--sub);
+  border-bottom: 2px solid transparent;
+  transition: color 0.16s ease, border-color 0.16s ease;
+}
+.tab:hover { color: var(--text); }
+.tab.is-on { color: var(--accent); font-weight: 700; border-bottom-color: var(--accent); }
+
+/* ---- 콘텐츠 (여기만 스크롤) ---- */
+.app-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 16px 20px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--accent) 35%, transparent) transparent;
+}
+.app-body::-webkit-scrollbar { width: 6px; }
+.app-body::-webkit-scrollbar-track { background: transparent; }
+.app-body::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: 999px;
+}
+.app-body::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.screen { animation: screenIn 0.2s ease both; }
+@keyframes screenIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.screen-title { font-size: 14.5px; font-weight: 700; }
+.screen-sub { font-size: 12px; color: var(--sub); margin-top: 3px; }
+.screen-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; margin-bottom: 10px;
+}
+
+/* 얇은 구분선 — 카드를 쌓지 않고 영역만 나눈다 */
+.rule {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 14px 0;
+}
+
+/* ---- 홈 ---- */
+/* 창 높이가 고정이라, 남는 공간은 가운데로 흘리고 상태 문구는 바닥에 붙인다 */
+#screen-home {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+#screen-home .home-foot .rule { margin-bottom: 10px; }
+
+.hero { display: flex; align-items: center; gap: 10px; }
+.hero-text { flex: 1 1 auto; min-width: 0; }
+.hero-label { font-size: 12px; color: var(--sub); }
+.hero-value {
+  margin-top: 2px;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+}
+/* 캐릭터는 장식. 빼도 레이아웃이 성립한다 */
+.hero-char { width: 118px; flex: 0 0 auto; margin: -6px -4px -6px 0; }
+
+.money-label { font-size: 12px; color: var(--sub); }
+.tax-note { margin-left: 4px; font-size: 11px; }
+.money-value {
+  margin-top: 2px;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+.money-value .won { font-size: 0.55em; font-weight: 600; color: var(--sub); margin-right: 2px; }
+
+.bar-wrap { margin-top: 14px; }
+.bar-meta {
+  display: flex; justify-content: space-between;
+  font-size: 11px; color: var(--sub); margin-bottom: 6px;
+}
+.bar-meta b { font-weight: 600; color: var(--text); }
+.bar {
+  position: relative; height: 8px;
+  background: var(--card); border-radius: 999px;
+}
+.bar-fill {
+  height: 100%; width: 0;
+  background: var(--accent); border-radius: 999px;
+  transition: width 0.6s ease;
+}
+.bar-dot {
+  position: absolute; top: 50%; left: 0;
+  width: 14px; height: 14px; margin-left: -7px;
+  background: var(--card); border: 3px solid var(--accent);
+  border-radius: 50%; transform: translateY(-50%);
+  transition: left 0.6s ease;
+}
+
+.info-row { font-size: 12.5px; color: var(--sub); font-variant-numeric: tabular-nums; }
+.status-text { margin-top: 6px; font-size: 13px; color: var(--text); word-break: keep-all; }
+
+/* ---- 회사어 (작은 폭에 맞게 축소) ---- */
+#screen-translator .input-area { margin-top: 10px; min-height: 62px; font-size: 13px; }
+#screen-translator .chip-group { margin-top: 11px; }
+#screen-translator .chip-label { font-size: 11.5px; margin-bottom: 5px; }
+#screen-translator .chips { gap: 5px; }
+#screen-translator .chip { min-height: 30px; padding: 0 11px; font-size: 12px; }
+#screen-translator .btn-block { margin-top: 12px; min-height: 40px; }
+.tr-results { margin-top: 12px; display: grid; gap: 8px; }
+.tr-results .result { padding: 11px 12px; border-radius: 12px; }
+.tr-results .result-text { font-size: 13px; }
+.tr-results .result-actions { gap: 6px; margin-top: 9px; }
+.tr-results .btn-sm { min-height: 32px; padding: 0 11px; font-size: 12px; }
+.tr-after { margin-top: 12px; }
+.tr-after .pill { min-height: 30px; padding: 0 11px; font-size: 12px; }
+.tr-note {
+  margin-top: 9px; padding: 7px 11px;
+  background: var(--bg-sub); border-radius: 11px;
+  font-size: 12px; color: var(--sub);
+}
+
+/* ---- 복붙 ---- */
+#screen-clip .chips { gap: 5px; }
+#screen-clip .chip { min-height: 28px; padding: 0 10px; font-size: 11.5px; }
+#screen-clip .clip-list { margin-top: 10px; gap: 6px; }
+#screen-clip .clip-item { padding: 9px 10px; gap: 6px; border-radius: 12px; }
+#screen-clip .clip-text { font-size: 12.5px; }
+#screen-clip .clip-meta { font-size: 10.5px; }
+#screen-clip .clip-actions { gap: 2px; }
+#screen-clip .icon-btn { width: 30px; height: 30px; }
+#screen-clip .btn-sm { min-height: 30px; padding: 0 10px; font-size: 11.5px; }
+#screen-clip .add-form { padding: 11px; gap: 7px; }
+#screen-clip .input, #screen-clip .select { padding: 8px 10px; font-size: 12.5px; }
+#screen-clip .check { font-size: 12px; }
+
+/* ---- 캘린더 ---- */
+.cal-top {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; margin-bottom: 10px;
+}
+.cal-nav { display: flex; align-items: center; gap: 2px; }
+.cal-nav .screen-title { min-width: 104px; text-align: center; }
+.cal-nav .icon-btn { width: 28px; height: 28px; }
+#screen-calendar .leave-badge { padding: 4px 10px; font-size: 11.5px; }
+#screen-calendar .cal-grid { gap: 3px; }
+#screen-calendar .cal-cell { height: 34px; font-size: 12px; border-radius: 9px; }
+#screen-calendar .cal-head { font-size: 11px; padding-bottom: 4px; }
+
+/* ---- 꾸미기 ---- */
+#screen-theme .theme-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 12px; }
+#screen-theme .theme-swatch { height: 26px; }
+#screen-theme .theme-name { font-size: 11px; }
+
+/* ---- 설정 ---- */
+#screen-settings .form { gap: 10px; margin-top: 12px; }
+#screen-settings .field > span { font-size: 11.5px; }
+#screen-settings .input { padding: 9px 11px; font-size: 13px; }
+#screen-settings .field-grid { gap: 8px; }
+/* style.css 의 모바일 규칙(1열)을 위젯 폭에서는 다시 2열로 */
+@media (min-width: 346px) {
+  #screen-settings .field-grid { grid-template-columns: 1fr 1fr; }
+}
+#screen-settings .chip { min-height: 30px; padding: 0 12px; font-size: 12px; }
+#screen-settings .form-actions { margin-top: 4px; }
+
+/* ---- 좁은 창 ---- */
+@media (max-width: 345px) {
+  .app-body { padding: 14px 12px 18px; }
+  .hero-value { font-size: 25px; }
+  .money-value { font-size: 27px; }
+  .hero-char { width: 82px; }
+  #screen-calendar .cal-cell { height: 30px; font-size: 11.5px; }
+  .cal-nav .screen-title { min-width: 92px; font-size: 13.5px; }
+}

@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="lavender">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>꼬직 DESK</title>
+<meta name="description" content="퇴근까지 남은 시간, 회사어 번역, 복붙 문구를 한 창에서 쓰는 데스크톱 위젯." />
+<link rel="stylesheet" as="style" crossorigin
+  href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+<link rel="stylesheet" href="style.css" />
+<link rel="stylesheet" href="widget.css" />
+</head>
+<body class="widget-body">
+
+<div class="app" id="app">
+
+  <!-- 글로벌 헤더 -->
+  <header class="app-header">
+    <h1 class="app-brand">꼬직 DESK</h1>
+    <div class="app-header-actions">
+      <button type="button" class="hbtn" data-screen="theme">꾸미기</button>
+      <button type="button" class="hbtn" data-screen="settings">설정</button>
+    </div>
+  </header>
+
+  <!-- 기능 탭 -->
+  <nav class="app-tabs" aria-label="기능">
+    <button type="button" class="tab is-on" data-screen="home" aria-current="page">홈</button>
+    <button type="button" class="tab" data-screen="translator">회사어</button>
+    <button type="button" class="tab" data-screen="clip">복붙</button>
+    <button type="button" class="tab" data-screen="calendar">캘린더</button>
+  </nav>
+
+  <main class="app-body" id="app-body">
+
+    <!-- ===== 홈 ===== -->
+    <section class="screen is-on" id="screen-home">
+      <div class="hero">
+        <div class="hero-text">
+          <p class="hero-label" id="w-label">퇴근까지</p>
+          <p class="hero-value" id="w-time">-</p>
+        </div>
+        <div class="hero-char deco" id="w-char" aria-hidden="true"></div>
+      </div>
+
+      <hr class="rule" />
+
+      <div class="home-mid">
+      <p class="money-label">오늘 번 돈<span class="tax-note" id="w-tax"></span></p>
+      <p class="money-value"><span class="won">₩</span><span id="w-amount">0</span></p>
+
+      <div class="bar-wrap">
+        <div class="bar-meta">
+          <span>출근 <b id="w-start">09:00</b></span>
+          <span>퇴근 <b id="w-end">18:00</b></span>
+        </div>
+        <div class="bar" role="progressbar" aria-labelledby="w-label"
+             aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="w-bar">
+          <div class="bar-fill" id="w-fill"></div>
+          <div class="bar-dot" id="w-dot"></div>
+        </div>
+      </div>
+      </div>
+
+      <div class="home-foot">
+        <hr class="rule" />
+        <p class="info-row" id="w-info">-</p>
+        <p class="status-text" id="w-status">-</p>
+      </div>
+    </section>
+
+    <!-- ===== 회사어 ===== -->
+    <section class="screen" id="screen-translator" hidden>
+      <h2 class="screen-title">회사어 번역기</h2>
+      <label class="sr-only" for="tr-input">번역할 문장</label>
+      <textarea id="tr-input" class="input-area" rows="3"
+                placeholder="예: 이거 왜 아직 안 했어요?"></textarea>
+      <p class="field-error" id="tr-error" hidden>먼저 문장을 입력해주세요</p>
+
+      <div class="chip-group">
+        <span class="chip-label" id="lb-relation">누구에게 보내나요?</span>
+        <div class="chips" role="group" aria-labelledby="lb-relation" id="chips-relation"></div>
+      </div>
+      <div class="chip-group">
+        <span class="chip-label" id="lb-intent">어떤 상황인가요?</span>
+        <div class="chips" role="group" aria-labelledby="lb-intent" id="chips-intent"></div>
+      </div>
+      <div class="chip-group">
+        <span class="chip-label" id="lb-tone">말투</span>
+        <div class="chips" role="group" aria-labelledby="lb-tone" id="chips-tone"></div>
+      </div>
+
+      <button type="button" class="btn btn-primary btn-block" id="tr-run">변환하기</button>
+
+      <div class="tr-results" id="tr-results"></div>
+
+      <div class="tr-after" id="tr-after" hidden>
+        <div class="pills">
+          <button type="button" class="pill" data-refine="soft">더 부드럽게</button>
+          <button type="button" class="pill" data-refine="short">더 짧게</button>
+          <button type="button" class="pill" data-refine="firm">더 단호하게</button>
+        </div>
+        <p class="tr-note" id="tr-comment"></p>
+      </div>
+    </section>
+
+    <!-- ===== 복붙 ===== -->
+    <section class="screen" id="screen-clip" hidden>
+      <div class="screen-head">
+        <h2 class="screen-title">복붙 보관함</h2>
+        <button type="button" class="btn btn-ghost btn-sm" id="clip-add-toggle">+ 문구 추가</button>
+      </div>
+
+      <div class="chips" role="group" aria-label="분류" id="chips-category"></div>
+
+      <form class="add-form" id="clip-form" hidden>
+        <label class="sr-only" for="clip-text">문구</label>
+        <input type="text" id="clip-text" class="input" placeholder="자주 쓰는 문구" />
+        <div class="add-form-row">
+          <label class="sr-only" for="clip-cat">카테고리</label>
+          <select id="clip-cat" class="input select">
+            <option value="보고">보고</option>
+            <option value="메일">메일</option>
+            <option value="메신저">메신저</option>
+            <option value="일정">일정</option>
+          </select>
+          <label class="check"><input type="checkbox" id="clip-fav" /> 즐겨찾기</label>
+        </div>
+        <p class="field-error" id="clip-error" hidden>먼저 문장을 입력해주세요</p>
+        <div class="add-form-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="clip-cancel">취소</button>
+          <button type="submit" class="btn btn-primary btn-sm">저장</button>
+        </div>
+      </form>
+
+      <ul class="clip-list" id="clip-list"></ul>
+    </section>
+
+    <!-- ===== 캘린더 ===== -->
+    <section class="screen" id="screen-calendar" hidden>
+      <div class="cal-top">
+        <div class="cal-nav">
+          <button type="button" class="icon-btn" id="cal-prev" aria-label="이전 달">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l-6 6 6 6" /></svg>
+          </button>
+          <h2 class="screen-title" id="cal-title">2026년 12월</h2>
+          <button type="button" class="icon-btn" id="cal-next" aria-label="다음 달">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6l6 6-6 6" /></svg>
+          </button>
+        </div>
+        <span class="leave-badge">연차 <b id="leave-value">13.5</b>일</span>
+      </div>
+
+      <div class="cal-grid" id="cal-grid"></div>
+
+      <hr class="rule" />
+      <p class="info-row" id="cal-today">-</p>
+      <p class="status-text" id="cal-note">-</p>
+    </section>
+
+    <!-- ===== 꾸미기 ===== -->
+    <section class="screen" id="screen-theme" hidden>
+      <h2 class="screen-title">꾸미기</h2>
+      <p class="screen-sub">테마를 고르면 바로 적용돼요.</p>
+      <div class="theme-grid" id="theme-grid"></div>
+    </section>
+
+    <!-- ===== 설정 ===== -->
+    <section class="screen" id="screen-settings" hidden>
+      <h2 class="screen-title">설정</h2>
+      <form id="settings-form" class="form">
+        <label class="field">
+          <span>월급 (원)</span>
+          <input type="number" name="monthly" class="input" min="0" step="10000" required />
+        </label>
+        <div class="field">
+          <span>입력한 금액 기준</span>
+          <div class="chips" role="group" aria-label="세전 세후" id="chips-tax"></div>
+        </div>
+        <div class="field-grid">
+          <label class="field"><span>월 근무일</span><input type="number" name="workDays" class="input" min="1" max="31" required /></label>
+          <label class="field"><span>월급일</span><input type="number" name="payday" class="input" min="1" max="31" required /></label>
+        </div>
+        <div class="field-grid">
+          <label class="field"><span>출근</span><input type="time" name="start" class="input" required /></label>
+          <label class="field"><span>퇴근</span><input type="time" name="end" class="input" required /></label>
+        </div>
+        <div class="field-grid">
+          <label class="field"><span>점심 시작</span><input type="time" name="lunchStart" class="input" /></label>
+          <label class="field"><span>점심 종료</span><input type="time" name="lunchEnd" class="input" /></label>
+        </div>
+        <label class="field">
+          <span>남은 연차 (일)</span>
+          <input type="number" name="leave" class="input" min="0" step="0.5" />
+        </label>
+        <p class="field-error" id="settings-error" hidden>출퇴근 시간을 확인해주세요</p>
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="reset-btn">초기화</button>
+          <button type="submit" class="btn btn-primary btn-sm">저장</button>
+        </div>
+      </form>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/ui.js"></script>
+<script src="js/store.js"></script>
+<script src="js/characters.js"></script>
+<script src="js/salary.js"></script>
+<script src="js/translator.js"></script>
+<script src="js/clipboard.js"></script>
+<script src="js/calendar.js"></script>
+<script src="js/panels.js"></script>
+<script src="js/widget.js"></script>
+</body>
+</html>
