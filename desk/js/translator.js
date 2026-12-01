@@ -175,7 +175,7 @@
 
     $('#tr-after').hidden = false;
     DESK.ui.setText($('#tr-comment'), current.comment);
-    DESK.characters.insert($('#tr-char'), 'working', false);
+    DESK.characters.insert($('#tr-char'), 'working');
   }
 
   function run(shorter) {

@@ -164,7 +164,7 @@
   // ---- 초기 설정 ----
   function showOnboarding() {
     const box = $('#onboarding');
-    DESK.characters.insert($('#ob-char'), 'day_off', false);
+    DESK.characters.insert($('#ob-char'), 'day_off');
     box.hidden = false;
     const first = box.querySelector('input');
     if (first) first.focus();

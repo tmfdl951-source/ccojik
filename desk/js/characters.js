@@ -7,40 +7,45 @@
   const BASE = 'assets/characters/web/';
   const FADE_MS = 180;
 
-  // 8가지 activity -> 파일명
+  // activity -> 파일명
   const FILES = {
     before_work: 'dog-before-work',
     commute: 'dog-commute',
     working: 'dog-working',
+    working2: 'dog-working2',
     hungry: 'dog-hungry',
     sleepy: 'dog-sleepy',
     offwork_soon: 'dog-offwork-soon',
     overtime: 'dog-overtime',
     day_off: 'dog-day-off',
+    payday_before: 'dog-payday-before',
   };
-  const OVERLAY_FILE = 'dog-payday-overlay';
 
   const LABELS = {
     before_work: '출근 전인 강아지 캐릭터',
     commute: '출근 중인 강아지 캐릭터',
     working: '일하는 중인 강아지 캐릭터',
+    working2: '서류를 보는 강아지 캐릭터',
     hungry: '배고픈 강아지 캐릭터',
     sleepy: '졸린 강아지 캐릭터',
-    offwork_soon: '퇴근이 가까워 신난 강아지 캐릭터',
+    offwork_soon: '퇴근이 가까워진 강아지 캐릭터',
     overtime: '야근 중인 강아지 캐릭터',
     day_off: '쉬는 날의 강아지 캐릭터',
+    payday_before: '월급날을 기다리는 강아지 캐릭터',
   };
 
-  // 이미지가 안 뜰 때 쓰는 기존 SVG 표정 매핑
+  // 이미지가 안 뜰 때 쓰는 SVG 표정 매핑
   const FALLBACK_MOOD = {
     before_work: 'sleepy',
     commute: 'fine',
     working: 'fine',
+    working2: 'fine',
     hungry: 'hungry',
     sleepy: 'sleepy',
     offwork_soon: 'happy',
     overtime: 'tired',
     day_off: 'happy',
+    payday_before: 'tired',
   };
 
   function safe(activity) {
@@ -107,27 +112,23 @@
     img.addEventListener('error', () => {
       img.insertAdjacentHTML('afterend', fallbackSVG(root.dataset.activity));
       img.remove();
-      const ov = root.querySelector('.char-overlay');
-      if (ov) ov.remove();
     }, { once: true });
   }
 
-  function layerHTML(activity, withOverlay) {
+  function layerHTML(activity) {
     const act = safe(activity);
-    let html = imgHTML(FILES[act], 'char-base', LABELS[act]);
-    if (withOverlay) html += imgHTML(OVERLAY_FILE, 'char-overlay', '');
-    return html;
+    return imgHTML(FILES[act], 'char-base', LABELS[act]);
   }
 
   /** 정적인 자리(말풍선 옆, 초기 설정)에 한 장만 그린다. */
-  function insert(box, activity, withOverlay) {
+  function insert(box, activity) {
     if (!box) return;
     box.classList.add('char-stage');
     box.innerHTML = '';
     const layer = document.createElement('div');
     layer.className = 'char-layer is-on';
     layer.dataset.activity = safe(activity);
-    layer.innerHTML = layerHTML(activity, withOverlay);
+    layer.innerHTML = layerHTML(activity);
     box.appendChild(layer);
     wireFallback(layer);
   }
@@ -139,17 +140,15 @@
     let currentKey = null;
     let currentLayer = null;
 
-    function set(activity, modifier) {
+    function set(activity) {
       const act = safe(activity);
-      const withOverlay = modifier === 'payday_wait';
-      const key = act + '|' + (withOverlay ? '1' : '0');
-      if (key === currentKey) return;
-      currentKey = key;
+      if (act === currentKey) return;
+      currentKey = act;
 
       const layer = document.createElement('div');
       layer.className = 'char-layer';
       layer.dataset.activity = act;
-      layer.innerHTML = layerHTML(act, withOverlay);
+      layer.innerHTML = layerHTML(act);
       box.appendChild(layer);
       wireFallback(layer);
 

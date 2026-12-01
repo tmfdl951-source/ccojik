@@ -170,12 +170,22 @@ button { font: inherit; color: inherit; border: none; background: none; cursor: 
 .card-salary[data-size="S"] .amount { font-size: clamp(30px, 5vw, 38px); }
 .card-salary[data-size="M"] .amount { font-size: clamp(34px, 6vw, 48px); }
 .card-salary[data-size="L"] .amount { font-size: clamp(38px, 7vw, 60px); }
-.card-salary[data-size="S"] .salary-char { width: 92px; }
-.card-salary[data-size="M"] .salary-char { width: 116px; }
+.card-salary[data-size="S"] .salary-char { width: 140px; }
+.card-salary[data-size="M"] .salary-char { width: 175px; }
 .card[data-size="S"] .card-title { font-size: 16px; }
 
 /* ===================== 월급 위젯 ===================== */
-.salary-body { display: flex; align-items: flex-start; gap: 14px; }
+/* 월급 카드: 연보라 바탕 + 아주 옅은 테두리, 캐릭터가 주인공 */
+.card-salary {
+  background: var(--card-soft);
+  border-color: var(--border);
+}
+.card-salary .stat { background: var(--card); }
+.card-salary .badge { background: var(--card); }
+.card-salary .progress { background: var(--card); }
+.card-salary .status-line { border-top-color: var(--border); }
+
+.salary-body { display: flex; align-items: center; gap: 22px; }
 .salary-main { flex: 1; min-width: 0; }
 
 .amount {
@@ -188,8 +198,9 @@ button { font: inherit; color: inherit; border: none; background: none; cursor: 
 .amount-unit { font-size: 0.48em; font-weight: 600; color: var(--sub); }
 .amount-caption { font-size: 13px; color: var(--sub); margin-top: 6px; }
 
+/* 정보는 2x2 로 묶어 왼쪽에, 오른쪽 캐릭터 자리를 넓게 비운다 */
 .stat-row {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px; margin-top: 18px;
 }
 .stat {
@@ -204,7 +215,7 @@ button { font: inherit; color: inherit; border: none; background: none; cursor: 
   font-variant-numeric: tabular-nums; word-break: keep-all;
 }
 
-.salary-char { width: 132px; flex-shrink: 0; margin-top: -4px; }
+.salary-char { width: 210px; flex-shrink: 0; }
 
 /* ---- 캐릭터 이미지 레이어 (장식 전용) ---- */
 .char-stage {
@@ -226,16 +237,6 @@ button { font: inherit; color: inherit; border: none; background: none; cursor: 
   width: 100%;
   height: 100%;
   object-fit: contain;
-}
-/* 월급날 임박 오버레이: 얼굴을 가리지 않게 왼쪽 아래 모서리로 빼고
-   캐릭터와 겹쳐도 형태가 읽히도록 아주 옅은 그림자만 준다 */
-.char-overlay {
-  position: absolute;
-  left: -2%;
-  bottom: -2%;
-  width: 52%;
-  height: auto;
-  filter: drop-shadow(0 1px 2px rgba(49, 43, 58, 0.22));
 }
 .char-fallback { display: block; width: 100%; height: 100%; }
 
@@ -560,7 +561,7 @@ button { font: inherit; color: inherit; border: none; background: none; cursor: 
   .card-translator { order: 2; }
   .card-clip { order: 3; }
   .card-calendar { order: 4; }
-  .salary-char { width: 118px; }
+  .salary-char { width: 190px; }
 }
 
 @media (max-width: 640px) {
@@ -572,10 +573,10 @@ button { font: inherit; color: inherit; border: none; background: none; cursor: 
   .col-right { gap: 14px; }
   .card, .card[data-size="L"] { padding: 18px 16px; }
   .card[data-size="S"] { padding: 15px 14px; }
-  .stat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .salary-body { gap: 12px; }
   .salary-char,
   .card-salary[data-size="M"] .salary-char,
-  .card-salary[data-size="S"] .salary-char { width: 86px; }
+  .card-salary[data-size="S"] .salary-char { width: 125px; }
   .card-salary[data-size="L"] .amount,
   .card-salary[data-size="M"] .amount { font-size: clamp(32px, 11vw, 46px); }
   .field-grid { grid-template-columns: 1fr; }

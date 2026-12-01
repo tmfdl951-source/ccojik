@@ -25,7 +25,7 @@
   const HUNGRY_LEAD_MIN = 60;    // 점심 1시간 전부터 hungry
   const SLEEPY_SPAN_MIN = 150;   // 점심 종료 후 2시간 30분 sleepy
   const OFFWORK_SOON_MIN = 60;   // 퇴근 1시간 전부터 offwork_soon
-  const PAYDAY_SOON_DAYS = 3;    // 월급 D-3 ~ D-1 오버레이
+  const PAYDAY_SOON_DAYS = 3;    // 월급 D-3 ~ D-1 은 payday_before 캐릭터
 
   // 하루 실근무 분 (점심 제외)
   function dailyWorkMinutes(work) {
@@ -89,26 +89,24 @@
     const earned = perMinute * worked;
     const leftMinutes = Math.max(0, end - nowMin);
 
-    const activity = pickActivity({ nowMin, start, end, ls, le, weekend });
+    const pay = paydayInfo(now, state.salary.payday);
+    const paydaySoon = pay.days >= 1 && pay.days <= PAYDAY_SOON_DAYS;
+    const activity = pickActivity({ nowMin, start, end, ls, le, weekend, paydaySoon });
 
     let status = STATUS[phase];
     if (phase === 'work') {
       status = WORK_STATUS.find((row) => progress < row[0])[1];
     }
 
-    const pay = paydayInfo(now, state.salary.payday);
-    // 월급날 임박(D-3 ~ D-1)에만 오버레이를 얹는다. 당일(D-0)에는 떼어낸다.
-    const modifier = pay.days >= 1 && pay.days <= PAYDAY_SOON_DAYS ? 'payday_wait' : null;
-
     return {
-      phase, activity, modifier, status, earned, worked, progress,
+      phase, activity, status, earned, worked, progress,
       leftMinutes, perMinute, daily, paydayDays: pay.days,
     };
   }
 
   /** 저장된 출퇴근/점심 시각 기준 상대 계산. 우선순위대로 먼저 맞는 것을 쓴다. */
   function pickActivity(t) {
-    const { nowMin, start, end, ls, le, weekend } = t;
+    const { nowMin, start, end, ls, le, weekend, paydaySoon } = t;
     const hasLunch = le > ls;
 
     if (weekend) return 'day_off';                                   // 휴무일 최우선
@@ -117,8 +115,12 @@
     if (hasLunch && nowMin >= ls - HUNGRY_LEAD_MIN && nowMin < le) return 'hungry';
     if (hasLunch && nowMin >= le && nowMin < le + SLEEPY_SPAN_MIN) return 'sleepy';
     if (nowMin >= start - COMMUTE_LEAD_MIN && nowMin < start) return 'commute';
-    if (nowMin >= start) return 'working';
-    return 'before_work';
+    if (nowMin < start) return 'before_work';
+
+    // 평범한 근무 시간대. 월급날이 코앞이면 초라한 버전으로 바뀐다.
+    if (paydaySoon) return 'payday_before';
+    // 점심 전은 working, 오후는 working2 로 번갈아 보이게
+    return hasLunch && nowMin >= le ? 'working2' : 'working';
   }
 
   // ---- 렌더 ----
@@ -176,7 +178,7 @@
     if (bar) bar.setAttribute('aria-valuenow', String(pct));
 
     // 같은 상태면 stage 가 알아서 무시한다 (불필요한 교체 없음)
-    if (charStage) charStage.set(data.activity, data.modifier);
+    if (charStage) charStage.set(data.activity);
     return data;
   }
 
