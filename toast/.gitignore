@@ -1,0 +1,7 @@
+# 받은 원본 PNG 일곱 장(합계 7.1MB)은 저장소에 올리지 않는다.
+# 게임은 512px 로 줄이고 알파 가장자리를 정리한 assets/ing/(128KB)만 읽는다.
+# 원본은 작업 폴더에 그대로 둔다 — 지우지 않는다.
+# 다시 만드는 법은 assets/README.md 에 적어 두었다.
+# 버전 관리에 넣고 싶으면 이 줄을 지우고 `git add -f assets/toast-ingredients` 하면 된다.
+# hotteok-job, deco-cake 와 같은 규칙이다.
+assets/toast-ingredients/

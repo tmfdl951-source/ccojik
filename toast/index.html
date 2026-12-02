@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport"
+  content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>꼬직 · 토스트 알바</title>
+<meta property="og:type" content="website" />
+<meta property="og:title" content="꼬직 · 토스트 알바" />
+<meta property="og:description" content="블록형 3D 토스트 가게. 점심 러시 세 시간을 버텨 보세요." />
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+<link rel="stylesheet"
+  href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.css" />
+<link rel="stylesheet" href="style.css?v=20261201-3d1" />
+</head>
+<body>
+<div class="app" id="app">
+  <canvas id="cv"></canvas>
+
+  <!-- ===== 걸어 다닐 때 보이는 것 ===== -->
+  <div class="hud" id="hud" hidden>
+    <!-- 위: 메뉴 · 시계 · 레시피, 그 아래 오늘 별점 -->
+    <div class="top">
+      <button class="chip" type="button" id="menuBtn">메뉴</button>
+      <div class="clock"><b id="clock">11:00</b><span id="leftSec">150초</span></div>
+      <button class="chip" type="button" id="recipeBtn">레시피</button>
+    </div>
+    <p class="stars" id="stars"></p>
+
+    <!-- 가운데 조준점과 안내 -->
+    <div class="cross" id="cross"></div>
+    <p class="act" id="act" hidden></p>
+
+    <!-- 아래: 혼잣말과 지금 할 일 -->
+    <p class="sub" id="sub" hidden></p>
+    <p class="todo" id="todo"></p>
+    <p class="held" id="held" hidden></p>
+
+    <!-- 튜토리얼: 가야 할 곳이 화면 밖이면 어느 쪽인지 알려 준다 -->
+    <div class="guide" id="guideArrow" hidden></div>
+
+    <!-- 튜토리얼 -->
+    <div class="tut" id="tutBar" hidden>
+      <span id="tutText"></span>
+      <button class="chip" type="button" id="skipBtn">건너뛰기</button>
+    </div>
+
+    <!-- 손가락 조작 -->
+    <div class="stick" id="stick" hidden><i id="stickNub"></i></div>
+    <button class="handbtn" type="button" id="handBtn" hidden>손</button>
+  </div>
+
+  <!-- ===== 시작 ===== -->
+  <div class="over over-start" id="startOver">
+    <div class="card">
+      <p class="shop">꼬직토스트</p>
+      <h1 class="title">토스트 알바</h1>
+      <p class="lead">점심 러시 세 시간.<br />철판 앞을 뛰어다니며 쳐내세요.</p>
+      <ul class="how" id="howList"></ul>
+      <button class="btn btn-main" type="button" id="startBtn">알바 시작</button>
+    </div>
+  </div>
+
+  <!-- ===== 도전장으로 들어왔을 때 ===== -->
+  <div class="over" id="battleOver" hidden>
+    <div class="card">
+      <p class="shop">꼬직토스트</p>
+      <p class="b-title">도전장이 도착했습니다</p>
+      <p class="b-who" id="bWho">친구의 알바 기록</p>
+      <p class="big"><span id="bCount">0</span><em>점</em></p>
+      <p class="b-dare">이길 수 있으면 해보세요.</p>
+      <button class="btn btn-main" type="button" id="bStart">도전 시작</button>
+    </div>
+  </div>
+
+  <!-- ===== 레시피 (게임이 멈춘다) ===== -->
+  <div class="over over-sheet" id="recipeOver" hidden>
+    <div class="card">
+      <p class="sheet-title">레시피</p>
+      <div id="recipeList"></div>
+      <p class="sheet-note">빵과 계란, 햄은 철판에서 굽고 치즈와 양배추는 바로 올립니다.<br />
+        쌓는 순서는 빵 - 계란 - 속재료 - 윗빵입니다.</p>
+      <button class="btn" type="button" id="recipeClose">닫기</button>
+    </div>
+  </div>
+
+  <!-- ===== 메뉴 (게임이 멈춘다) ===== -->
+  <div class="over over-sheet" id="menuOver" hidden>
+    <div class="card">
+      <p class="sheet-title">잠깐 멈춤</p>
+      <button class="btn" type="button" id="muteBtn" aria-pressed="false">소리 끄기</button>
+      <button class="btn" type="button" id="quitBtn">처음 화면으로</button>
+      <button class="btn btn-main" type="button" id="menuClose">이어서 하기</button>
+    </div>
+  </div>
+
+  <!-- ===== 영업 끝 ===== -->
+  <div class="over" id="endOver" hidden>
+    <div class="card">
+      <div class="grade-card">
+        <p class="e-head">오늘 영업 끝</p>
+        <p class="e-grade" id="eGrade">수습 3일차</p>
+        <p class="big"><span id="eScore">0</span><em>점</em></p>
+        <p class="e-say" id="eSay"></p>
+      </div>
+      <ul class="rows">
+        <li><span>서빙</span><b id="eServed">0명</b></li>
+        <li><span>태운 개수</span><b id="eBurnt">0개</b></li>
+        <li><span>평균 별점</span><b id="eStars"></b></li>
+      </ul>
+      <button class="btn btn-main" type="button" id="shareBtn">친구에게 도전장</button>
+      <p class="off" id="shareOff" hidden>공개 주소가 설정되면 켜져요(테스트 상태)</p>
+      <button class="btn" type="button" id="vsBtn" hidden>대결 결과 보기</button>
+      <div class="two">
+        <button class="btn" type="button" id="againBtn">다시 하기</button>
+        <button class="btn" type="button" id="saveBtn">이미지 저장</button>
+      </div>
+      <p class="tag">@ccojik.dh</p>
+    </div>
+  </div>
+
+  <!-- ===== 대결 ===== -->
+  <div class="over" id="vsOver" hidden>
+    <div class="card">
+      <p class="big" id="vScore">0 VS 0</p>
+      <p class="b-who" id="vNames">친구 · 나</p>
+      <p class="v-verdict" id="vVerdict">무승부. 한 번 더.</p>
+      <button class="btn btn-main" type="button" id="vAgain">다시 붙기</button>
+      <button class="btn" type="button" id="vBack">내 결과 자세히 보기</button>
+    </div>
+  </div>
+
+  <!-- ===== 닉네임 ===== -->
+  <div class="over" id="nickOver" hidden>
+    <div class="card">
+      <p class="sheet-title">도전장에 적을 닉네임</p>
+      <input class="nick" id="nickInput" type="text" maxlength="12"
+             placeholder="예: 철판장인" autocomplete="off" />
+      <div class="two">
+        <button class="btn btn-main" type="button" id="nickOk">확인</button>
+        <button class="btn" type="button" id="nickCancel">취소</button>
+      </div>
+    </div>
+  </div>
+
+  <p class="toast" id="toast" role="status" aria-live="polite" hidden></p>
+  <p class="boot" id="bootMsg">가게 문 여는 중</p>
+</div>
+
+<script type="module" src="game.js?v=20261201-3d1"></script>
+<script src="../analytics.js"></script>
+</body>
+</html>
