@@ -65,11 +65,12 @@
     return '<img class="char-base" draggable="false" decoding="async" alt="내 캐릭터" src="' + url + '">';
   }
 
-  // 크기 0.8~1.2, 위치 -24~24px.
-  // ±40 은 큰 크기에서 카드가 잘리고 진행바를 침범해서 범위를 줄였다.
-  // 세로는 아래로 내릴 때 진행바를 만나므로 가로보다 좁게 잡는다.
+  // 크기 0.8~1.2, 가로 -24~24px, 세로 -12~12px.
+  // 가로는 ±40 에서 카드가 잘려 24 로 줄였다.
+  // 세로는 아래로 내리면 출근/퇴근 라벨 줄, 위로 올리면 카드 위쪽에 닿아
+  // 크게(1.2) 에서도 양쪽 모두 여유가 남는 12 로 잡는다.
   const MAX_OFFSET_X = 24;
-  const MAX_OFFSET_Y = 16;
+  const MAX_OFFSET_Y = 12;
   const clampScale = (v) => Math.min(1.2, Math.max(0.8, Number(v) || 1));
   const clampBy = (v, max) => Math.min(max, Math.max(-max, Math.round(Number(v) || 0)));
   const clampOffset = (v) => clampBy(v, MAX_OFFSET_X);

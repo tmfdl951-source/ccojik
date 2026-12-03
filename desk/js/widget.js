@@ -236,27 +236,28 @@
     $('#w-bar').setAttribute('aria-valuenow', String(pct));
 
     const dday = d.paydayDays === 0 ? '월급일 오늘!' : '월급일 D-' + d.paydayDays;
-    setText($('#w-info'), dday + ' · 오늘 ' + pct + '% · 근무 ' + formatDuration(d.worked));
+    renderInfoRow(dday + ' · 오늘 ' + pct + '% · 근무 ' + formatDuration(d.worked));
     setText($('#w-status'), d.status);
 
-    renderNextLeave();
     applyCharacter(d.activity);
     if (current === 'theme') renderPreview();
   }
 
-  function renderNextLeave() {
-    const box = $('#w-next');
+  /** 다음 휴가를 보조정보 한 줄 끝에 붙인다 (없으면 생략, 별도 행을 만들지 않는다) */
+  function leaveNote() {
     const next = DESK.leave.next(new Date());
-    if (!next) { box.hidden = true; return; }
-    box.hidden = false;
+    if (!next) return '';
     const label = DESK.leave.TYPES[next.entry.type].label;
-    if (next.days === 0) {
-      setText(box, '오늘 ' + label);
-    } else {
-      const d = next.date;
-      setText(box, '다음 휴가 · ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' +
-        label + ' · D-' + next.days);
-    }
+    return next.days === 0 ? '오늘 ' + label : '휴가 D-' + next.days;
+  }
+
+  function renderInfoRow(base) {
+    const box = $('#w-info');
+    const note = leaveNote();
+    box.textContent = base;
+    if (!note) return;
+    box.appendChild(document.createTextNode(' · '));
+    box.appendChild(el('span', 'info-leave', note));
   }
 
   // ---- 캘린더 하단 ----
@@ -304,7 +305,7 @@
   function afterLeaveChange() {
     DESK.calendar.repaint();
     renderCalendarFoot();
-    renderNextLeave();
+    renderSummary();
   }
 
   function pickLeave(type) {
@@ -411,7 +412,7 @@
     const sum = DESK.leave.setTotal(new Date().getFullYear(), Number(f.leaveTotal.value) || 0);
     DESK.calendar.repaint();
     renderCalendarFoot();
-    renderNextLeave();
+    renderSummary();
     toast(sum.over ? '현재 사용 연차가 총 연차보다 많습니다.' : '저장했어요');
     show('translator');
   }
