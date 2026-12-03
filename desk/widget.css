@@ -53,50 +53,95 @@
 .summary {
   position: relative;
   flex: 0 0 auto;
-  padding: 14px 16px 15px;
+  padding: 14px 16px;
   background: var(--card-soft);
   border-bottom: 1px solid var(--border);
+  overflow: hidden; /* 사용자가 캐릭터를 끝까지 밀어도 카드 밖으로 나가지 않게 */
 }
-/* 캐릭터는 absolute — 요약 영역 높이를 늘리지 않는다 */
-.sum-char {
-  position: absolute;
-  top: 6px;
-  right: 12px;
-  width: 104px;
-}
-/* 숫자가 캐릭터와 겹치지 않도록 그만큼 비워둔다 */
-.sum-head { padding-right: 108px; }
+/* 캐릭터는 늘 정보 뒤에 — 극단 설정에서도 글자를 가리지 않는다 */
+.summary .bar-wrap,
+.summary .info-row,
+.summary .status-text,
+.summary .next-leave { position: relative; z-index: 1; }
+.character-slot { z-index: 0; }
 
-.sum-label { font-size: 11.5px; color: var(--sub); line-height: 1.4; }
+/* 왼쪽 정보 / 오른쪽 캐릭터 2열 */
+.sum-top {
+  display: grid;
+  grid-template-columns: minmax(190px, 1fr) var(--char-col, 118px);
+  column-gap: var(--char-gap, 8px);
+  align-items: center;
+}
+.sum-head { min-width: 0; }
+
+.sum-label { font-size: 12px; color: var(--sub); line-height: 1.3; }
 .sum-time {
-  margin-top: 1px;
-  font-size: 27px;
+  margin-top: 3px;
+  font-size: var(--time-size, 32px);
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
   word-break: keep-all;
 }
-.sum-money-label { margin-top: 9px; }
+.sum-money-label { margin-top: 16px; }
 .tax-note { margin-left: 3px; font-size: 10.5px; }
 .sum-money {
-  margin-top: 1px;
-  font-size: 26px;
+  margin-top: 3px;
+  font-size: var(--money-size, 30px);
   font-weight: 700;
   letter-spacing: -0.035em;
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;      /* 금액은 두 줄로 쪼개지 않는다 */
 }
 .sum-money .won { font-size: 0.56em; font-weight: 600; color: var(--sub); margin-right: 2px; }
 
-.bar-wrap { margin-top: 13px; }
+/* ---- 캐릭터 (역할별로 래퍼를 나눠 transform 이 서로 덮지 않게) ---- */
+.character-slot {
+  width: var(--char-col, 118px);
+  justify-self: end;
+  align-self: center;
+}
+.character-offset {
+  /* 사용자 X/Y + 정보 쪽으로 6px 당기고, 돈 숫자 높이에 맞춰 14px 내린다 */
+  transform: translate(
+    calc(var(--char-x, 0px) - 6px),
+    calc(var(--char-y, 0px) + 14px)
+  );
+}
+.character-float {
+  animation: characterFloat 3.6s ease-in-out infinite;
+  transform-origin: center center;
+}
+.character-img {
+  width: var(--char-size, 112px);
+  height: var(--char-size, 112px);
+  margin: 0 auto;
+  transition: transform 180ms ease;
+}
+.character-img .char-base { object-fit: contain; max-width: 100%; max-height: 100%; }
+.character-float:hover .character-img { transform: scale(1.025); }
+
+/* 아주 미세하게만 — 먼저 눈에 띄면 실패 */
+@keyframes characterFloat {
+  0%   { transform: translateY(0) rotate(-0.6deg) scale(1); }
+  50%  { transform: translateY(-4px) rotate(0.6deg) scale(1.012); }
+  100% { transform: translateY(0) rotate(-0.6deg) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .character-float { animation: none !important; }
+  .character-img { transition: none !important; }
+}
+
+.bar-wrap { margin-top: 11px; }
 .bar-meta {
   display: flex; justify-content: space-between;
   font-size: 11px; color: var(--sub); margin-bottom: 5px;
 }
 .bar-meta b { font-weight: 600; color: var(--text); }
 .bar {
-  position: relative; height: 8px;
+  position: relative; height: 6px;
   background: var(--card); border-radius: 999px;
 }
 .bar-fill {
@@ -106,18 +151,18 @@
 }
 .bar-dot {
   position: absolute; top: 50%; left: 0;
-  width: 14px; height: 14px; margin-left: -7px;
+  width: 12px; height: 12px; margin-left: -6px;
   background: var(--card); border: 3px solid var(--accent);
   border-radius: 50%; transform: translateY(-50%);
   transition: left 0.6s ease;
 }
 
 .info-row {
-  margin-top: 10px;
-  font-size: 12px; color: var(--sub);
+  margin-top: 8px;
+  font-size: 11px; line-height: 1.4; color: var(--sub);
   font-variant-numeric: tabular-nums;
 }
-.status-text { margin-top: 4px; font-size: 12.5px; color: var(--text); word-break: keep-all; }
+.status-text { margin-top: 8px; font-size: 12px; color: var(--sub); word-break: keep-all; }
 .next-leave {
   margin-top: 5px;
   font-size: 11.5px;
@@ -126,9 +171,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 캐릭터 없음 — 비워둔 자리까지 없앤다 */
-.summary.no-char .sum-head { padding-right: 0; }
-.summary.no-char .sum-char { display: none; }
+/* 캐릭터 없음 — 캐릭터 column 자체를 없앤다 */
+.summary.no-char .sum-top { grid-template-columns: 1fr; column-gap: 0; }
+.summary.no-char .character-slot { display: none; }
 
 /* ---- 기능 탭 ---- */
 .app-tabs {
@@ -303,8 +348,12 @@
   border: 1px solid var(--border);
   overflow: hidden;
 }
-.preview-char { position: absolute; top: 2px; right: 8px; width: 86px; }
-.preview .preview-label:first-of-type { padding-right: 0; }
+.preview-char {
+  position: absolute; top: 50%; right: 4px;
+  width: 86px; transform: translateY(-50%);
+  justify-self: auto; align-self: auto;
+}
+.preview-char .character-img { --char-size: 82px; }
 .preview-label { font-size: 10.5px; color: var(--sub); }
 .preview-time {
   font-size: 19px; font-weight: 700; letter-spacing: -0.03em;
@@ -396,14 +445,32 @@
 #screen-settings .chip { min-height: 30px; padding: 0 12px; font-size: 12px; }
 #screen-settings .form-actions { margin-top: 4px; }
 
-/* ---- 좁은 창 ---- */
+/* ---- 창 폭별 캐릭터/숫자 크기 ----
+   기본(≈380px): column 124 / 이미지 118 / gap 9 */
+.app {
+  --char-col: 124px;
+  --char-size: 118px;
+  --char-gap: 9px;
+  --time-size: 32px;
+  --money-size: 30px;
+}
+/* 360px */
+@media (max-width: 370px) {
+  .app { --char-col: 118px; --char-size: 112px; --char-gap: 8px; }
+}
+/* 340px */
 @media (max-width: 345px) {
-  .summary { padding: 12px 13px 13px; }
+  .app { --char-col: 104px; --char-size: 100px; --char-gap: 6px; }
   .content-panel { padding: 12px 13px 16px; }
-  .sum-char { width: 88px; right: 9px; }
-  .sum-head { padding-right: 90px; }
-  .sum-time { font-size: 24px; }
-  .sum-money { font-size: 23px; }
   #screen-calendar .cal-cell { height: 29px; font-size: 11.5px; }
   .cal-nav .screen-title { min-width: 90px; font-size: 13.5px; }
+}
+/* 320px */
+@media (max-width: 330px) {
+  .app {
+    --char-col: 94px; --char-size: 90px; --char-gap: 4px;
+    --time-size: 28px; --money-size: 26px;
+  }
+  /* 좌우 여백을 2px 줄여 정보 영역 190px 를 지킨다 */
+  .summary { padding: 14px 14px; }
 }

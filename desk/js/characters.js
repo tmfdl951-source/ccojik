@@ -203,12 +203,14 @@
       }
     }
 
-    /** 크기/위치를 CSS 변수로 (레이아웃 높이는 건드리지 않는다) */
+    /** 크기/위치를 CSS 변수로. 변수는 slot 에 올려서
+       offset 래퍼는 X/Y 를, 이미지 레이어는 scale 을 각각 따로 쓴다. */
     function transform(settings) {
       const s = settings || {};
-      box.style.setProperty('--char-scale', String(clampScale(s.scale)));
-      box.style.setProperty('--char-x', clampOffset(s.offsetX) + 'px');
-      box.style.setProperty('--char-y', clampOffset(s.offsetY) + 'px');
+      const target = box.closest('.character-slot') || box;
+      target.style.setProperty('--char-scale', String(clampScale(s.scale)));
+      target.style.setProperty('--char-x', clampOffset(s.offsetX) + 'px');
+      target.style.setProperty('--char-y', clampOffset(s.offsetY) + 'px');
     }
 
     return { set, transform };

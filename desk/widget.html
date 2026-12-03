@@ -25,13 +25,22 @@
 
   <!-- 상단 요약 (고정, 탭을 바꿔도 유지) -->
   <section class="summary" id="summary" aria-label="오늘 요약">
-    <div class="sum-char deco" id="w-char" aria-hidden="true"></div>
+    <div class="sum-top">
+      <div class="sum-head">
+        <p class="sum-label" id="w-label">퇴근까지</p>
+        <p class="sum-time" id="w-time">-</p>
+        <p class="sum-label sum-money-label">오늘 번 돈<span class="tax-note" id="w-tax"></span></p>
+        <p class="sum-money"><span class="won">₩</span><span id="w-amount">0</span></p>
+      </div>
 
-    <div class="sum-head">
-      <p class="sum-label" id="w-label">퇴근까지</p>
-      <p class="sum-time" id="w-time">-</p>
-      <p class="sum-label sum-money-label">오늘 번 돈<span class="tax-note" id="w-tax"></span></p>
-      <p class="sum-money"><span class="won">₩</span><span id="w-amount">0</span></p>
+      <!-- slot=자리, offset=사용자 X/Y, float=idle 애니메이션, stage=이미지 -->
+      <div class="character-slot" id="w-char-slot">
+        <div class="character-offset">
+          <div class="character-float">
+            <div class="character-img deco" id="w-char" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div class="bar-wrap">
@@ -160,7 +169,13 @@
     <section class="screen" id="screen-theme" hidden>
       <!-- 1. 미리보기 -->
       <div class="preview" id="preview" aria-label="미리보기">
-        <div class="preview-char deco" id="preview-char" aria-hidden="true"></div>
+        <div class="character-slot preview-char" id="preview-char-slot">
+          <div class="character-offset">
+            <div class="character-float">
+              <div class="character-img deco" id="preview-char" aria-hidden="true"></div>
+            </div>
+          </div>
+        </div>
         <p class="preview-label">퇴근까지</p>
         <p class="preview-time" id="preview-time">-</p>
         <p class="preview-label">오늘 번 돈</p>
