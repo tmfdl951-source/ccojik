@@ -15,6 +15,14 @@
   ];
   const MAX_UPLOAD = 5 * 1024 * 1024;
   const OK_TYPES = ['image/png', 'image/webp', 'image/jpeg'];
+  const THEMES = [
+    { key: 'lavender', name: 'Lavender', colors: ['#f7f3fb', '#efe7fa', '#8d77b5'] },
+    { key: 'cream-pink', name: 'Cream Pink', colors: ['#fdf5f7', '#fdeaf1', '#bd7089'] },
+    { key: 'mint', name: 'Mint', colors: ['#f1f8f5', '#eaf6f1', '#4f8f77'] },
+    { key: 'butter', name: 'Butter Yellow', colors: ['#fdf9ee', '#fff4d9', '#a07f3c'] },
+    { key: 'sky', name: 'Sky Blue', colors: ['#f2f7fc', '#e7f0fa', '#4f7da8'] },
+    { key: 'mocha', name: 'Mocha Beige', colors: ['#f8f6f1', '#f0e9df', '#8a705a'] },
+  ];
 
   let current = 'translator';
   let stage = null;
@@ -172,7 +180,7 @@
   function syncSliders() {
     const s = charSettings();
     $('#char-x').value = String(DESK.characters.clampOffset(s.offsetX));
-    $('#char-y').value = String(DESK.characters.clampOffset(s.offsetY));
+    $('#char-y').value = String(DESK.characters.clampOffsetY(s.offsetY));
     setText($('#char-x-out'), $('#char-x').value);
     setText($('#char-y-out'), $('#char-y').value);
   }
@@ -319,7 +327,7 @@
     const box = $('#theme-grid');
     const cur = DESK.store.get().theme;
     box.innerHTML = '';
-    DESK.panels.THEMES.forEach((t) => {
+    THEMES.forEach((t) => {
       const b = el('button', 'theme-item');
       b.type = 'button';
       b.setAttribute('aria-pressed', t.key === cur ? 'true' : 'false');
@@ -473,7 +481,9 @@
     });
     ['x', 'y'].forEach((axis) => {
       $('#char-' + axis).addEventListener('input', (e) => {
-        const v = DESK.characters.clampOffset(e.target.value);
+        const v = axis === 'x'
+          ? DESK.characters.clampOffset(e.target.value)
+          : DESK.characters.clampOffsetY(e.target.value);
         DESK.store.update((s) => {
           s.characterSettings[axis === 'x' ? 'offsetX' : 'offsetY'] = v;
         });

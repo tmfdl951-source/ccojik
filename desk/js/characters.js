@@ -65,9 +65,15 @@
     return '<img class="char-base" draggable="false" decoding="async" alt="내 캐릭터" src="' + url + '">';
   }
 
-  // 크기 0.8~1.2, 위치 -40~40px 로 제한한다
+  // 크기 0.8~1.2, 위치 -24~24px.
+  // ±40 은 큰 크기에서 카드가 잘리고 진행바를 침범해서 범위를 줄였다.
+  // 세로는 아래로 내릴 때 진행바를 만나므로 가로보다 좁게 잡는다.
+  const MAX_OFFSET_X = 24;
+  const MAX_OFFSET_Y = 16;
   const clampScale = (v) => Math.min(1.2, Math.max(0.8, Number(v) || 1));
-  const clampOffset = (v) => Math.min(40, Math.max(-40, Math.round(Number(v) || 0)));
+  const clampBy = (v, max) => Math.min(max, Math.max(-max, Math.round(Number(v) || 0)));
+  const clampOffset = (v) => clampBy(v, MAX_OFFSET_X);
+  const clampOffsetY = (v) => clampBy(v, MAX_OFFSET_Y);
 
   /** 캐릭터 설정(spec)을 stage 가 쓰는 형태로 정규화 */
   function resolve(settings, activity, customUrl) {
@@ -210,7 +216,7 @@
       const target = box.closest('.character-slot') || box;
       target.style.setProperty('--char-scale', String(clampScale(s.scale)));
       target.style.setProperty('--char-x', clampOffset(s.offsetX) + 'px');
-      target.style.setProperty('--char-y', clampOffset(s.offsetY) + 'px');
+      target.style.setProperty('--char-y', clampOffsetY(s.offsetY) + 'px');
     }
 
     return { set, transform };
@@ -226,5 +232,8 @@
     resolve,
     clampScale,
     clampOffset,
+    clampOffsetY,
+    MAX_OFFSET_X,
+    MAX_OFFSET_Y,
   };
 })(window.DESK);
