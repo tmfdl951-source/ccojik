@@ -8,6 +8,7 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { CONFIG, STATIONS, TUTORIAL, KEY, ING, josa } from "./config.js";
 import { buildWorld } from "./world.js";
+import { makeArms } from "./arms.js";
 import { makePlayer } from "./player.js";
 import * as K from "./kitchen.js";
 import * as H from "./hud.js";
@@ -15,9 +16,10 @@ import * as H from "./hud.js";
 const $ = (id) => document.getElementById(id);
 const app = $("app"), cv = $("cv");
 
-let renderer, camera, world, player, S;
+let renderer, camera, world, player, S, arms, armCam;
+let lastHandSig = "";
 let paused = false, pouring = false, curFocus = null, curMesh = null;
-let raf = 0, last = 0, fpsAcc = 0, fpsN = 0, fps = 0;
+let raf = 0, last = 0, fpsAcc = 0, fpsN = 0, fps = 0, fpsEl = null;
 let stepSnd = 0;
 
 /* ============================================================
@@ -35,7 +37,10 @@ function boot() {
   camera = new THREE.PerspectiveCamera(62, 1, 0.05, 40);
   world = buildWorld();
   world.scene.add(camera);
-  camera.add(world.handRig);
+
+  /* 팔은 따로 — 벽에 바짝 붙어도 파묻히지 않게 맨 마지막에 그린다 */
+  arms = makeArms();
+  armCam = new THREE.PerspectiveCamera(62, 1, 0.02, 3);
 
   player = makePlayer(camera);
   S = K.newGame();
@@ -43,6 +48,13 @@ function boot() {
   resize();
   window.addEventListener("resize", resize);
   window.addEventListener("orientationchange", () => setTimeout(resize, 150));
+
+  /* 주소 뒤에 ?fps=1 을 붙이면 구석에 숫자가 뜬다 */
+  if (/[?&]fps=1/.test(location.search)) {
+    fpsEl = $("fpsBox");
+    if (fpsEl) fpsEl.hidden = false;
+  }
+  applyQuality();
 
   H.setMuted(H.isMuted());
   H.fillHow(isTouch());
@@ -72,17 +84,65 @@ function resize() {
   const v = 2 * Math.atan(Math.tan(hFov / 2) / camera.aspect) * 180 / Math.PI;
   camera.fov = Math.max(58, Math.min(94, v));
   camera.updateProjectionMatrix();
+  if (armCam) {
+    armCam.aspect = camera.aspect;
+    armCam.fov = camera.fov;
+    armCam.updateProjectionMatrix();
+  }
 }
 
 /* ============================================================
    한 프레임
    ============================================================ */
+/* ============================================================
+   무거울 때 덜어내는 차례
+   ============================================================
+   끊기면 켜져 있는 것부터 끈다 — 그림자, 김·연기 입자, 픽셀 비율.
+   한 번 내려간 단계는 저절로 올라가지 않는다. 오르내리기를
+   되풀이하면 그게 더 거슬린다.
+   ============================================================ */
+const QUALITY = [
+  { shadows: true,  steam: 10, smoke: 12, pixel: 2,    name: "전부" },
+  { shadows: false, steam: 10, smoke: 12, pixel: 2,    name: "그림자 끔" },
+  { shadows: false, steam: 5,  smoke: 6,  pixel: 2,    name: "입자 절반" },
+  { shadows: false, steam: 3,  smoke: 3,  pixel: 1.35, name: "픽셀 1.35" },
+  { shadows: false, steam: 2,  smoke: 2,  pixel: 1,    name: "픽셀 1" },
+];
+let qLevel = 0, slowFor = 0;
+
+function applyQuality() {
+  const q = QUALITY[qLevel];
+  world.setQuality(q);
+  renderer.setPixelRatio(Math.min(q.pixel, window.devicePixelRatio || 1));
+  resize();
+}
+
+function watchFps(sec) {
+  if (qLevel >= QUALITY.length - 1 || fps <= 0) { slowFor = 0; return; }
+  if (fps < 30) {
+    slowFor += sec;
+    if (slowFor > 2.5) { slowFor = 0; qLevel++; applyQuality(); }
+  } else slowFor = Math.max(0, slowFor - sec);
+}
+
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000) || 0;
   last = now;
-  if (dt > 0) { fpsAcc += dt; fpsN++; if (fpsAcc >= 0.5) { fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; } }
+  if (dt > 0) {
+    fpsAcc += dt; fpsN++;
+    if (fpsAcc >= 0.5) {
+      fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
+      watchFps(0.5);
+      if (fpsEl) fpsEl.textContent = Math.round(fps) + " fps · " + QUALITY[qLevel].name;
+    }
+  }
   step(dt);
   renderer.render(world.scene, camera);
+  /* 팔은 깊이를 지우고 그 위에 — 벽 안으로 들어가 보이지 않게 */
+  renderer.autoClear = false;
+  renderer.clearDepth();
+  renderer.render(arms.scene, armCam);
+  renderer.autoClear = true;
   raf = requestAnimationFrame(frame);
 }
 
@@ -130,7 +190,23 @@ function step(dt) {
     K.tick(S, 0);   /* 자막·이벤트 타이머만 아주 조금 */
   }
 
-  world.update(S, dt, playing ? curMesh : null);
+  world.update(S, dt, playing ? curMesh : null, camera);
+
+  /* 팔 */
+  const sp = Math.hypot(player.P.vx, player.P.vz);
+  arms.setPose(
+    pouring ? "sauce"
+      : (S.hand && S.hand.kind === "toast" && curFocus && curFocus.station === "guest"
+        ? "serve" : "idle"));
+  const sig = S.hand ? S.hand.kind + ":" + (S.hand.key || S.hand.ing || "") + ":" +
+    (S.hand.state || "") : "";
+  if (sig !== lastHandSig) { lastHandSig = sig; arms.setHeld(S.hand); }
+  arms.update(dt, {
+    move: playing ? Math.min(1, sp / CONFIG.walk) : 0,
+    run: sp > CONFIG.walk * 1.15,
+    yaw: player.P.yaw, pitch: player.P.pitch,
+  });
+
   if (S.state === "play") H.frame(S, curFocus);
 }
 
@@ -153,7 +229,7 @@ function onEvent(e) {
   if (e.kind === "burn") { H.SFX.burn(); H.say(S, "burn"); }
   else if (e.kind === "guestIn") { H.SFX.bell(); H.say(S, "guestIn"); }
   else if (e.kind === "mad") H.say(S, "guestMad");
-  else if (e.kind === "left") { H.uiToast("손님이 그냥 갔어요"); H.SFX.no(); }
+  else if (e.kind === "left") { H.uiToast("손님이 그냥 갔어요", 2000); H.SFX.no(); }
   else if (e.kind === "end") finish();
   else if (e.kind === "event") {
     if (!e.ev) return;
@@ -179,6 +255,13 @@ function handDown() {
     $("handBtn").classList.add("on");
     return;
   }
+  arms.poke();
+  /* 냉장고 문은 가게 규칙이 아니라 손짓이다 */
+  if (f && f.station === "door") {
+    world.fridge.toggle();
+    H.SFX.door();
+    return;
+  }
   act(K.use(S, f));
 }
 
@@ -195,10 +278,17 @@ function act(r) {
   if (r.msg) H.uiToast(r.msg);
   if (r.say) H.say(S, r.say);
   if (!r.ok) { H.SFX.no(); return; }
-  if (r.say === "gold" || r.say === "early") H.SFX.flip();
-  else if (r.say === "served") { H.SFX.serve(); showStars(r.extra); }
+  if (r.say === "gold" || r.say === "early") { H.SFX.flip(); arms.flip(); }
+  else if (r.say === "served") { H.SFX.serve(); showStars(r.extra); popScore(r.extra); }
   else if (r.say === "pick") H.SFX.pick();
   else H.SFX.place();
+}
+
+/* 받은 점수가 손님 머리 위로 떠오른다 */
+function popScore(r) {
+  if (!r || !curFocus || curFocus.station !== "guest") return;
+  const sp = world.guestSpot(curFocus.gi);
+  if (sp) world.showScore(r.total, sp.x, 2.05, sp.z);
 }
 
 function showStars(r) {
@@ -402,8 +492,14 @@ window.__toast = {
   get player() { return player; },
   get focus() { return curFocus; },
   get fps() { return fps; },
+  get quality() {
+    return { level: qLevel, name: QUALITY[qLevel].name,
+             입자: world.partCount(), 픽셀비율: renderer.getPixelRatio(),
+             그림자: world.sun.castShadow };
+  },
   get paused() { return paused; },
-  THREE, CONFIG, STATIONS, K, H, world: () => world,
+  THREE, CONFIG, STATIONS, K, H,
+  world: () => world, arms: () => arms, armCam: () => armCam,
   startRound, finish, handDown, handUp,
   /* 검사용 — 그 자리로 순간 이동하고 그쪽을 본다 */
   goTo(x, z, yaw) {
@@ -449,6 +545,18 @@ window.__toast = {
   },
   setFocus(f) { curFocus = f; },
   step,
+  /* 검사용 — 루프를 세우고 같은 순간을 다시 그린다 */
+  pauseLoop(v) {
+    if (v) { if (raf) cancelAnimationFrame(raf); raf = 0; }
+    else if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
+  },
+  renderOnce() {
+    renderer.render(world.scene, camera);
+    renderer.autoClear = false;
+    renderer.clearDepth();
+    renderer.render(arms.scene, armCam);
+    renderer.autoClear = true;
+  },
 };
 
 if (document.readyState === "loading")

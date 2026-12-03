@@ -100,6 +100,7 @@ export const SFX = {
   no:    () => tone(220, 0.14, "square", 0.09, 150),
   serve: () => { tone(660, 0.1, "triangle", 0.13); setTimeout(() => tone(880, 0.16, "triangle", 0.11), 95); },
   step:  () => burst(0.06, 320, 1.6, 0.045),
+  door:  () => { burst(0.22, 240, 1.1, 0.14); tone(120, 0.18, "sine", 0.12, 80); },
 };
 
 /* 철판 가까이 갈수록 지글거림이 커진다 */
@@ -205,7 +206,10 @@ export function frame(S, focus) {
     if (hn) held.textContent = "들고 있음: " + hn;
   }
 
-  const td = todoText(S, TODO);
+  /* 할 일 안내는 한 곳에서 한 문장만.
+     튜토리얼 동안에는 위 배너가 말하므로 아래는 비워 둔다 —
+     둘이 각자 다른 걸음을 가리키면 둘 다 못 믿게 된다. */
+  const td = S.tut ? "" : todoText(S, TODO);
   if (td !== lastTodo) { lastTodo = td; $("todo").textContent = td; }
 
   const sub = $("sub");

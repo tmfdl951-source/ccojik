@@ -151,6 +151,47 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
    "nickOver", "nickInput", "nickOk", "nickCancel", "toast", "bootMsg"]
     .forEach(id => ok(new RegExp('id="' + id + '"').test(HTML), "#" + id + " 가 있다"));
 
+  sec("1-2. 이번에 고친 것들 (코드에 남아 있나)");
+  {
+    const W = read("world.js"), A = has("arms.js") ? read("arms.js") : "";
+    ok(has("arms.js"), "두 팔이 따로 있다");
+    ok(/makeArm\(1\)[\s\S]*makeArm\(-1\)|makeArm\(-1\)[\s\S]*makeArm\(1\)/.test(A) ||
+       /makeArm\(1\), L = makeArm\(-1\)/.test(A), "왼팔과 오른팔을 둘 다 만든다");
+    ok(/clearDepth\(\)/.test(read("game.js")),
+       "팔은 깊이를 지우고 맨 위에 그린다 (벽에 파묻히지 않게)");
+    ok(/poke\(\)/.test(A) && /flip\(\)/.test(A) && /serve/.test(A),
+       "집기·뒤집기·건네기 동작이 있다");
+    ok(ASSET_MAP.armSleeve && ASSET_MAP.armGlove,
+       "팔도 ASSET_MAP 으로 바꿔 끼울 수 있다");
+
+    /* 떠 있는 판: 글자 폭을 재서 판을 만들고, 크기가 바뀌면
+       텍스처를 새로 만든다. 이걸 빼면 말풍선이 옛 그림에 멈춘다. */
+    ok(/PAD_X|PAD_Y/.test(W), "판에 좌우·상하 여백 상수가 있다");
+    ok(/measureText/.test(W), "글자 폭을 재서 판 크기를 정한다");
+    ok(/new THREE\.CanvasTexture\(c\)[\s\S]{0,200}material\.map = nt|material\.map = nt/.test(W),
+       "판 크기가 바뀌면 텍스처를 새로 만든다");
+    ok(/depthTest: false/.test(W), "판이 가구에 파묻히지 않는다");
+    ok(/facePanels/.test(W), "판이 거리에 따라 사라지고 가장자리에서 밀린다");
+    ok(/fade: 2\.5/.test(W), "이름표는 2.5m 부터 흐려진다");
+
+    /* 안내는 한 곳에서 한 문장만 */
+    ok(/S\.tut \? "" : todoText/.test(read("hud.js")),
+       "튜토리얼 중에는 하단 안내를 비운다");
+    ok(/if \(S\.tut\) continue;/.test(read("kitchen.js")),
+       "튜토리얼 중에는 인내심이 줄지 않는다");
+
+    /* 냉장고 · 철판 · 손님 */
+    ok(/station: "door"/.test(W), "냉장고 문을 조준해서 연다");
+    ok(/찬 김|chill/.test(W), "문을 열면 찬 김이 난다");
+    ok(/3\b[\s\S]{0,40}want = 0/.test(W) || /> 3\) want = 0/.test(W),
+       "3m 넘게 멀어지면 문이 저절로 닫힌다");
+    ok(/knobs/.test(W) && /기름받이/.test(W), "철판에 불 조절 손잡이와 기름받이가 있다");
+    ok(/smoke/.test(W), "탄 것에서 검은 연기가 난다");
+    ok(/TABLES/.test(W) && /CHAIRS/.test(W), "홀에 테이블과 의자가 있다");
+    ok(/guestVis/.test(W) && /phase/.test(W), "손님이 걸어 들어와 앉았다 나간다");
+    ok(/showScore/.test(W), "받은 점수가 떠오른다");
+  }
+
   sec("2. 에셋");
   ok(has("assets/toast-ingredients/bread.png"), "받은 원본 PNG 를 그대로 두었다");
   {
@@ -176,7 +217,19 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
   ok(!/["']assets\/toast-ingredients/.test(SRC), "게임은 무거운 원본을 읽지 않는다");
 
   sec("3. 가게 치수");
-  ok(ROOM.w === 8 && ROOM.d === 6, "가게가 8m x 6m 다", ROOM.w + "x" + ROOM.d);
+  /* 주방은 8m x 6m 이고, 손님이 앉는 홀이 카운터 너머로 더 붙는다 */
+  ok(ROOM.w === 8 && ROOM.d >= 6, "주방 폭 8m, 홀까지 더한 깊이", ROOM.w + "x" + ROOM.d);
+  {
+    /* 카운터가 주방 폭을 막아야 홀로 걸어 나가지 못한다 */
+    const c = STATIONS.counter;
+    const leftGap = (c.cx - c.w / 2) - (-ROOM.w / 2);
+    const rightGap = (ROOM.w / 2) - (c.cx + c.w / 2);
+    const pack = STATIONS.pack;
+    const rightBlocked = rightGap < CONFIG.playerR * 2 ||
+      (pack.cx - pack.w / 2) - (c.cx + c.w / 2) < CONFIG.playerR * 2;
+    ok(leftGap < CONFIG.playerR * 2, "카운터 왼쪽 틈으로 못 빠져나간다", leftGap.toFixed(2));
+    ok(rightBlocked, "카운터 오른쪽도 막혀 있다", rightGap.toFixed(2));
+  }
   {
     const ids = Object.keys(STATIONS);
     ok(ids.length === 8, "자리가 여덟 군데다", ids.length);
@@ -194,12 +247,18 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
                      Math.abs(a.cz - b.cz) < (a.d + b.d) / 2;
         ok(!over, ids[i] + " 와(과) " + ids[j] + " 가 겹치지 않는다");
       }
-    /* 앞에 서는 자리가 가구 안이 아니고, 손이 닿는다 */
+    /* 앞에 서는 자리가 어느 가구에도 끼지 않고, 손이 닿는다.
+       제 가구만 보면 안 된다 — 선반 앞 자리가 철판에 막혀
+       걸어갈 수조차 없던 적이 있다. */
     for (const id of ids) {
       const s = STATIONS[id];
-      const inside = Math.abs(s.at[0] - s.cx) < s.w / 2 + CONFIG.playerR &&
-                     Math.abs(s.at[1] - s.cz) < s.d / 2 + CONFIG.playerR;
-      ok(!inside, id + " 앞에 설 자리가 가구 속이 아니다");
+      let blocker = null;
+      for (const other of ids) {
+        const o = STATIONS[other];
+        if (Math.abs(s.at[0] - o.cx) < o.w / 2 + CONFIG.playerR &&
+            Math.abs(s.at[1] - o.cz) < o.d / 2 + CONFIG.playerR) { blocker = other; break; }
+      }
+      ok(!blocker, id + " 앞에 설 자리가 어느 가구에도 끼지 않는다", blocker);
       const d = Math.hypot(s.at[0] - s.cx, s.at[1] - s.cz);
       ok(d <= CONFIG.reach + Math.max(s.w, s.d) / 2,
          id + " 는 그 자리에서 손이 닿는다", d.toFixed(2));
@@ -609,6 +668,21 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
     const S = game();
     K.startTutorial(S);
     ok(K.endTutorial(S) === true, "건너뛰면 걷힌다");
+    ok(S.clockOn === true, "건너뛰면 시간이 간다");
+  }
+  {
+    /* 배우는 중에 손님이 나가 버리면 뭘 잘못했는지 알 수가 없다 */
+    const S = game("ham", true);
+    K.startTutorial(S);
+    const g = S.guests[0];
+    K.tick(S, CONFIG.patienceSec * 1.5);
+    ok(g.patience === 1, "튜토리얼 동안 인내심이 줄지 않는다", g.patience);
+    ok(S.guests.indexOf(g) >= 0, "튜토리얼 동안 손님이 떠나지 않는다");
+    ok(S.lost === 0, "놓친 손님도 없다");
+    ok(S.left === CONFIG.daySec, "시계도 그대로다", S.left);
+    K.endTutorial(S);
+    K.tick(S, CONFIG.patienceSec * 0.5);
+    ok(g.patience < 1, "튜토리얼이 끝나면 다시 줄어든다", g.patience.toFixed(2));
     ok(S.clockOn === true, "건너뛰면 바로 시간이 간다");
     ok(K.endTutorial(S) === false, "두 번 걷히지는 않는다");
   }

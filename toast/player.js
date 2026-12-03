@@ -10,7 +10,8 @@ import { CONFIG, ROOM, START } from "./config.js";
 import { colliders } from "./world.js";
 
 const HALF_W = ROOM.w / 2 - 0.12;
-const HALF_D = ROOM.d / 2 - 0.12;
+/* 방이 cz 만큼 남쪽으로 밀려 있다 */
+const Z0 = ROOM.cz - ROOM.d / 2 + 0.12, Z1 = ROOM.cz + ROOM.d / 2 - 0.12;
 
 export function makePlayer(camera) {
   const boxes = colliders();
@@ -51,7 +52,7 @@ export function makePlayer(camera) {
       else z = b.z1 + r;
     }
     return [Math.max(-HALF_W, Math.min(HALF_W, x)),
-            Math.max(-HALF_D, Math.min(HALF_D, z))];
+            Math.max(Z0, Math.min(Z1, z))];
   }
 
   function update(dt) {

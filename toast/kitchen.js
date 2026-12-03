@@ -135,6 +135,9 @@ export function focusLabel(S, f) {
     return k ? ING[k].name + " 상자 들기" : null;
   }
 
+  /* 냉장고 문 — 규칙이 아니라 손짓이다. 여는 일은 game.js 가 한다. */
+  if (f.station === "door") return f.open ? "냉장고 닫기" : "냉장고 열기";
+
   if (f.station === "guest") {
     const g = S.guests[f.gi];
     if (!g || g.state !== "waiting") return null;
@@ -398,7 +401,8 @@ export function tick(S, dt) {
     }
   }
 
-  /* 손님 */
+  /* 손님 — 튜토리얼 동안에는 시계도 인내심도 멈춘다.
+     배우는 중에 손님이 나가 버리면 뭘 잘못했는지 알 수가 없다. */
   for (let i = S.guests.length - 1; i >= 0; i--) {
     const g = S.guests[i];
     if (g.state === "served") {
@@ -406,6 +410,7 @@ export function tick(S, dt) {
       if (g.leaveT <= 0) S.guests.splice(i, 1);
       continue;
     }
+    if (S.tut) continue;
     g.patience -= dt / CONFIG.patienceSec;
     if (g.patience <= 0.3 && !g.mad) { g.mad = true; out.push({ kind: "mad", gi: i }); }
     if (g.patience <= 0) {

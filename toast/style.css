@@ -117,11 +117,11 @@ button { font-family: inherit; cursor: pointer; touch-action: manipulation; }
 .act[hidden] { display: none; }
 
 /* 혼잣말 — 흰 굵은 글씨에 검정 외곽선 */
-/* 조이스틱(위 끝 138px)과 [손] 버튼(122px) 위로 올린다.
-   혼잣말과 할 일이 손가락에 가리면 읽을 수가 없다. */
+/* 조이스틱(위 끝 138px)·[손] 버튼(122px)·양팔(아래 200px) 위로 올린다.
+   혼잣말과 할 일이 손가락이나 팔에 가리면 읽을 수가 없다. */
 .sub {
   position: absolute; left: 12px; right: 12px;
-  bottom: calc(190px + env(safe-area-inset-bottom));
+  bottom: calc(276px + env(safe-area-inset-bottom));
   text-align: center; font-size: 19px; font-weight: 900; color: #fff;
   -webkit-text-stroke: 5px var(--line);
   paint-order: stroke fill;
@@ -130,7 +130,7 @@ button { font-family: inherit; cursor: pointer; touch-action: manipulation; }
 
 .todo {
   position: absolute;
-  bottom: calc(150px + env(safe-area-inset-bottom));
+  bottom: calc(236px + env(safe-area-inset-bottom));
   left: 50%; transform: translateX(-50%);
   max-width: calc(100% - 24px);
   text-align: center; font-size: 14px; font-weight: 800; color: var(--cream);
@@ -141,7 +141,7 @@ button { font-family: inherit; cursor: pointer; touch-action: manipulation; }
 }
 .held {
   position: absolute; right: 12px;
-  bottom: calc(232px + env(safe-area-inset-bottom));
+  bottom: calc(318px + env(safe-area-inset-bottom));
   padding: 6px 11px; font-size: 12px; font-weight: 800; color: var(--line);
   background: rgba(255,248,236,.92); border-radius: 9px;
 }
@@ -289,13 +289,26 @@ button { font-family: inherit; cursor: pointer; touch-action: manipulation; }
 }
 
 .toast {
-  position: absolute; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom));
+  /* 알림은 아래 안내들 위로. 겹쳐 쌓이지 않게 자리를 따로 준다. */
+  position: absolute; left: 50%; bottom: calc(360px + env(safe-area-inset-bottom));
   z-index: 9; transform: translateX(-50%);
   max-width: calc(100% - 36px); padding: 10px 16px;
   font-size: 14px; font-weight: 700; color: var(--cream);
   background: var(--line); border-radius: 12px;
 }
 .toast[hidden] { display: none; }
+
+/* 확인 모드 — 주소 뒤에 ?fps=1 */
+.fpsbox {
+  position: absolute; z-index: 9;
+  left: calc(8px + env(safe-area-inset-left));
+  bottom: calc(6px + env(safe-area-inset-bottom));
+  padding: 4px 9px;
+  font-size: 12px; font-weight: 800; color: #9BF0A8;
+  background: rgba(31,27,24,.78); border-radius: 8px;
+  pointer-events: none;
+}
+.fpsbox[hidden] { display: none; }
 
 .boot {
   position: absolute; inset: 0; z-index: 10;
