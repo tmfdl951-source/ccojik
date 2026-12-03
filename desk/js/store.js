@@ -4,14 +4,22 @@
 
   const KEY = 'ccojik-desk-v1';
 
+  const SCHEMA_VERSION = 2;
+
   const DEFAULTS = {
+    schemaVersion: SCHEMA_VERSION,
     onboarded: false,
     theme: 'lavender',
     sizes: { salary: 'L', translator: 'M', clipboard: 'M' },
     // taxMode 는 입력한 월급이 세전인지 세후인지를 기록한다 (금액 자체는 그대로 쓴다)
     salary: { monthly: 3000000, workDays: 21, payday: 25, taxMode: 'gross' },
     work: { start: '09:00', end: '18:00', lunchStart: '12:00', lunchEnd: '13:00' },
-    leave: 13.5,
+    // 캐릭터: 없음 / 기본 강아지 / 업로드한 이미지. 이미지 자체는 IndexedDB 에 있다
+    characterSettings: {
+      type: 'default', selectedId: 'dog', scale: 1, offsetX: 0, offsetY: 0,
+    },
+    // 연차: 연도별 { total, entries:[{id,date,type}] }
+    leaveByYear: {},
     translator: { relation: '상사', intent: '확인', tone: 'soft' },
     clipboardMonth: '',
     clipboard: [],
@@ -50,15 +58,42 @@
   function merge(saved) {
     const base = JSON.parse(JSON.stringify(DEFAULTS));
     if (!saved || typeof saved !== 'object') return base;
-    return {
+    const next = {
       ...base,
       ...saved,
       sizes: { ...base.sizes, ...(saved.sizes || {}) },
       salary: { ...base.salary, ...(saved.salary || {}) },
       work: { ...base.work, ...(saved.work || {}) },
+      characterSettings: { ...base.characterSettings, ...(saved.characterSettings || {}) },
+      leaveByYear: saved.leaveByYear && typeof saved.leaveByYear === 'object'
+        ? saved.leaveByYear : base.leaveByYear,
       translator: { ...base.translator, ...(saved.translator || {}) },
       clipboard: Array.isArray(saved.clipboard) ? saved.clipboard : base.clipboard,
     };
+    return migrate(next, saved);
+  }
+
+  /** v1 -> v2. 기존 설정은 보존하고 모양만 바꾼다. */
+  function migrate(next, saved) {
+    // 남은 연차 숫자만 있던 시절 -> 올해 총 연차로 옮긴다 (사용 내역은 없음)
+    if (typeof saved.leave === 'number' && !saved.leaveByYear) {
+      next.leaveByYear[String(new Date().getFullYear())] = {
+        total: saved.leave,
+        entries: [],
+      };
+    }
+    delete next.leave;
+
+    // character: 'cat' 같은 문자열만 있던 시절 -> characterSettings 로
+    if (typeof saved.character === 'string' && !saved.characterSettings) {
+      next.characterSettings = {
+        type: 'default', selectedId: saved.character, scale: 1, offsetX: 0, offsetY: 0,
+      };
+    }
+    delete next.character;
+
+    next.schemaVersion = SCHEMA_VERSION;
+    return next;
   }
 
   let state = null;

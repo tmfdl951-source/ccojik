@@ -1,4 +1,4 @@
-/* CalendarWidget — 월간 달력 + 남은 연차 */
+/* CalendarWidget — 월간 달력 + 연차 등록/표시 */
 (function (DESK) {
   'use strict';
 
@@ -6,6 +6,7 @@
   const DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
 
   let view = new Date();
+  let onPickDate = null;
 
   function paint() {
     const state = DESK.store.get();
@@ -14,11 +15,20 @@
     const m = view.getMonth();
 
     setText($('#cal-title'), y + '년 ' + (m + 1) + '월');
-    setText($('#leave-value'), String(state.leave));
+
+    // 보고 있는 연도의 연차 현황
+    const sum = DESK.leave.summary(y);
+    setText($('#leave-value'), DESK.leave.fmt(sum.remaining));
+    const badge = $('#cal-leave-badge');
+    if (badge) badge.classList.toggle('is-warn', sum.over);
+    const foot = $('#cal-leave-foot');
+    if (foot) {
+      setText(foot, '사용 ' + DESK.leave.fmt(sum.used) + '일 / 총 ' + DESK.leave.fmt(sum.total) + '일');
+      foot.classList.toggle('is-warn', sum.over);
+    }
 
     const grid = $('#cal-grid');
     grid.innerHTML = '';
-
     DAY_NAMES.forEach((name) => grid.appendChild(el('div', 'cal-head', name)));
 
     const first = new Date(y, m, 1).getDay();
@@ -28,24 +38,43 @@
     for (let i = 0; i < first; i += 1) {
       grid.appendChild(el('div', 'cal-cell is-empty', ''));
     }
+
     for (let d = 1; d <= lastDate; d += 1) {
-      const weekday = new Date(y, m, d).getDay();
+      const date = new Date(y, m, d);
+      const dateKey = DESK.leave.key(date);
+      const weekday = date.getDay();
+      const entry = DESK.leave.get(dateKey);
+
       let cls = 'cal-cell';
       if (weekday === 0) cls += ' is-sun';
       if (weekday === 6) cls += ' is-sat';
       if (d === payday) cls += ' is-payday';
+      if (entry) cls += ' leave-' + entry.type;
       const isToday =
         d === today.getDate() && m === today.getMonth() && y === today.getFullYear();
       if (isToday) cls += ' is-today';
 
-      const cell = el('div', cls, String(d));
+      const cell = el('button', cls);
+      cell.type = 'button';
+      cell.dataset.date = dateKey;
+      cell.appendChild(el('span', 'cal-num', String(d)));
+      if (entry) cell.appendChild(el('span', 'cal-leave', DESK.leave.TYPES[entry.type].short));
       if (isToday) cell.setAttribute('aria-current', 'date');
-      if (d === payday) cell.title = '월급일';
+
+      const bits = [m + 1 + '월 ' + d + '일'];
+      if (entry) bits.push(DESK.leave.TYPES[entry.type].label);
+      if (d === payday) bits.push('월급일');
+      cell.setAttribute('aria-label', bits.join(' '));
+
+      cell.addEventListener('click', () => {
+        if (onPickDate) onPickDate(dateKey);
+      });
       grid.appendChild(cell);
     }
   }
 
-  function init() {
+  function init(options) {
+    onPickDate = options && options.onPickDate ? options.onPickDate : null;
     paint();
     $('#cal-prev').addEventListener('click', () => {
       view = new Date(view.getFullYear(), view.getMonth() - 1, 1);
@@ -57,5 +86,9 @@
     });
   }
 
-  DESK.calendar = { init, repaint: paint };
+  DESK.calendar = {
+    init,
+    repaint: paint,
+    viewYear: () => view.getFullYear(),
+  };
 })(window.DESK);

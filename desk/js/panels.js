@@ -95,7 +95,7 @@
     f.end.value = s.work.end;
     f.lunchStart.value = s.work.lunchStart;
     f.lunchEnd.value = s.work.lunchEnd;
-    f.leave.value = s.leave;
+    f.leave.value = DESK.leave.summary(new Date().getFullYear()).total;
     $('#settings-error').hidden = true;
   }
 
@@ -129,7 +129,12 @@
       s.work.end = v.end;
       s.work.lunchStart = v.lunchStart || '00:00';
       s.work.lunchEnd = v.lunchEnd || '00:00';
-      if (v.leave !== null) s.leave = v.leave;
+      // 총 연차는 연도별 버킷에 보관한다 (기존 등록 내역은 건드리지 않는다)
+      if (v.leave !== null) {
+        const year = String(new Date().getFullYear());
+        if (!s.leaveByYear[year]) s.leaveByYear[year] = { total: v.leave, entries: [] };
+        else s.leaveByYear[year].total = v.leave;
+      }
     });
   }
 

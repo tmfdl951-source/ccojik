@@ -48,6 +48,7 @@
 
     <p class="info-row" id="w-info">-</p>
     <p class="status-text" id="w-status">-</p>
+    <p class="next-leave" id="w-next" hidden>-</p>
   </section>
 
   <!-- 기능 탭 (고정) -->
@@ -140,10 +141,15 @@
                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6l6 6-6 6" /></svg>
           </button>
         </div>
-        <span class="leave-badge">연차 <b id="leave-value">13.5</b>일</span>
+        <button type="button" class="leave-badge" id="cal-leave-badge"
+                aria-label="연차 상세 보기">남은 연차 <b id="leave-value">13.5</b>일</button>
       </div>
 
+      <p class="leave-detail" id="cal-leave-detail" hidden>-</p>
+
       <div class="cal-grid" id="cal-grid"></div>
+
+      <p class="leave-foot" id="cal-leave-foot">-</p>
 
       <hr class="rule" />
       <p class="info-row" id="cal-today">-</p>
@@ -152,9 +158,52 @@
 
     <!-- ===== 꾸미기 ===== -->
     <section class="screen" id="screen-theme" hidden>
-      <h2 class="screen-title">꾸미기</h2>
-      <p class="screen-sub">테마를 고르면 바로 적용돼요.</p>
+      <!-- 1. 미리보기 -->
+      <div class="preview" id="preview" aria-label="미리보기">
+        <div class="preview-char deco" id="preview-char" aria-hidden="true"></div>
+        <p class="preview-label">퇴근까지</p>
+        <p class="preview-time" id="preview-time">-</p>
+        <p class="preview-label">오늘 번 돈</p>
+        <p class="preview-money"><span class="won">₩</span><span id="preview-amount">0</span></p>
+      </div>
+
+      <!-- 2. 테마 -->
+      <h3 class="sec-title">테마</h3>
       <div class="theme-grid" id="theme-grid"></div>
+
+      <!-- 3~4. 캐릭터 -->
+      <h3 class="sec-title">캐릭터</h3>
+      <div class="char-grid" id="char-grid"></div>
+      <p class="sec-note" id="char-db-note" hidden>
+        이 브라우저에서는 이미지 저장을 쓸 수 없어 기본 캐릭터만 사용할 수 있어요.
+      </p>
+      <label class="btn btn-ghost btn-sm upload-btn" id="char-upload-label">
+        + 내 캐릭터 추가
+        <input type="file" id="char-upload" accept="image/png,image/webp,image/jpeg" hidden />
+      </label>
+      <p class="field-error" id="char-error" hidden></p>
+
+      <!-- 5~7. 크기 / 위치 -->
+      <div id="char-adjust">
+        <h3 class="sec-title">크기</h3>
+        <div class="chips" role="group" aria-label="캐릭터 크기" id="chips-scale"></div>
+
+        <h3 class="sec-title">좌우 위치</h3>
+        <div class="slider-row">
+          <input type="range" id="char-x" class="slider" min="-40" max="40" step="2" />
+          <output class="slider-out" id="char-x-out">0</output>
+        </div>
+
+        <h3 class="sec-title">상하 위치</h3>
+        <div class="slider-row">
+          <input type="range" id="char-y" class="slider" min="-40" max="40" step="2" />
+          <output class="slider-out" id="char-y-out">0</output>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="char-reset">위치 초기화</button>
+        </div>
+      </div>
     </section>
 
     <!-- ===== 설정 ===== -->
@@ -182,8 +231,8 @@
           <label class="field"><span>점심 종료</span><input type="time" name="lunchEnd" class="input" /></label>
         </div>
         <label class="field">
-          <span>남은 연차 (일)</span>
-          <input type="number" name="leave" class="input" min="0" step="0.5" />
+          <span><span id="leave-year">2026</span>년 총 연차 (일)</span>
+          <input type="number" name="leaveTotal" class="input" min="0" step="0.5" />
         </label>
         <p class="field-error" id="settings-error" hidden>출퇴근 시간을 확인해주세요</p>
         <div class="form-actions">
@@ -195,10 +244,29 @@
   </main>
 </div>
 
+<!-- 연차 등록 팝업 -->
+<div class="sheet-scrim" id="leave-scrim" hidden></div>
+<div class="sheet" id="leave-sheet" role="dialog" aria-modal="true" aria-labelledby="leave-sheet-title" hidden>
+  <p class="sheet-title" id="leave-sheet-title">12월 18일</p>
+  <p class="sheet-sub" id="leave-sheet-sub">휴가 등록</p>
+  <div class="sheet-actions">
+    <button type="button" class="sheet-btn" data-leave="full"><b>연차</b><span>1일</span></button>
+    <button type="button" class="sheet-btn" data-leave="am"><b>오전반차</b><span>0.5일</span></button>
+    <button type="button" class="sheet-btn" data-leave="pm"><b>오후반차</b><span>0.5일</span></button>
+  </div>
+  <p class="field-error" id="leave-sheet-error" hidden></p>
+  <div class="sheet-foot">
+    <button type="button" class="btn btn-ghost btn-sm" id="leave-delete" hidden>삭제</button>
+    <button type="button" class="btn btn-ghost btn-sm" id="leave-cancel">취소</button>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/ui.js"></script>
 <script src="js/store.js"></script>
+<script src="js/db.js"></script>
+<script src="js/leave.js"></script>
 <script src="js/characters.js"></script>
 <script src="js/salary.js"></script>
 <script src="js/translator.js"></script>

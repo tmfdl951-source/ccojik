@@ -61,6 +61,25 @@
     );
   }
 
+  function customHTML(url) {
+    return '<img class="char-base" draggable="false" decoding="async" alt="내 캐릭터" src="' + url + '">';
+  }
+
+  // 크기 0.8~1.2, 위치 -40~40px 로 제한한다
+  const clampScale = (v) => Math.min(1.2, Math.max(0.8, Number(v) || 1));
+  const clampOffset = (v) => Math.min(40, Math.max(-40, Math.round(Number(v) || 0)));
+
+  /** 캐릭터 설정(spec)을 stage 가 쓰는 형태로 정규화 */
+  function resolve(settings, activity, customUrl) {
+    const s = settings || {};
+    if (s.type === 'none') return { type: 'none' };
+    if (s.type === 'custom') {
+      if (!customUrl) return { type: 'none' };
+      return { type: 'custom', id: s.selectedId, url: customUrl };
+    }
+    return { type: 'default', activity: safe(activity) };
+  }
+
   // ---- SVG 폴백 (이미지 로딩 실패 시) ----
   const L = 'var(--char-line)';
   const FILL = 'var(--char-fill)';
@@ -140,17 +159,28 @@
     let currentKey = null;
     let currentLayer = null;
 
-    function set(activity) {
-      const act = safe(activity);
-      if (act === currentKey) return;
-      currentKey = act;
+    /** 문자열(기본 캐릭터 activity) 또는 {type,...} 둘 다 받는다 */
+    function set(input) {
+      const spec = typeof input === 'string' ? { type: 'default', activity: input } : (input || {});
+      const type = spec.type === 'none' || spec.type === 'custom' ? spec.type : 'default';
+      const act = safe(spec.activity);
+      const key = type === 'custom' ? 'custom:' + spec.url
+        : type === 'none' ? 'none' : 'default:' + act;
+      if (key === currentKey) return;
+      currentKey = key;
+
+      if (type === 'none') {
+        box.innerHTML = '';
+        currentLayer = null;
+        return;
+      }
 
       const layer = document.createElement('div');
       layer.className = 'char-layer';
       layer.dataset.activity = act;
-      layer.innerHTML = layerHTML(act);
+      layer.innerHTML = type === 'custom' ? customHTML(spec.url) : layerHTML(act);
       box.appendChild(layer);
-      wireFallback(layer);
+      if (type === 'default') wireFallback(layer);
 
       const prev = currentLayer;
       currentLayer = layer;
@@ -173,7 +203,15 @@
       }
     }
 
-    return { set };
+    /** 크기/위치를 CSS 변수로 (레이아웃 높이는 건드리지 않는다) */
+    function transform(settings) {
+      const s = settings || {};
+      box.style.setProperty('--char-scale', String(clampScale(s.scale)));
+      box.style.setProperty('--char-x', clampOffset(s.offsetX) + 'px');
+      box.style.setProperty('--char-y', clampOffset(s.offsetY) + 'px');
+    }
+
+    return { set, transform };
   }
 
   DESK.characters = {
@@ -183,5 +221,8 @@
     insert,
     stage,
     fallbackSVG,
+    resolve,
+    clampScale,
+    clampOffset,
   };
 })(window.DESK);

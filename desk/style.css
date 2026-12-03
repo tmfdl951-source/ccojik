@@ -425,17 +425,37 @@ button { font: inherit; color: inherit; border: none; background: none; cursor: 
 .cal-cell {
   position: relative;
   height: 42px;
-  display: grid; place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
   border-radius: 12px;
   font-size: 13.5px;
   font-variant-numeric: tabular-nums;
+  transition: background 0.16s ease, box-shadow 0.16s ease;
 }
+button.cal-cell:hover { background: var(--card-soft); }
 .cal-cell.is-empty { visibility: hidden; }
 .cal-cell.is-sun { color: #c0756f; }
 .cal-cell.is-sat { color: var(--sub); }
 .cal-cell.is-today {
-  background: var(--accent); color: var(--accent-ink); font-weight: 700;
+  box-shadow: inset 0 0 0 2px var(--accent);
+  font-weight: 700;
 }
+.cal-num { line-height: 1.1; }
+
+/* 연차 표시: 연차=채움, 오전=연한 채움, 오후=테두리. 글자도 함께 보여준다 */
+.cal-leave { font-size: 8.5px; line-height: 1; font-weight: 600; }
+.cal-cell.leave-full { background: var(--accent); color: var(--accent-ink); }
+.cal-cell.leave-full .cal-leave { color: var(--accent-ink); }
+.cal-cell.leave-am { background: var(--accent-soft); }
+.cal-cell.leave-am .cal-leave { color: var(--accent); }
+.cal-cell.leave-pm { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.cal-cell.leave-pm .cal-leave { color: var(--accent); }
+.cal-cell.leave-pm.is-today,
+.cal-cell.leave-am.is-today,
+.cal-cell.leave-full.is-today { box-shadow: inset 0 0 0 2px var(--text); }
 .cal-cell.is-payday::after,
 .dot-payday {
   content: ""; display: block;
