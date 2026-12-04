@@ -76,13 +76,16 @@
   const clampOffset = (v) => clampBy(v, MAX_OFFSET_X);
   const clampOffsetY = (v) => clampBy(v, MAX_OFFSET_Y);
 
-  /** 캐릭터 설정(spec)을 stage 가 쓰는 형태로 정규화 */
-  function resolve(settings, activity, customUrl) {
+  /**
+   * 무엇을 그릴지 정한다.
+   * 최애 프로필의 imageId 가 비어 있으면 시간대별로 바뀌는 기본 강아지를 쓴다.
+   */
+  function resolve(settings, activity, favorite, imageUrl) {
     const s = settings || {};
-    if (s.type === 'none') return { type: 'none' };
-    if (s.type === 'custom') {
-      if (!customUrl) return { type: 'none' };
-      return { type: 'custom', id: s.selectedId, url: customUrl };
+    if (s.type === 'none' || !favorite) return { type: 'none' };
+    if (favorite.imageId) {
+      if (!imageUrl) return { type: 'none' };
+      return { type: 'custom', id: favorite.imageId, url: imageUrl };
     }
     return { type: 'default', activity: safe(activity) };
   }

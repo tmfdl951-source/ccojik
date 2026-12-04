@@ -4,7 +4,30 @@
 
   const KEY = 'ccojik-desk-v1';
 
-  const SCHEMA_VERSION = 2;
+  const SCHEMA_VERSION = 3;
+
+  // 기본 강아지도 최애 프로필 하나로 다룬다 — 프레임/이름/한마디를 똑같이 쓸 수 있게.
+  // imageId 가 null 이면 시간대별로 바뀌는 기본 강아지 그림을 쓴다.
+  const DOG_ID = 'fav-dog';
+
+  function blankFavorite(extra) {
+    return {
+      id: 'fav-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      name: '',
+      imageId: null,
+      frameType: 'none',        // none | photocard | polaroid | acrylic
+      frameVariant: 'white',    // white | accent | transparent
+      accentColor: '',          // 비어 있으면 테마 색을 쓴다
+      showName: true,
+      quotes: [],
+      quoteMode: 'daily',       // first | launch | daily
+      polaroidCaption: 'name',  // name | quote | date | none
+      polaroidRotation: 0,      // -1.5 | 0 | 1.5
+      acrylicBase: 'white',     // transparent | white | accent
+      createdAt: Date.now(),
+      ...(extra || {}),
+    };
+  }
 
   const DEFAULTS = {
     schemaVersion: SCHEMA_VERSION,
@@ -13,10 +36,21 @@
     // taxMode 는 입력한 월급이 세전인지 세후인지를 기록한다 (금액 자체는 그대로 쓴다)
     salary: { monthly: 3000000, workDays: 21, payday: 25, taxMode: 'gross' },
     work: { start: '09:00', end: '18:00', lunchStart: '12:00', lunchEnd: '13:00' },
-    // 캐릭터: 없음 / 기본 강아지 / 업로드한 이미지. 이미지 자체는 IndexedDB 에 있다
-    characterSettings: {
-      type: 'default', selectedId: 'dog', scale: 1, offsetX: 0, offsetY: 0,
+    // 캐릭터 표시 여부 + 크기/위치. 위치는 최애가 바뀌어도 그대로 쓴다(PART 40)
+    characterSettings: { type: 'favorite', scale: 1, offsetX: 0, offsetY: 0 },
+    // 최애 프로필. [0] 은 항상 기본 강아지
+    favorites: [blankFavorite({ id: DOG_ID, name: '꼬직', createdAt: 0 })],
+    favoriteSettings: {
+      activeFavoriteId: DOG_ID,
+      rotationMode: 'fixed',           // fixed | launch | daily
+      daily: { date: '', favoriteId: '' },
+      dailyQuote: { date: '', favoriteId: '', index: 0 },
+      decoration: 'none',              // none | heart | star | ribbon | ticket
+      decorationLevel: 'few',          // none | few | normal
+      pendingImport: false,            // 옛 업로드 이미지를 최애로 옮겨야 하는지
     },
+    // D-Day: { id, title, date, icon, showOnHome }
+    ddays: [],
     // 연차: 연도별 { total, entries:[{id,date,type}] }
     leaveByYear: {},
     translator: { relation: '상사', intent: '확인', tone: 'soft' },
@@ -63,6 +97,20 @@
       salary: { ...base.salary, ...(saved.salary || {}) },
       work: { ...base.work, ...(saved.work || {}) },
       characterSettings: { ...base.characterSettings, ...(saved.characterSettings || {}) },
+      // 저장본이 깨져 있어도(빈 칸, 잘린 객체) 화면이 죽지 않게 걸러낸다
+      favorites: Array.isArray(saved.favorites)
+        ? saved.favorites.filter((f) => f && typeof f === 'object' && f.id)
+        : base.favorites,
+      favoriteSettings: {
+        ...base.favoriteSettings,
+        ...(saved.favoriteSettings || {}),
+        daily: { ...base.favoriteSettings.daily, ...((saved.favoriteSettings || {}).daily || {}) },
+        dailyQuote: {
+          ...base.favoriteSettings.dailyQuote,
+          ...((saved.favoriteSettings || {}).dailyQuote || {}),
+        },
+      },
+      ddays: Array.isArray(saved.ddays) ? saved.ddays : base.ddays,
       leaveByYear: saved.leaveByYear && typeof saved.leaveByYear === 'object'
         ? saved.leaveByYear : base.leaveByYear,
       translator: { ...base.translator, ...(saved.translator || {}) },
@@ -71,7 +119,7 @@
     return migrate(next, saved);
   }
 
-  /** v1 -> v2. 기존 설정은 보존하고 모양만 바꾼다. */
+  /** v1 -> v2 -> v3. 기존 설정은 보존하고 모양만 바꾼다. */
   function migrate(next, saved) {
     // 남은 연차 숫자만 있던 시절 -> 올해 총 연차로 옮긴다 (사용 내역은 없음)
     if (typeof saved.leave === 'number' && !saved.leaveByYear) {
@@ -89,6 +137,27 @@
       };
     }
     delete next.character;
+
+    // v2 -> v3: 캐릭터 한 개 -> 최애 프로필. 올린 이미지는 하나도 지우지 않는다.
+    if (!Array.isArray(saved.favorites)) {
+      const cs = next.characterSettings;
+      next.favorites = [blankFavorite({ id: DOG_ID, name: '꼬직', createdAt: 0 })];
+      if (cs.type === 'none') {
+        next.characterSettings.type = 'none';
+      } else if (cs.type === 'custom' && cs.selectedId) {
+        // 이미지는 IndexedDB 에 있다 — 프로필은 목록을 읽은 뒤 만든다
+        next.favoriteSettings.pendingImport = true;
+        next.favoriteSettings.activeFavoriteId = '';
+        next.characterSettings.type = 'favorite';
+      } else {
+        next.favoriteSettings.activeFavoriteId = DOG_ID;
+        next.characterSettings.type = 'favorite';
+      }
+      // 옛 업로드가 더 있을 수 있으니 목록을 한 번 훑게 한다
+      next.favoriteSettings.pendingImport = true;
+      next.favoriteSettings.importSelectedId = cs.selectedId || '';
+    }
+    delete next.characterSettings.selectedId;
 
     next.schemaVersion = SCHEMA_VERSION;
     return next;
@@ -144,5 +213,8 @@
     return state;
   }
 
-  DESK.store = { load, save, get, update, reset, makeId, monthKey, DEFAULTS };
+  DESK.store = {
+    load, save, get, update, reset, makeId, monthKey,
+    DEFAULTS, DOG_ID, blankFavorite,
+  };
 })(window.DESK);

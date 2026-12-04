@@ -1,20 +1,24 @@
-/* 위젯 셸 — 화면 전환 + 상단 요약 + 꾸미기(테마·캐릭터) + 설정 + 연차 등록.
-   회사어·복붙·캘린더는 기존 모듈(translator/clipboard/calendar)을 그대로 쓴다. */
+/* 위젯 셸 — 화면 전환 + 상단 요약 + 꾸미기(최애·프레임·컬러·D-Day·장식) + 설정 + 연차.
+   회사어·복붙·캘린더는 기존 모듈을 그대로 쓴다.
+   꾸미기 미리보기는 홈 요약 블록을 복제해 같은 renderInto() 로 그린다 (PART 2). */
 (function (DESK) {
   'use strict';
 
   const { $, $$, el, setText, toast, toMinutes, formatDuration, formatWon } = DESK.ui;
+  const FAV = DESK.favorites;
 
-  // 상단 요약이 홈 역할을 하므로 별도 홈 화면은 없다
   const SCREENS = ['translator', 'clip', 'calendar', 'theme', 'settings'];
   const TAX_LABEL = { gross: '세전', net: '세후' };
   const SCALES = [
-    { key: 'small', label: '작게', value: 0.8 },
-    { key: 'normal', label: '보통', value: 1 },
-    { key: 'large', label: '크게', value: 1.2 },
+    { label: '작게', value: 0.8 },
+    { label: '보통', value: 1 },
+    { label: '크게', value: 1.2 },
   ];
+  const ROTATION_LABELS = { fixed: '고정', launch: '열 때마다', daily: '하루마다' };
+  const QUOTE_LABELS = { first: '첫 번째', launch: '열 때마다', daily: '하루마다' };
   const MAX_UPLOAD = 5 * 1024 * 1024;
   const OK_TYPES = ['image/png', 'image/webp', 'image/jpeg'];
+  const DOG_SRC = 'assets/characters/web/2x/dog-working.webp';
   const THEMES = [
     { key: 'lavender', name: 'Lavender', colors: ['#f7f3fb', '#efe7fa', '#8d77b5'] },
     { key: 'cream-pink', name: 'Cream Pink', colors: ['#fdf5f7', '#fdeaf1', '#bd7089'] },
@@ -25,14 +29,16 @@
   ];
 
   let current = 'translator';
-  let stage = null;
-  let previewStage = null;
   let timer = 0;
-
+  let roots = [];                 // 홈 요약 + 미리보기. 같은 함수로 그린다
   let dbOk = false;
-  let customs = [];               // IndexedDB 에 있는 내 캐릭터 목록
-  const urls = new Map();         // id -> objectURL
-  let sheetDate = null;           // 연차 팝업이 보고 있는 날짜
+  let dbReady = false;
+  let images = [];                // IndexedDB 에 있는 이미지 목록
+  const urls = new Map();         // imageId -> objectURL
+  let sheetDate = null;
+  let lastAccent = '';
+  let ddIcon = 'heart';
+  let swatches = [];
 
   // ---- 화면 전환 ----
   function show(name) {
@@ -52,212 +58,190 @@
     $('#content-panel').scrollTop = 0;
 
     if (name === 'calendar') { DESK.calendar.repaint(); renderCalendarFoot(); }
-    if (name === 'theme') renderDressUp();
+    if (name === 'theme') { renderDressUp(); sizePreview(); }
     if (name === 'settings') fillSettings();
   }
 
-  // ---- 캐릭터 ----
-  function charSettings() {
-    return DESK.store.get().characterSettings;
+  // ---- 공통: 지금 보여줄 최애와 이미지 ----
+  const charSettings = () => DESK.store.get().characterSettings;
+  const favSettings = () => DESK.store.get().favoriteSettings;
+  const imageUrl = (id) => (id ? urls.get(id) || null : null);
+
+  /** 꾸미기에서 편집 중인 최애 = 지금 화면에 보이는 최애 */
+  function editing() {
+    return charSettings().type === 'none' ? null : FAV.active();
   }
 
-  function customUrl(id) {
-    return urls.get(id) || null;
+  function accentOf(fav) {
+    return fav && fav.accentColor ? fav.accentColor : '';
   }
 
-  /** 현재 설정대로 홈/미리보기 캐릭터를 갱신한다 */
-  function applyCharacter(activity) {
-    const s = charSettings();
-    const spec = DESK.characters.resolve(s, activity, customUrl(s.selectedId));
-    const none = spec.type === 'none';
-    $('#summary').classList.toggle('no-char', none);
-    if (stage) { stage.set(spec); stage.transform(s); }
-    if (previewStage) { previewStage.set(spec); previewStage.transform(s); }
-    const pv = $('#preview');
-    if (pv) pv.classList.toggle('no-char', none);
+  /** 최애 컬러를 테마 색 위에 덮어쓴다 (PART 26, 37) */
+  function applyAccent(fav) {
+    const color = accentOf(fav);
+    if (color === lastAccent) return;
+    lastAccent = color;
+    const root = document.documentElement;
+    if (!color) {
+      ['--accent', '--accent-soft', '--accent-ink', '--ring'].forEach((k) =>
+        root.style.removeProperty(k));
+      return;
+    }
+    const P = DESK.palette;
+    root.style.setProperty('--accent', color);
+    root.style.setProperty('--accent-ink', P.inkFor(color));
+    root.style.setProperty('--accent-soft', P.softFor(color));
+    root.style.setProperty('--ring', '0 0 0 3px ' + P.rgba(color, 0.3));
   }
 
-  /** IndexedDB 목록을 다시 읽고 objectURL 을 맞춘다 */
-  function refreshCustoms() {
-    if (!dbOk) { customs = []; return Promise.resolve(); }
-    return DESK.db.list().then((rows) => {
-      customs = rows;
-      const alive = new Set(rows.map((r) => r.id));
-      urls.forEach((url, id) => {
-        if (!alive.has(id)) { URL.revokeObjectURL(url); urls.delete(id); }
-      });
-      rows.forEach((r) => {
-        if (!urls.has(r.id)) urls.set(r.id, URL.createObjectURL(r.blob));
-      });
-      // 고른 이미지가 사라졌으면 기본 캐릭터로 되돌린다 (깨진 이미지 방지)
-      const s = charSettings();
-      if (s.type === 'custom' && !alive.has(s.selectedId)) {
-        DESK.store.update((st) => {
-          st.characterSettings.type = 'default';
-          st.characterSettings.selectedId = 'dog';
-        });
-      }
-    }).catch(() => { customs = []; });
-  }
-
-  function selectCharacter(type, id) {
-    DESK.store.update((s) => {
-      s.characterSettings.type = type;
-      s.characterSettings.selectedId = type === 'custom' ? id : (type === 'default' ? 'dog' : null);
-    });
-    renderCharGrid();
-    const adjust = $('#char-adjust');
-    if (adjust) adjust.hidden = type === 'none';
-    renderSummary();
-  }
-
-  function renderCharGrid() {
-    const box = $('#char-grid');
-    if (!box) return;
-    const s = charSettings();
-    box.innerHTML = '';
-
-    const items = [
-      { type: 'none', id: null, name: '없음' },
-      { type: 'default', id: 'dog', name: '기본 강아지' },
-    ].concat(customs.map((c, i) => ({ type: 'custom', id: c.id, name: '내 캐릭터 ' + (i + 1) })));
-
-    items.forEach((item) => {
-      const wrap = el('div', 'char-cell');
-      const b = el('button', 'char-pick');
-      b.type = 'button';
-      const on = item.type === s.type && (item.type !== 'custom' || item.id === s.selectedId);
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      b.setAttribute('aria-label', item.name);
-
-      if (item.type === 'none') {
-        b.innerHTML = '<span class="char-none">없음</span>';
-      } else if (item.type === 'default') {
-        b.innerHTML = '<img class="char-thumb" alt="" src="assets/characters/web/1x/dog-working.webp">';
-      } else {
-        b.innerHTML = '<img class="char-thumb" alt="" src="' + urls.get(item.id) + '">';
-      }
-      if (on) b.innerHTML += '<span class="char-check" aria-hidden="true">✓</span>';
-      b.addEventListener('click', () => selectCharacter(item.type, item.id));
-      wrap.appendChild(b);
-      wrap.appendChild(el('span', 'char-cap', item.name));
-
-      if (item.type === 'custom') {
-        const del = el('button', 'char-del');
-        del.type = 'button';
-        del.textContent = '×';
-        del.setAttribute('aria-label', item.name + ' 삭제');
-        del.addEventListener('click', () => {
-          DESK.db.remove(item.id)
-            .then(refreshCustoms)
-            .then(() => { renderCharGrid(); renderSummary(); toast('삭제했어요'); })
-            .catch(() => toast('삭제하지 못했어요'));
-        });
-        wrap.appendChild(del);
-      }
-      box.appendChild(wrap);
-    });
-  }
-
-  function renderScaleChips() {
-    const box = $('#chips-scale');
-    if (!box) return;
-    const cur = DESK.characters.clampScale(charSettings().scale);
-    box.innerHTML = '';
-    SCALES.forEach((sc) => {
-      const b = el('button', 'chip', sc.label);
-      b.type = 'button';
-      b.setAttribute('aria-pressed', Math.abs(cur - sc.value) < 0.01 ? 'true' : 'false');
-      b.addEventListener('click', () => {
-        DESK.store.update((s) => { s.characterSettings.scale = sc.value; });
-        renderScaleChips();
-        renderSummary();
-      });
-      box.appendChild(b);
-    });
-  }
-
-  function syncSliders() {
-    const s = charSettings();
-    $('#char-x').value = String(DESK.characters.clampOffset(s.offsetX));
-    $('#char-y').value = String(DESK.characters.clampOffsetY(s.offsetY));
-    setText($('#char-x-out'), $('#char-x').value);
-    setText($('#char-y-out'), $('#char-y').value);
-  }
-
-  function renderDressUp() {
-    renderThemes();
-    renderCharGrid();
-    renderScaleChips();
-    syncSliders();
-    renderPreview();
-    const none = charSettings().type === 'none';
-    $('#char-adjust').hidden = none;
-  }
-
-  function renderPreview() {
-    const state = DESK.store.get();
-    const d = DESK.salary.compute(new Date(), state);
-    setText($('#preview-time'),
-      d.phase === 'after' ? '끝났어요' : d.phase === 'weekend' ? '쉬는 날' : formatDuration(d.leftMinutes));
-    setText($('#preview-amount'), formatWon(d.earned));
-    applyCharacter(d.activity);
-  }
-
-  // ---- 상단 요약 ----
-  function renderSummary() {
+  // ---- 상단 요약 (홈 + 미리보기 공용) ----
+  function summaryData() {
     const state = DESK.store.get();
     const now = new Date();
     const d = DESK.salary.compute(now, state);
     const nowMin = now.getHours() * 60 + now.getMinutes();
+    const fav = charSettings().type === 'none' ? null : FAV.active();
 
-    if (d.phase === 'weekend') {
-      setText($('#w-label'), '오늘은');
-      setText($('#w-time'), '쉬는 날');
-    } else if (d.phase === 'before') {
-      setText($('#w-label'), '출근까지');
-      setText($('#w-time'), formatDuration(toMinutes(state.work.start) - nowMin));
-    } else if (d.phase === 'after') {
-      setText($('#w-label'), '오늘 근무');
-      setText($('#w-time'), '끝났어요');
-    } else {
-      setText($('#w-label'), '퇴근까지');
-      setText($('#w-time'), formatDuration(d.leftMinutes));
-    }
-
-    setText($('#w-tax'), '(' + (TAX_LABEL[state.salary.taxMode] || '세전') + ')');
-    setText($('#w-amount'), formatWon(d.earned));
-    setText($('#w-start'), state.work.start);
-    setText($('#w-end'), state.work.end);
+    let label = '퇴근까지';
+    let time = formatDuration(d.leftMinutes);
+    if (d.phase === 'weekend') { label = '오늘은'; time = '쉬는 날'; }
+    else if (d.phase === 'before') {
+      label = '출근까지';
+      time = formatDuration(toMinutes(state.work.start) - nowMin);
+    } else if (d.phase === 'after') { label = '오늘 근무'; time = '끝났어요'; }
 
     const pct = Math.round(d.progress * 100);
-    $('#w-fill').style.width = pct + '%';
-    $('#w-dot').style.left = pct + '%';
-    $('#w-bar').setAttribute('aria-valuenow', String(pct));
+    const info = (d.paydayDays === 0 ? '월급일 오늘!' : '월급일 D-' + d.paydayDays) +
+      ' · 오늘 ' + pct + '% · 근무 ' + formatDuration(d.worked);
 
-    const dday = d.paydayDays === 0 ? '월급일 오늘!' : '월급일 D-' + d.paydayDays;
-    renderInfoRow(dday + ' · 오늘 ' + pct + '% · 근무 ' + formatDuration(d.worked));
-    setText($('#w-status'), d.status);
+    const quote = FAV.quoteOf(fav);
+    const dd = DESK.dday.next(now);
 
-    applyCharacter(d.activity);
-    if (current === 'theme') renderPreview();
+    return {
+      label, time, pct, info, fav, d,
+      tax: '(' + (TAX_LABEL[state.salary.taxMode] || '세전') + ')',
+      amount: formatWon(d.earned),
+      start: state.work.start,
+      end: state.work.end,
+      leaveNote: leaveNote(now),
+      status: quote || d.status,
+      isQuote: !!quote,
+      dday: dd,
+      settings: charSettings(),
+      decoration: favSettings().decoration,
+      decorationLevel: favSettings().decorationLevel,
+    };
   }
 
-  /** 다음 휴가를 보조정보 한 줄 끝에 붙인다 (없으면 생략, 별도 행을 만들지 않는다) */
-  function leaveNote() {
-    const next = DESK.leave.next(new Date());
+  /** 다음 휴가는 별도 행 없이 보조정보 끝에 붙인다 */
+  function leaveNote(now) {
+    const next = DESK.leave.next(now || new Date());
     if (!next) return '';
     const label = DESK.leave.TYPES[next.entry.type].label;
     return next.days === 0 ? '오늘 ' + label : '휴가 D-' + next.days;
   }
 
-  function renderInfoRow(base) {
-    const box = $('#w-info');
-    const note = leaveNote();
-    box.textContent = base;
-    if (!note) return;
-    box.appendChild(document.createTextNode(' · '));
-    box.appendChild(el('span', 'info-leave', note));
+  /** 프레임 아래(또는 안)에 넣을 글자 */
+  function captionFor(fav, d) {
+    if (!fav) return '';
+    if (fav.frameType === 'polaroid') {
+      const mode = fav.polaroidCaption;
+      if (mode === 'none') return '';
+      if (mode === 'quote') return FAV.quoteOf(fav) || fav.name || '';
+      if (mode === 'date') {
+        const now = new Date();
+        return (now.getMonth() + 1) + '.' + now.getDate();
+      }
+      return fav.showName ? fav.name : '';
+    }
+    return fav.showName ? fav.name : '';
+  }
+
+  function renderInto(root, d) {
+    const f = (key) => root.el.querySelector('[data-f="' + key + '"]');
+    setText(f('label'), d.label);
+    setText(f('time'), d.time);
+    setText(f('tax'), d.tax);
+    setText(f('amount'), d.amount);
+    setText(f('start'), d.start);
+    setText(f('end'), d.end);
+
+    f('fill').style.width = d.pct + '%';
+    f('dot').style.left = d.pct + '%';
+    f('bar').setAttribute('aria-valuenow', String(d.pct));
+
+    const info = f('info');
+    info.textContent = d.info;
+    if (d.leaveNote) {
+      info.appendChild(document.createTextNode(' · '));
+      info.appendChild(el('span', 'info-leave', d.leaveNote));
+    }
+
+    const status = f('status');
+    setText(status, d.status);
+    status.classList.toggle('is-quote', d.isQuote);
+    // 한 줄을 넘기면 말줄임 — 전체 문구는 툴팁으로
+    if (status.title !== d.status) status.title = d.status;
+
+    const chip = f('dday');
+    if (d.dday) {
+      const next = DESK.dday.iconSVG(d.dday.item.icon) +
+        '<b>' + escapeHTML(d.dday.item.title) + '</b> ' + DESK.dday.label(d.dday.days);
+      if (chip.dataset.sig !== next) {
+        chip.dataset.sig = next;
+        chip.innerHTML = next;
+        chip.title = d.dday.item.title + ' ' + DESK.dday.label(d.dday.days);
+      }
+      chip.hidden = false;
+    } else {
+      chip.hidden = true;
+    }
+
+    // 캐릭터: 없음 / 최애 이미지 / 기본 강아지
+    const none = !d.fav;
+    root.el.classList.toggle('no-char', none);
+    const spec = none
+      ? { type: 'none' }
+      : DESK.characters.resolve(d.settings, d.d.activity, d.fav, imageUrl(d.fav.imageId));
+    const safeSpec = (spec.type === 'none' && !none && dbReady)
+      ? { type: 'default', activity: d.d.activity }   // 이미지가 사라졌으면 기본 그림으로
+      : spec;
+
+    DESK.frames.build(f('frame'), root.stage.box, {
+      type: none ? 'none' : d.fav.frameType,
+      variant: none ? 'white' : d.fav.frameVariant,
+      base: none ? 'white' : d.fav.acrylicBase,
+      rotation: none ? 0 : d.fav.polaroidRotation,
+      captionText: captionFor(d.fav, d),
+    });
+    root.stage.set(safeSpec);
+    root.stage.transform(d.settings);
+    DESK.frames.decorate(f('deco'), none ? 'none' : d.decoration, d.decorationLevel);
+  }
+
+  function escapeHTML(s) {
+    return String(s).replace(/[&<>"]/g, (c) =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  }
+
+  function renderSummary() {
+    const d = summaryData();
+    applyAccent(d.fav);
+    roots.forEach((root) => renderInto(root, d));
+    if (current === 'theme') sizePreview();
+  }
+
+  // ---- 미리보기 크기 (PART 42: 130~160px) ----
+  function sizePreview() {
+    const shell = $('#preview-shell');
+    const clone = roots[1] && roots[1].el;
+    if (!shell || !clone) return;
+    const appW = $('#app').clientWidth || 360;
+    shell.style.setProperty('--app-w', appW + 'px');
+    const h = clone.scrollHeight || 240;
+    const k = Math.min(0.64, 150 / h);
+    shell.style.setProperty('--pv-k', String(Math.round(k * 1000) / 1000));
+    shell.style.height = Math.round(h * k) + 'px';
   }
 
   // ---- 캘린더 하단 ----
@@ -280,7 +264,7 @@
   // ---- 연차 등록 팝업 ----
   function openSheet(dateKey) {
     sheetDate = dateKey;
-    const [y, m, d] = dateKey.split('-').map(Number);
+    const [, m, d] = dateKey.split('-').map(Number);
     const entry = DESK.leave.get(dateKey);
     setText($('#leave-sheet-title'), m + '월 ' + d + '일');
     setText($('#leave-sheet-sub'),
@@ -323,7 +307,398 @@
     toast(DESK.leave.TYPES[type].label + ' 등록했어요');
   }
 
-  // ---- 꾸미기: 테마 ----
+  // ---- 꾸미기: 공통 칩 ----
+  function chipGroup(box, items, isOn, onPick) {
+    if (!box) return;
+    box.innerHTML = '';
+    items.forEach((item) => {
+      const b = el('button', 'chip', item.label);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', isOn(item) ? 'true' : 'false');
+      b.addEventListener('click', () => onPick(item));
+      box.appendChild(b);
+    });
+  }
+
+  // ---- 꾸미기: 최애 목록 ----
+  function renderFavGrid() {
+    const box = $('#char-grid');
+    if (!box) return;
+    const list = FAV.list();
+    const cs = charSettings();
+    const activeId = cs.type === 'none' ? '' : (FAV.active() || {}).id;
+    box.innerHTML = '';
+    setText($('#fav-count'), list.length + ' / ' + FAV.MAX);
+
+    // 없음
+    const noneCell = el('div', 'char-cell');
+    const noneBtn = el('button', 'char-pick');
+    noneBtn.type = 'button';
+    noneBtn.setAttribute('aria-pressed', cs.type === 'none' ? 'true' : 'false');
+    noneBtn.setAttribute('aria-label', '캐릭터 없음');
+    noneBtn.innerHTML = '<span class="char-none">없음</span>';
+    if (cs.type === 'none') noneBtn.innerHTML += '<span class="char-check" aria-hidden="true">✓</span>';
+    noneBtn.addEventListener('click', () => {
+      DESK.store.update((s) => { s.characterSettings.type = 'none'; });
+      renderDressUp();
+      renderSummary();
+    });
+    noneCell.appendChild(noneBtn);
+    noneCell.appendChild(el('span', 'char-cap', '없음'));
+    box.appendChild(noneCell);
+
+    list.forEach((fav, i) => {
+      const wrap = el('div', 'char-cell');
+      const b = el('button', 'char-pick');
+      b.type = 'button';
+      const on = cs.type !== 'none' && fav.id === activeId;
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      const caption = fav.name || (FAV.isDog(fav) ? '꼬직' : '최애 ' + i);
+      b.setAttribute('aria-label', caption);
+      const src = fav.imageId ? urls.get(fav.imageId) : DOG_SRC;
+      b.innerHTML = src
+        ? '<img class="char-thumb" alt="" src="' + src + '">'
+        : '<span class="char-none">?</span>';
+      if (on) b.innerHTML += '<span class="char-check" aria-hidden="true">✓</span>';
+      b.addEventListener('click', () => {
+        FAV.select(fav.id);
+        renderDressUp();
+        renderSummary();
+      });
+      wrap.appendChild(b);
+      wrap.appendChild(el('span', 'char-cap', caption));
+
+      if (!FAV.isDog(fav)) {
+        const del = el('button', 'char-del');
+        del.type = 'button';
+        del.textContent = '×';
+        del.setAttribute('aria-label', caption + ' 삭제');
+        del.addEventListener('click', () => {
+          FAV.remove(fav.id)
+            .then(refreshImages)
+            .then(() => { renderDressUp(); renderSummary(); toast('지웠어요'); })
+            .catch(() => toast('지우지 못했어요'));
+        });
+        wrap.appendChild(del);
+      }
+      box.appendChild(wrap);
+    });
+
+    const full = list.length >= FAV.MAX;
+    const label = $('#char-upload-label');
+    if (label) {
+      label.hidden = !dbOk;
+      label.classList.toggle('is-off', full);
+      setText(label.childNodes[0], full ? '  최애는 ' + FAV.MAX + '명까지  ' : '  + 최애 추가  ');
+    }
+  }
+
+  function renderRotation() {
+    const s = favSettings();
+    chipGroup($('#chips-rotation'),
+      FAV.ROTATION_MODES.map((k) => ({ key: k, label: ROTATION_LABELS[k] })),
+      (item) => item.key === s.rotationMode,
+      (item) => {
+        DESK.store.update((st) => { st.favoriteSettings.rotationMode = item.key; });
+        renderDressUp();
+        renderSummary();
+      });
+    const note = $('#rotation-note');
+    const many = FAV.list().length > 1;
+    if (s.rotationMode === 'fixed' || !many) {
+      note.hidden = true;
+    } else {
+      note.hidden = false;
+      note.textContent = s.rotationMode === 'daily'
+        ? '하루 동안은 같은 최애가 나와요. 목록에서 고르면 고정으로 바뀝니다.'
+        : '창을 열 때마다 한 명을 골라요. 목록에서 고르면 고정으로 바뀝니다.';
+    }
+  }
+
+  // ---- 꾸미기: 프레임 ----
+  function renderFrame() {
+    const fav = editing();
+    const box = $('#chips-frame');
+    const opts = $('#frame-opts');
+    if (!fav) {
+      box.innerHTML = '';
+      opts.innerHTML = '<p class="sec-note">캐릭터를 고르면 프레임을 쓸 수 있어요.</p>';
+      return;
+    }
+    chipGroup(box,
+      FAV.FRAMES.map((k) => ({ key: k, label: DESK.frames.LABELS[k] })),
+      (item) => item.key === fav.frameType,
+      (item) => {
+        FAV.update(fav.id, (f) => { f.frameType = item.key; });
+        renderFrame();
+        renderSummary();
+      });
+
+    opts.innerHTML = '';
+    const add = (title, id) => {
+      opts.appendChild(el('h4', 'sub-title', title));
+      const group = el('div', 'chips');
+      group.id = id;
+      opts.appendChild(group);
+      return group;
+    };
+
+    if (fav.frameType === 'photocard') {
+      const g = add('카드 색', 'chips-variant');
+      chipGroup(g, FAV.VARIANTS.map((k) => ({ key: k, label: DESK.frames.VARIANT_LABELS[k] })),
+        (item) => item.key === fav.frameVariant,
+        (item) => {
+          FAV.update(fav.id, (f) => { f.frameVariant = item.key; });
+          renderFrame();
+          renderSummary();
+        });
+    } else if (fav.frameType === 'polaroid') {
+      const g = add('아래 글자', 'chips-caption');
+      chipGroup(g, FAV.CAPTIONS.map((k) => ({ key: k, label: DESK.frames.CAPTION_LABELS[k] })),
+        (item) => item.key === fav.polaroidCaption,
+        (item) => {
+          FAV.update(fav.id, (f) => { f.polaroidCaption = item.key; });
+          renderFrame();
+          renderSummary();
+        });
+      const r = add('기울기', 'chips-rot');
+      chipGroup(r, FAV.ROTATIONS.map((v) => ({ key: v, label: v > 0 ? '오른쪽' : (v < 0 ? '왼쪽' : '없음') })),
+        (item) => item.key === fav.polaroidRotation,
+        (item) => {
+          FAV.update(fav.id, (f) => { f.polaroidRotation = item.key; });
+          renderFrame();
+          renderSummary();
+        });
+    } else if (fav.frameType === 'acrylic') {
+      const g = add('받침', 'chips-base');
+      chipGroup(g, FAV.VARIANTS.map((k) => ({ key: k, label: DESK.frames.VARIANT_LABELS[k] })),
+        (item) => item.key === fav.acrylicBase,
+        (item) => {
+          FAV.update(fav.id, (f) => { f.acrylicBase = item.key; });
+          renderFrame();
+          renderSummary();
+        });
+    }
+  }
+
+  // ---- 꾸미기: 이름 / 한마디 ----
+  function renderInfoSection() {
+    const fav = editing();
+    const name = $('#fav-name');
+    const showName = $('#fav-showname');
+    name.disabled = !fav;
+    showName.disabled = !fav;
+    name.value = fav ? fav.name : '';
+    showName.checked = fav ? fav.showName !== false : false;
+
+    const list = $('#quote-list');
+    list.innerHTML = '';
+    const quotes = fav ? fav.quotes : [];
+    if (!quotes.length) {
+      list.appendChild(el('li', 'quote-empty', '아직 한마디가 없어요. 없으면 꼬직 문구가 나와요.'));
+    }
+    quotes.forEach((text, i) => {
+      const li = el('li', 'quote-item');
+      li.appendChild(el('span', 'quote-text', text));
+      const del = el('button', 'icon-btn quote-del', '×');
+      del.type = 'button';
+      del.setAttribute('aria-label', '한마디 삭제');
+      del.addEventListener('click', () => {
+        FAV.update(fav.id, (f) => { f.quotes.splice(i, 1); });
+        renderInfoSection();
+        renderSummary();
+      });
+      li.appendChild(del);
+      list.appendChild(li);
+    });
+    $('#quote-input').disabled = !fav;
+    $('#quote-add').disabled = !fav || quotes.length >= FAV.MAX_QUOTES;
+
+    chipGroup($('#chips-quote'),
+      FAV.QUOTE_MODES.map((k) => ({ key: k, label: QUOTE_LABELS[k] })),
+      (item) => fav && item.key === fav.quoteMode,
+      (item) => {
+        if (!fav) return;
+        FAV.update(fav.id, (f) => { f.quoteMode = item.key; });
+        renderInfoSection();
+        renderSummary();
+      });
+  }
+
+  function addQuote() {
+    const fav = editing();
+    const input = $('#quote-input');
+    const err = $('#quote-error');
+    const text = input.value.trim();
+    err.hidden = true;
+    if (!fav) return;
+    if (!text) { err.textContent = '문구를 입력해주세요.'; err.hidden = false; return; }
+    if (fav.quotes.length >= FAV.MAX_QUOTES) {
+      err.textContent = '한마디는 ' + FAV.MAX_QUOTES + '개까지 저장돼요.';
+      err.hidden = false;
+      return;
+    }
+    FAV.update(fav.id, (f) => { f.quotes.push(text.slice(0, FAV.QUOTE_LEN)); });
+    input.value = '';
+    renderInfoSection();
+    renderSummary();
+  }
+
+  // ---- 꾸미기: 최애 컬러 ----
+  function renderColor() {
+    const fav = editing();
+    const input = $('#fav-color');
+    const out = $('#fav-color-out');
+    input.disabled = !fav;
+    $('#color-pick').disabled = !fav;
+    $('#color-clear').disabled = !fav || !fav.accentColor;
+    const color = fav && fav.accentColor ? fav.accentColor : '';
+    input.value = color || getComputedStyle(document.documentElement)
+      .getPropertyValue('--accent').trim() || '#8d77b5';
+    setText(out, color || '테마 색');
+
+    const box = $('#color-swatches');
+    box.innerHTML = '';
+    swatches.forEach((hex) => {
+      const b = el('button', 'swatch');
+      b.type = 'button';
+      b.style.background = hex;
+      b.title = hex;
+      b.setAttribute('aria-label', hex + ' 컬러 쓰기');
+      b.setAttribute('aria-pressed', color.toLowerCase() === hex.toLowerCase() ? 'true' : 'false');
+      b.addEventListener('click', () => setAccent(hex));
+      box.appendChild(b);
+    });
+  }
+
+  function setAccent(hex) {
+    const fav = editing();
+    if (!fav) return;
+    FAV.update(fav.id, (f) => { f.accentColor = hex; });
+    renderColor();
+    renderSummary();
+  }
+
+  function pickColors() {
+    const fav = editing();
+    const note = $('#color-note');
+    note.hidden = true;
+    if (!fav) return;
+    const src = fav.imageId ? urls.get(fav.imageId) : DOG_SRC;
+    if (!src) {
+      note.textContent = '이미지를 찾을 수 없어요.';
+      note.hidden = false;
+      return;
+    }
+    $('#color-pick').disabled = true;
+    DESK.palette.extractFromSrc(src).then((list) => {
+      $('#color-pick').disabled = false;
+      swatches = list;
+      if (!list.length) {
+        note.textContent = '이 이미지에서는 색을 찾지 못했어요. 아래에서 직접 골라주세요.';
+        note.hidden = false;
+      }
+      renderColor();
+    });
+  }
+
+  // ---- 꾸미기: D-Day ----
+  function renderDDay() {
+    const box = $('#dd-list');
+    box.innerHTML = '';
+    const rows = DESK.dday.sorted(new Date());
+    if (!rows.length) {
+      box.appendChild(el('li', 'quote-empty', '등록한 D-Day 가 없어요.'));
+    }
+    rows.forEach(({ item, days }) => {
+      const li = el('li', 'dd-item');
+      if (days < 0) li.classList.add('is-past');
+      const icon = el('span', 'dd-ico');
+      icon.innerHTML = DESK.dday.iconSVG(item.icon);
+      li.appendChild(icon);
+      const main = el('div', 'dd-main');
+      main.appendChild(el('span', 'dd-title', item.title));
+      main.appendChild(el('span', 'dd-date', item.date));
+      li.appendChild(main);
+      li.appendChild(el('span', 'dd-left', DESK.dday.label(days)));
+
+      const toggle = el('button', 'icon-btn dd-eye', item.showOnHome ? '●' : '○');
+      toggle.type = 'button';
+      toggle.title = item.showOnHome ? '홈에 표시 중' : '홈에서 숨김';
+      toggle.setAttribute('aria-label', item.title + (item.showOnHome ? ' 홈에서 숨기기' : ' 홈에 표시'));
+      toggle.addEventListener('click', () => {
+        DESK.dday.update(item.id, (d) => { d.showOnHome = !d.showOnHome; });
+        renderDDay();
+        renderSummary();
+      });
+      li.appendChild(toggle);
+
+      const del = el('button', 'icon-btn dd-del', '×');
+      del.type = 'button';
+      del.setAttribute('aria-label', item.title + ' 삭제');
+      del.addEventListener('click', () => {
+        DESK.dday.remove(item.id);
+        renderDDay();
+        DESK.calendar.repaint();
+        renderSummary();
+      });
+      li.appendChild(del);
+      box.appendChild(li);
+    });
+
+    chipGroup($('#chips-ddicon'),
+      DESK.dday.ICON_KEYS.map((k) => ({ key: k, label: DESK.dday.ICONS[k].label })),
+      (item) => item.key === ddIcon,
+      (item) => { ddIcon = item.key; renderDDay(); });
+  }
+
+  function addDDay(e) {
+    e.preventDefault();
+    const title = $('#dd-title').value.trim();
+    const date = $('#dd-date').value;
+    const err = $('#dd-error');
+    err.hidden = true;
+    if (!title || !date) {
+      err.textContent = '이름과 날짜를 모두 입력해주세요.';
+      err.hidden = false;
+      return;
+    }
+    if (!DESK.dday.add(title, date, ddIcon)) {
+      err.textContent = 'D-Day 는 ' + DESK.dday.MAX + '개까지 저장돼요.';
+      err.hidden = false;
+      return;
+    }
+    $('#dd-title').value = '';
+    $('#dd-date').value = '';
+    renderDDay();
+    DESK.calendar.repaint();
+    renderSummary();
+    toast('D-Day 를 추가했어요');
+  }
+
+  // ---- 꾸미기: 장식 ----
+  function renderDecor() {
+    const s = favSettings();
+    chipGroup($('#chips-decor'),
+      [{ key: 'none', label: '없음' }].concat(
+        DESK.frames.DECOR_KEYS.map((k) => ({ key: k, label: DESK.frames.DECOR[k].label }))),
+      (item) => item.key === s.decoration,
+      (item) => {
+        DESK.store.update((st) => { st.favoriteSettings.decoration = item.key; });
+        renderDecor();
+        renderSummary();
+      });
+    chipGroup($('#chips-decor-level'),
+      Object.keys(DESK.frames.LEVELS).map((k) => ({ key: k, label: DESK.frames.LEVEL_LABELS[k] })),
+      (item) => item.key === s.decorationLevel,
+      (item) => {
+        DESK.store.update((st) => { st.favoriteSettings.decorationLevel = item.key; });
+        renderDecor();
+        renderSummary();
+      });
+  }
+
+  // ---- 꾸미기: 테마 / 크기 ----
   function renderThemes() {
     const box = $('#theme-grid');
     const cur = DESK.store.get().theme;
@@ -345,27 +720,78 @@
         DESK.store.update((s) => { s.theme = t.key; });
         document.documentElement.dataset.theme = t.key;
         renderThemes();
+        renderSummary();
       });
       box.appendChild(b);
     });
   }
 
+  function renderScaleChips() {
+    const cur = DESK.characters.clampScale(charSettings().scale);
+    chipGroup($('#chips-scale'), SCALES,
+      (item) => Math.abs(cur - item.value) < 0.01,
+      (item) => {
+        DESK.store.update((s) => { s.characterSettings.scale = item.value; });
+        renderScaleChips();
+        renderSummary();
+      });
+  }
+
+  function syncSliders() {
+    const s = charSettings();
+    $('#char-x').value = String(DESK.characters.clampOffset(s.offsetX));
+    $('#char-y').value = String(DESK.characters.clampOffsetY(s.offsetY));
+    setText($('#char-x-out'), $('#char-x').value);
+    setText($('#char-y-out'), $('#char-y').value);
+  }
+
+  function renderDressUp() {
+    renderFavGrid();
+    renderRotation();
+    renderFrame();
+    renderInfoSection();
+    renderColor();
+    renderDDay();
+    renderDecor();
+    renderThemes();
+    renderScaleChips();
+    syncSliders();
+    $('#char-adjust').classList.toggle('is-off', charSettings().type === 'none');
+  }
+
+  function resetDressUp() {
+    const fav = editing();
+    if (fav) {
+      FAV.update(fav.id, (f) => {
+        f.frameType = 'none';
+        f.frameVariant = 'white';
+        f.accentColor = '';
+        f.polaroidCaption = 'name';
+        f.polaroidRotation = 0;
+        f.acrylicBase = 'white';
+      });
+    }
+    DESK.store.update((st) => {
+      st.favoriteSettings.decoration = 'none';
+      st.favoriteSettings.decorationLevel = 'few';
+    });
+    swatches = [];
+    renderDressUp();
+    renderSummary();
+    toast('꾸미기를 되돌렸어요');
+  }
+
   // ---- 설정 ----
   function renderTaxChips() {
-    const box = $('#chips-tax');
     const cur = DESK.store.get().salary.taxMode || 'gross';
-    box.innerHTML = '';
-    ['gross', 'net'].forEach((key) => {
-      const b = el('button', 'chip', TAX_LABEL[key]);
-      b.type = 'button';
-      b.setAttribute('aria-pressed', key === cur ? 'true' : 'false');
-      b.addEventListener('click', () => {
-        DESK.store.update((s) => { s.salary.taxMode = key; });
+    chipGroup($('#chips-tax'),
+      ['gross', 'net'].map((k) => ({ key: k, label: TAX_LABEL[k] })),
+      (item) => item.key === cur,
+      (item) => {
+        DESK.store.update((s) => { s.salary.taxMode = item.key; });
         renderTaxChips();
         renderSummary();
       });
-      box.appendChild(b);
-    });
   }
 
   function fillSettings() {
@@ -392,7 +818,6 @@
     const end = f.end.value;
     const ls = f.lunchStart.value;
     const le = f.lunchEnd.value;
-    // 출근 < 퇴근, 점심 시작 <= 점심 종료
     if (!start || !end || toMinutes(end) <= toMinutes(start) ||
         (ls && le && toMinutes(le) < toMinutes(ls))) {
       $('#settings-error').hidden = false;
@@ -408,7 +833,6 @@
       s.work.lunchStart = ls || '00:00';
       s.work.lunchEnd = le || '00:00';
     });
-    // 총 연차는 줄여도 기존 등록을 지우지 않는다. 초과하면 경고만.
     const sum = DESK.leave.setTotal(new Date().getFullYear(), Number(f.leaveTotal.value) || 0);
     DESK.calendar.repaint();
     renderCalendarFoot();
@@ -418,9 +842,11 @@
   }
 
   function resetAll() {
-    if (!window.confirm('저장한 설정과 복붙 문구가 모두 사라집니다. 초기화할까요?')) return;
+    if (!window.confirm('저장한 설정과 복붙 문구, 최애 꾸미기가 모두 사라집니다. 초기화할까요?')) return;
     DESK.store.reset();
     document.documentElement.dataset.theme = DESK.store.get().theme;
+    lastAccent = 'x';
+    swatches = [];
     DESK.clipboard.repaint();
     DESK.calendar.repaint();
     fillSettings();
@@ -429,11 +855,31 @@
     show('translator');
   }
 
-  // ---- 업로드 ----
+  // ---- 이미지 (IndexedDB) ----
+  function refreshImages() {
+    if (!dbOk) { images = []; return Promise.resolve(); }
+    return DESK.db.list().then((rows) => {
+      images = rows;
+      const alive = new Set(rows.map((r) => r.id));
+      urls.forEach((url, id) => {
+        if (!alive.has(id)) { URL.revokeObjectURL(url); urls.delete(id); }
+      });
+      rows.forEach((r) => {
+        if (!urls.has(r.id)) urls.set(r.id, URL.createObjectURL(r.blob));
+      });
+      FAV.importImages(rows);   // 옛 버전 업로드본을 최애로 옮긴다 (한 번만)
+    }).catch(() => { images = []; });
+  }
+
   function handleUpload(file) {
     const err = $('#char-error');
     err.hidden = true;
     if (!file) return;
+    if (FAV.list().length >= FAV.MAX) {
+      err.textContent = '최애는 ' + FAV.MAX + '명까지 저장돼요.';
+      err.hidden = false;
+      return;
+    }
     if (OK_TYPES.indexOf(file.type) === -1) {
       err.textContent = 'PNG, WebP, JPG 만 올릴 수 있어요.';
       err.hidden = false;
@@ -445,11 +891,14 @@
       return;
     }
     DESK.db.add(file)
-      .then((rec) => refreshCustoms().then(() => rec))
+      .then((rec) => refreshImages().then(() => rec))
       .then((rec) => {
-        selectCharacter('custom', rec.id);
+        if (!FAV.list().some((f) => f.imageId === rec.id)) FAV.add(rec.id);
+        else FAV.select((FAV.list().find((f) => f.imageId === rec.id) || {}).id);
+        swatches = [];
         renderDressUp();
-        toast('내 캐릭터를 추가했어요');
+        renderSummary();
+        toast('최애를 추가했어요');
       })
       .catch(() => {
         err.textContent = '이미지를 저장하지 못했어요.';
@@ -458,14 +907,30 @@
   }
 
   // ---- 시작 ----
+  function makeRoot(node) {
+    const box = node.querySelector('[data-f="char"]');
+    const stage = DESK.characters.stage(box);
+    stage.box = box;
+    return { el: node, stage };
+  }
+
+  function buildPreview() {
+    const home = $('#summary');
+    const clone = home.cloneNode(true);
+    clone.removeAttribute('id');
+    clone.setAttribute('aria-hidden', 'true');
+    clone.classList.add('is-preview');
+    $$('[id]', clone).forEach((n) => n.removeAttribute('id'));
+    $('#preview-stage').appendChild(clone);
+    return clone;
+  }
+
   function boot() {
     DESK.store.load();
     document.documentElement.dataset.theme = DESK.store.get().theme;
 
-    stage = DESK.characters.stage($('#w-char'));
-    previewStage = DESK.characters.stage($('#preview-char'));
+    roots = [makeRoot($('#summary')), makeRoot(buildPreview())];
 
-    // 기존 모듈 그대로 사용 (같은 id 를 위젯 마크업에 심어두었다)
     DESK.translator.init();
     DESK.clipboard.init();
     DESK.calendar.init({ onPickDate: openSheet });
@@ -475,6 +940,7 @@
     });
     $('#settings-form').addEventListener('submit', saveSettings);
     $('#reset-btn').addEventListener('click', resetAll);
+    $('#dressup-reset').addEventListener('click', resetDressUp);
 
     $('#char-upload').addEventListener('change', (e) => {
       handleUpload(e.target.files && e.target.files[0]);
@@ -498,15 +964,44 @@
         s.characterSettings.offsetY = 0;
         s.characterSettings.scale = 1;
       });
-      renderDressUp();
+      renderScaleChips();
+      syncSliders();
       renderSummary();
     });
+
+    $('#fav-name').addEventListener('input', (e) => {
+      const fav = editing();
+      if (!fav) return;
+      const v = e.target.value.slice(0, FAV.NAME_LEN);
+      FAV.update(fav.id, (f) => { f.name = v; });
+      renderFavGrid();
+      renderSummary();
+    });
+    $('#fav-showname').addEventListener('change', (e) => {
+      const fav = editing();
+      if (!fav) return;
+      FAV.update(fav.id, (f) => { f.showName = e.target.checked; });
+      renderSummary();
+    });
+    $('#quote-add').addEventListener('click', addQuote);
+    $('#quote-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); addQuote(); }
+    });
+    $('#color-pick').addEventListener('click', pickColors);
+    $('#fav-color').addEventListener('input', (e) => setAccent(e.target.value));
+    $('#color-clear').addEventListener('click', () => {
+      const fav = editing();
+      if (!fav) return;
+      FAV.update(fav.id, (f) => { f.accentColor = ''; });
+      renderColor();
+      renderSummary();
+    });
+    $('#dd-form').addEventListener('submit', addDDay);
 
     $('#cal-leave-badge').addEventListener('click', () => {
       const box = $('#cal-leave-detail');
       box.hidden = !box.hidden;
     });
-
     $$('#leave-sheet .sheet-btn').forEach((b) => {
       b.addEventListener('click', () => pickLeave(b.dataset.leave));
     });
@@ -522,19 +1017,19 @@
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') closeSheet();
     });
+    window.addEventListener('resize', sizePreview);
 
     show('translator');
     renderSummary();
     renderCalendarFoot();
 
-    // IndexedDB 는 못 써도 앱은 그대로 동작한다
     DESK.db.probe().then((ok) => {
       dbOk = ok;
-      $('#char-upload-label').hidden = !ok;
       $('#char-db-note').hidden = ok;
-      return refreshCustoms();
+      return refreshImages();
     }).then(() => {
-      renderCharGrid();
+      dbReady = true;
+      renderFavGrid();
       renderSummary();
     });
 

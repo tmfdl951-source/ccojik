@@ -292,6 +292,14 @@ button.cal-cell:hover { background: var(--card-soft); }
 }
 .cal-cell.is-payday::after { position: absolute; bottom: 5px; }
 .cal-cell.is-today.is-payday::after { background: var(--accent-ink); }
+/* D-Day 는 오른쪽 위 작은 점만 — 연차 라벨을 밀어내지 않는다 */
+.cal-cell.is-dday::before {
+  content: ""; position: absolute; top: 3px; right: 3px;
+  width: 4px; height: 4px; border-radius: 50%;
+  background: var(--accent);
+}
+.cal-cell.is-today.is-dday::before,
+.cal-cell.leave-full.is-dday::before { background: var(--accent-ink); }
 
 /* 팝업 / 토스트 등장 */
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }

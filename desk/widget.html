@@ -23,40 +23,45 @@
     </div>
   </header>
 
-  <!-- 상단 요약 (고정, 탭을 바꿔도 유지) -->
-  <section class="summary" id="summary" aria-label="오늘 요약">
+  <!-- 상단 요약 (고정, 탭을 바꿔도 유지)
+       꾸미기 미리보기는 이 블록을 그대로 복제해 같은 함수로 그린다 -->
+  <section class="summary" id="summary" data-sum aria-label="오늘 요약">
     <div class="sum-top">
       <div class="sum-head">
-        <p class="sum-label" id="w-label">퇴근까지</p>
-        <p class="sum-time" id="w-time">-</p>
-        <p class="sum-label sum-money-label">오늘 번 돈<span class="tax-note" id="w-tax"></span></p>
-        <p class="sum-money"><span class="won">₩</span><span id="w-amount">0</span></p>
+        <p class="sum-label" data-f="label">퇴근까지</p>
+        <p class="sum-time" data-f="time">-</p>
+        <p class="sum-label sum-money-label">오늘 번 돈<span class="tax-note" data-f="tax"></span></p>
+        <p class="sum-money"><span class="won">₩</span><span data-f="amount">0</span></p>
       </div>
 
-      <!-- slot=자리, offset=사용자 X/Y, float=idle 애니메이션, stage=이미지 -->
-      <div class="character-slot" id="w-char-slot">
+      <!-- slot=자리, offset=사용자 X/Y, frame=프레임, stage=이미지 -->
+      <div class="character-slot" data-f="slot">
         <div class="character-offset">
-          <div class="character-float">
-            <div class="character-img deco" id="w-char" aria-hidden="true"></div>
+          <div class="character-frame" data-f="frame" data-frame="none">
+            <div class="character-img deco" data-f="char" aria-hidden="true"></div>
           </div>
         </div>
+        <div class="deco-layer" data-f="deco" aria-hidden="true"></div>
       </div>
     </div>
 
     <div class="bar-wrap">
       <div class="bar-meta">
-        <span>출근 <b id="w-start">09:00</b></span>
-        <span>퇴근 <b id="w-end">18:00</b></span>
+        <span>출근 <b data-f="start">09:00</b></span>
+        <span>퇴근 <b data-f="end">18:00</b></span>
       </div>
-      <div class="bar" role="progressbar" aria-labelledby="w-label"
-           aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="w-bar">
-        <div class="bar-fill" id="w-fill"></div>
-        <div class="bar-dot" id="w-dot"></div>
+      <div class="bar" role="progressbar" aria-label="오늘 근무 진행률"
+           aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-f="bar">
+        <div class="bar-fill" data-f="fill"></div>
+        <div class="bar-dot" data-f="dot"></div>
       </div>
     </div>
 
-    <p class="info-row" id="w-info">-</p>
-    <p class="status-text" id="w-status">-</p>
+    <p class="info-row" data-f="info">-</p>
+    <p class="status-row">
+      <span class="status-text" data-f="status">-</span>
+      <span class="dday-chip" data-f="dday" hidden></span>
+    </p>
   </section>
 
   <!-- 기능 탭 (고정) -->
@@ -166,58 +171,163 @@
 
     <!-- ===== 꾸미기 ===== -->
     <section class="screen" id="screen-theme" hidden>
-      <!-- 1. 미리보기 -->
-      <div class="preview" id="preview" aria-label="미리보기">
-        <div class="character-slot preview-char" id="preview-char-slot">
-          <div class="character-offset">
-            <div class="character-float">
-              <div class="character-img deco" id="preview-char" aria-hidden="true"></div>
-            </div>
+      <!-- 1. 실시간 미리보기 — 홈 요약을 그대로 복제해 같은 함수로 그린다 -->
+      <div class="preview-sticky">
+        <div class="preview-shell" id="preview-shell" aria-label="미리보기">
+          <div class="preview-stage" id="preview-stage"></div>
+        </div>
+      </div>
+
+      <!-- 2. 최애 이미지 -->
+      <details class="acc" open>
+        <summary class="acc-head">최애 이미지<span class="acc-note" id="fav-count"></span></summary>
+        <div class="acc-body">
+          <div class="char-grid" id="char-grid"></div>
+          <p class="sec-note" id="char-db-note" hidden>
+            이 브라우저에서는 이미지 저장을 쓸 수 없어 기본 캐릭터만 사용할 수 있어요.
+          </p>
+          <label class="btn btn-ghost btn-sm upload-btn" id="char-upload-label">
+            + 최애 추가
+            <input type="file" id="char-upload" accept="image/png,image/webp,image/jpeg" hidden />
+          </label>
+          <p class="field-error" id="char-error" hidden></p>
+
+          <h4 class="sub-title">표시 방식</h4>
+          <div class="chips" role="group" aria-label="최애 표시 방식" id="chips-rotation"></div>
+          <p class="sec-note" id="rotation-note" hidden></p>
+        </div>
+      </details>
+
+      <!-- 3. 프레임 -->
+      <details class="acc" open>
+        <summary class="acc-head">프레임</summary>
+        <div class="acc-body">
+          <div class="chips" role="group" aria-label="프레임" id="chips-frame"></div>
+          <div id="frame-opts"></div>
+        </div>
+      </details>
+
+      <!-- 4. 최애 정보 -->
+      <details class="acc">
+        <summary class="acc-head">최애 정보</summary>
+        <div class="acc-body">
+          <label class="field">
+            <span>이름</span>
+            <input type="text" id="fav-name" class="input" maxlength="20" placeholder="최애 이름" />
+          </label>
+          <label class="check check-row">
+            <input type="checkbox" id="fav-showname" /> 홈에 이름 표시
+          </label>
+
+          <h4 class="sub-title">한마디</h4>
+          <ul class="quote-list" id="quote-list"></ul>
+          <div class="quote-add">
+            <label class="sr-only" for="quote-input">한마디</label>
+            <input type="text" id="quote-input" class="input" maxlength="40"
+                   placeholder="오늘도 같이 버티자" />
+            <button type="button" class="btn btn-ghost btn-sm" id="quote-add">추가</button>
+          </div>
+          <p class="field-error" id="quote-error" hidden></p>
+
+          <h4 class="sub-title">한마디 표시</h4>
+          <div class="chips" role="group" aria-label="한마디 표시" id="chips-quote"></div>
+        </div>
+      </details>
+
+      <!-- 5. 최애 컬러 -->
+      <details class="acc" open>
+        <summary class="acc-head">최애 컬러</summary>
+        <div class="acc-body">
+          <button type="button" class="btn btn-ghost btn-sm" id="color-pick">
+            이미지에서 컬러 가져오기
+          </button>
+          <div class="swatches" id="color-swatches"></div>
+          <p class="sec-note" id="color-note" hidden></p>
+          <div class="color-row">
+            <label class="sr-only" for="fav-color">직접 고르기</label>
+            <input type="color" id="fav-color" class="color-input" />
+            <span class="color-out" id="fav-color-out">테마 색</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="color-clear">테마 색으로</button>
           </div>
         </div>
-        <p class="preview-label">퇴근까지</p>
-        <p class="preview-time" id="preview-time">-</p>
-        <p class="preview-label">오늘 번 돈</p>
-        <p class="preview-money"><span class="won">₩</span><span id="preview-amount">0</span></p>
-      </div>
+      </details>
 
-      <!-- 2. 테마 -->
-      <h3 class="sec-title">테마</h3>
-      <div class="theme-grid" id="theme-grid"></div>
-
-      <!-- 3~4. 캐릭터 -->
-      <h3 class="sec-title">캐릭터</h3>
-      <div class="char-grid" id="char-grid"></div>
-      <p class="sec-note" id="char-db-note" hidden>
-        이 브라우저에서는 이미지 저장을 쓸 수 없어 기본 캐릭터만 사용할 수 있어요.
-      </p>
-      <label class="btn btn-ghost btn-sm upload-btn" id="char-upload-label">
-        + 내 캐릭터 추가
-        <input type="file" id="char-upload" accept="image/png,image/webp,image/jpeg" hidden />
-      </label>
-      <p class="field-error" id="char-error" hidden></p>
-
-      <!-- 5~7. 크기 / 위치 -->
-      <div id="char-adjust">
-        <h3 class="sec-title">크기</h3>
-        <div class="chips" role="group" aria-label="캐릭터 크기" id="chips-scale"></div>
-
-        <h3 class="sec-title">좌우 위치</h3>
-        <div class="slider-row">
-          <input type="range" id="char-x" class="slider" min="-24" max="24" step="2" />
-          <output class="slider-out" id="char-x-out">0</output>
+      <!-- 6. D-Day -->
+      <details class="acc" open>
+        <summary class="acc-head">D-Day</summary>
+        <div class="acc-body">
+          <ul class="dd-list" id="dd-list"></ul>
+          <form class="dd-form" id="dd-form">
+            <label class="sr-only" for="dd-title">일정 이름</label>
+            <input type="text" id="dd-title" class="input" maxlength="20" placeholder="콘서트" />
+            <div class="dd-row">
+              <label class="sr-only" for="dd-date">날짜</label>
+              <input type="date" id="dd-date" class="input" />
+              <button type="submit" class="btn btn-primary btn-sm">추가</button>
+            </div>
+            <div class="chips" role="group" aria-label="아이콘" id="chips-ddicon"></div>
+            <p class="field-error" id="dd-error" hidden></p>
+          </form>
         </div>
+      </details>
 
-        <h3 class="sec-title">상하 위치</h3>
-        <div class="slider-row">
-          <input type="range" id="char-y" class="slider" min="-12" max="12" step="2" />
-          <output class="slider-out" id="char-y-out">0</output>
+      <!-- 7. 장식 -->
+      <details class="acc">
+        <summary class="acc-head">장식</summary>
+        <div class="acc-body">
+          <div class="chips" role="group" aria-label="장식" id="chips-decor"></div>
+          <h4 class="sub-title">개수</h4>
+          <div class="chips" role="group" aria-label="장식 개수" id="chips-decor-level"></div>
         </div>
+      </details>
 
-        <div class="form-actions">
-          <button type="button" class="btn btn-ghost btn-sm" id="char-reset">위치 초기화</button>
+      <!-- 8. 위젯 스타일 -->
+      <details class="acc">
+        <summary class="acc-head">위젯 스타일</summary>
+        <div class="acc-body">
+          <div class="theme-grid" id="theme-grid"></div>
+          <p class="sec-note">최애 컬러를 고르면 테마 색보다 최애 컬러가 먼저 쓰여요.</p>
         </div>
-      </div>
+      </details>
+
+      <!-- 9. 캐릭터 크기 / 위치 -->
+      <details class="acc" id="char-adjust">
+        <summary class="acc-head">캐릭터 크기 / 위치</summary>
+        <div class="acc-body">
+          <div class="chips" role="group" aria-label="캐릭터 크기" id="chips-scale"></div>
+
+          <h4 class="sub-title">좌우 위치</h4>
+          <div class="slider-row">
+            <input type="range" id="char-x" class="slider" min="-24" max="24" step="2" />
+            <output class="slider-out" id="char-x-out">0</output>
+          </div>
+
+          <h4 class="sub-title">상하 위치</h4>
+          <div class="slider-row">
+            <input type="range" id="char-y" class="slider" min="-12" max="12" step="2" />
+            <output class="slider-out" id="char-y-out">0</output>
+          </div>
+
+          <p class="sec-note">크기와 위치는 최애를 바꿔도 그대로 유지돼요.</p>
+          <div class="form-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="char-reset">위치 초기화</button>
+          </div>
+        </div>
+      </details>
+
+      <!-- 10. 초기화 -->
+      <details class="acc">
+        <summary class="acc-head">꾸미기 초기화</summary>
+        <div class="acc-body">
+          <p class="sec-note">
+            프레임 · 최애 컬러 · 장식을 기본값으로 되돌려요.
+            최애 이미지와 이름, 한마디, D-Day 는 그대로 둡니다.
+          </p>
+          <div class="form-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="dressup-reset">되돌리기</button>
+          </div>
+        </div>
+      </details>
     </section>
 
     <!-- ===== 설정 ===== -->
@@ -281,6 +391,10 @@
 <script src="js/store.js"></script>
 <script src="js/db.js"></script>
 <script src="js/leave.js"></script>
+<script src="js/favorites.js"></script>
+<script src="js/palette.js"></script>
+<script src="js/dday.js"></script>
+<script src="js/frames.js"></script>
 <script src="js/characters.js"></script>
 <script src="js/salary.js"></script>
 <script src="js/translator.js"></script>

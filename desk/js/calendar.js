@@ -45,10 +45,14 @@
       const weekday = date.getDay();
       const entry = DESK.leave.get(dateKey);
 
+      const ddays = DESK.dday ? DESK.dday.onDate(dateKey) : [];
+
       let cls = 'cal-cell';
       if (weekday === 0) cls += ' is-sun';
       if (weekday === 6) cls += ' is-sat';
       if (d === payday) cls += ' is-payday';
+      // D-Day 는 작은 점만 — 연차 라벨을 밀어내지 않는다 (PART 32)
+      if (ddays.length) cls += ' is-dday';
       if (entry) cls += ' leave-' + entry.type;
       const isToday =
         d === today.getDate() && m === today.getMonth() && y === today.getFullYear();
@@ -64,6 +68,7 @@
       const bits = [m + 1 + '월 ' + d + '일'];
       if (entry) bits.push(DESK.leave.TYPES[entry.type].label);
       if (d === payday) bits.push('월급일');
+      ddays.forEach((item) => bits.push(item.title));
       cell.setAttribute('aria-label', bits.join(' '));
 
       cell.addEventListener('click', () => {
