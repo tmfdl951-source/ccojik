@@ -57,8 +57,9 @@
   background: var(--card-soft);
   border-bottom: 1px solid var(--border);
   /* 휴가 정보는 보조정보 한 줄에 들어가므로 휴가 유무로 높이가 바뀌지 않는다.
-     캐릭터를 크게(1.2) 두면 그만큼 칸이 커지는데, 그 최대치까지만 허용한다. */
-  max-height: 272px;
+     늘어나는 건 둘뿐이다 — 캐릭터를 크게(1.2) 둘 때, 한마디가 두 줄일 때.
+     둘이 겹친 380px 최대치(약 276px)까지만 허용한다. */
+  max-height: 292px;
   overflow: hidden;  /* 좌우로 끝까지 밀어도 카드 밖으로 나가지 않게 */
 }
 /* 캐릭터는 늘 정보 뒤에 — 좌우로 밀어 글자와 겹쳐도 글자가 읽힌다 */
@@ -285,10 +286,19 @@
   gap: 8px;
   margin-top: 4px;
 }
+/* 한마디는 두 줄까지 흐른다. 세 줄째는 말줄임 — 요약이 한없이 길어지지 않게. */
 .status-text {
   flex: 1 1 auto; min-width: 0;
-  font-size: 12px; color: var(--sub);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--sub);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .status-text.is-quote { color: var(--text); font-weight: 500; }
 .dday-chip {
