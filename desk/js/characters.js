@@ -78,14 +78,15 @@
 
   /**
    * 무엇을 그릴지 정한다.
-   * 최애 프로필의 imageId 가 비어 있으면 시간대별로 바뀌는 기본 강아지를 쓴다.
+   * imageId 는 최애가 지금 쓰기로 한 쪽(원본 또는 배경 제거본)의 id.
+   * 비어 있으면 시간대별로 바뀌는 기본 강아지를 쓴다.
    */
-  function resolve(settings, activity, favorite, imageUrl) {
+  function resolve(settings, activity, favorite, imageId, imageUrl) {
     const s = settings || {};
     if (s.type === 'none' || !favorite) return { type: 'none' };
-    if (favorite.imageId) {
+    if (imageId) {
       if (!imageUrl) return { type: 'none' };
-      return { type: 'custom', id: favorite.imageId, url: imageUrl };
+      return { type: 'custom', id: imageId, url: imageUrl };
     }
     return { type: 'default', activity: safe(activity) };
   }

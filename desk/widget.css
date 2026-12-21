@@ -485,39 +485,6 @@
 }
 .sec-note { margin-top: 7px; font-size: 11.5px; color: var(--sub); word-break: keep-all; }
 
-/* 미리보기 — 홈 요약을 그대로 복제해 축소해 보여준다 (PART 2, 42) */
-.preview-sticky {
-  position: sticky;
-  top: 0;
-  z-index: 6;
-  /* 패널 여백만큼만 정확히 되돌린다 — 어긋나면 가로 스크롤이 생긴다 */
-  margin: calc(var(--pad-t, 14px) * -1) calc(var(--pad-x, 16px) * -1) 11px;
-  padding: var(--pad-t, 14px) var(--pad-x, 16px) 9px;
-  background: var(--bg);
-}
-.preview-shell {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--card-soft);
-}
-.preview-stage {
-  position: absolute;
-  inset: 0 0 auto 0;
-  display: flex;
-  justify-content: center;
-}
-.preview-stage .summary {
-  flex: 0 0 auto;
-  width: var(--app-w, 360px);
-  max-height: none;
-  border-bottom: none;
-  pointer-events: none;
-  transform: scale(var(--pv-k, 0.62));
-  transform-origin: top center;
-}
-
 /* ---- 아코디언 섹션 (작은 창이라 카드 대신) ---- */
 .acc { border-bottom: 1px solid var(--border); }
 .acc:first-of-type { border-top: 1px solid var(--border); }
@@ -669,6 +636,49 @@
 .upload-btn {
   display: inline-flex; align-items: center; justify-content: center;
   margin-top: 10px; cursor: pointer;
+}
+
+/* 현재 이미지 + 배경 제거 */
+.img-tools { margin-top: 12px; }
+.img-now {
+  position: relative;
+  display: grid; place-items: center;
+  height: 92px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  overflow: hidden;
+}
+.img-now-pic { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+/* 누끼본은 투명한 부분이 보이도록 체크무늬를 깔아준다 */
+.img-now-pic.is-cut {
+  background-image:
+    linear-gradient(45deg, var(--card-soft) 25%, transparent 25%, transparent 75%, var(--card-soft) 75%),
+    linear-gradient(45deg, var(--card-soft) 25%, transparent 25%, transparent 75%, var(--card-soft) 75%);
+  background-size: 12px 12px;
+  background-position: 0 0, 6px 6px;
+}
+.img-tools.is-busy .img-now-pic { opacity: 0.4; }
+.img-spin { position: absolute; inset: 0; display: grid; place-items: center; }
+.img-spin::before {
+  content: '';
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  animation: cutSpin 0.7s linear infinite;
+}
+@keyframes cutSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .img-spin::before { animation-duration: 2.4s; }
+}
+.img-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.img-btns .btn { flex: 1 1 96px; min-width: 0; }
+.img-swap { width: 100%; margin-top: 6px; }
+.img-state {
+  margin-top: 8px;
+  font-size: 11px; font-weight: 600;
+  color: var(--accent);
 }
 
 /* 크기 / 위치 */

@@ -30,6 +30,15 @@
   const get = (id) => list().find((f) => f.id === id) || null;
   const isDog = (f) => !!f && f.id === DESK.store.DOG_ID;
 
+  /** 지금 화면에 쓸 이미지 id — 사용자가 고른 쪽(원본/누끼)을 그대로 따른다 */
+  const activeImageId = (fav) => {
+    if (!fav) return null;
+    if (fav.activeVersion === 'processed' && fav.processedImageId) return fav.processedImageId;
+    return fav.originalImageId || null;
+  };
+  /** 이 최애가 붙잡고 있는 이미지 전부 (원본 + 누끼) */
+  const imageIdsOf = (fav) => [fav.originalImageId, fav.processedImageId].filter(Boolean);
+
   /** 문자열 하나로 그 날의 숫자를 뽑는다 (같은 날엔 같은 값) */
   function hash(str) {
     let h = 0;
@@ -95,7 +104,7 @@
   function add(imageId) {
     const all = list();
     if (all.length >= MAX) return null;
-    const fav = DESK.store.blankFavorite({ imageId: imageId || null });
+    const fav = DESK.store.blankFavorite({ originalImageId: imageId || null });
     DESK.store.update((st) => {
       st.favorites.push(fav);
       st.favoriteSettings.activeFavoriteId = fav.id;
@@ -124,14 +133,42 @@
   /** 그 이미지를 다른 최애도 쓰고 있는지 (PART 50) */
   function imageInUse(imageId, exceptId) {
     if (!imageId) return true;
-    return list().some((f) => f.imageId === imageId && f.id !== exceptId);
+    return list().some((f) => f.id !== exceptId && imageIdsOf(f).indexOf(imageId) !== -1);
+  }
+
+  /** 이미지 교체 — 새 원본으로 처음부터 시작한다. 아무도 안 쓰게 된 옛 이미지 id 를 돌려준다. */
+  function setOriginal(id, imageId) {
+    const fav = get(id);
+    if (!fav) return [];
+    const old = imageIdsOf(fav);
+    update(id, (f) => {
+      f.originalImageId = imageId;
+      f.processedImageId = null;
+      f.activeVersion = 'original';
+    });
+    return old.filter((x) => x !== imageId && !imageInUse(x));
+  }
+
+  /** 배경 제거 결과를 붙이고 바로 그쪽을 쓴다. 원본은 그대로 남는다. */
+  function setProcessed(id, imageId) {
+    update(id, (f) => {
+      f.processedImageId = imageId;
+      f.activeVersion = 'processed';
+    });
+  }
+
+  /** 원본 <-> 누끼 전환. 누끼 데이터 자체는 지우지 않는다 (PART 10). */
+  function setVersion(id, version) {
+    update(id, (f) => {
+      f.activeVersion = version === 'processed' && f.processedImageId ? 'processed' : 'original';
+    });
   }
 
   /** 삭제. 쓰지 않게 된 이미지는 같이 지운다. 기본 강아지는 지우지 않는다. */
   function remove(id) {
     const fav = get(id);
     if (!fav || isDog(fav)) return Promise.resolve(false);
-    const orphan = fav.imageId && !imageInUse(fav.imageId, id) ? fav.imageId : null;
+    const orphans = imageIdsOf(fav).filter((x) => !imageInUse(x, id));
 
     DESK.store.update((st) => {
       st.favorites = st.favorites.filter((f) => f.id !== id);
@@ -148,8 +185,9 @@
     if (launchPick === id) launchPick = null;
     if (launchQuote && launchQuote.id === id) launchQuote = null;
 
-    if (!orphan) return Promise.resolve(true);
-    return DESK.db.remove(orphan).then(() => true).catch(() => true);
+    if (!orphans.length) return Promise.resolve(true);
+    return Promise.all(orphans.map((x) => DESK.db.remove(x).catch(() => null)))
+      .then(() => true).catch(() => true);
   }
 
   /** 옛 버전에서 올려둔 이미지를 최애 프로필로 옮긴다 (한 번만) */
@@ -159,10 +197,12 @@
     const want = s.importSelectedId || '';
     let picked = '';
     DESK.store.update((st) => {
-      (rows || []).forEach((row) => {
-        if (st.favorites.some((f) => f.imageId === row.id)) return;
+      (rows || []).filter((row) => row.type !== 'backgroundRemoved').forEach((row) => {
+        if (st.favorites.some((f) => f.originalImageId === row.id)) return;
         if (st.favorites.length >= MAX) return;
-        const fav = DESK.store.blankFavorite({ imageId: row.id, createdAt: row.createdAt || Date.now() });
+        const fav = DESK.store.blankFavorite({
+          originalImageId: row.id, createdAt: row.createdAt || Date.now(),
+        });
         st.favorites.push(fav);
         if (row.id === want) picked = fav.id;
       });
@@ -181,6 +221,7 @@
     MAX, MAX_QUOTES, QUOTE_LEN, NAME_LEN,
     FRAMES, VARIANTS, CAPTIONS, ROTATIONS, ROTATION_MODES, QUOTE_MODES,
     list, get, active, quoteOf, add, update, select, remove,
+    activeImageId, setOriginal, setProcessed, setVersion,
     imageInUse, importImages, isDog, todayKey,
   };
 })(window.DESK);

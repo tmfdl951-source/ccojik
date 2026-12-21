@@ -4,17 +4,20 @@
 
   const KEY = 'ccojik-desk-v1';
 
-  const SCHEMA_VERSION = 3;
+  const SCHEMA_VERSION = 4;
 
   // 기본 강아지도 최애 프로필 하나로 다룬다 — 프레임/이름/한마디를 똑같이 쓸 수 있게.
-  // imageId 가 null 이면 시간대별로 바뀌는 기본 강아지 그림을 쓴다.
+  // originalImageId 가 null 이면 시간대별로 바뀌는 기본 강아지 그림을 쓴다.
   const DOG_ID = 'fav-dog';
 
   function blankFavorite(extra) {
     return {
       id: 'fav-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       name: '',
-      imageId: null,
+      // 올린 원본과 배경을 지운 결과를 따로 들고 있는다 — 언제든 되돌릴 수 있게
+      originalImageId: null,
+      processedImageId: null,
+      activeVersion: 'original',  // original | processed
       frameType: 'none',        // none | photocard | polaroid | acrylic
       frameVariant: 'white',    // white | accent | transparent
       accentColor: '',          // 비어 있으면 테마 색을 쓴다
@@ -66,6 +69,18 @@
     { text: '해당 일정은 참석이 어려울 것 같습니다.', category: '일정', favorite: false },
   ];
 
+  /** 저장본의 최애 하나를 지금 모양으로 맞춘다 (빠진 칸 채우기 + v3 imageId 옮기기) */
+  function normalizeFavorite(fav) {
+    const out = { ...blankFavorite({ id: fav.id, createdAt: fav.createdAt }), ...fav };
+    // v3 까지는 이미지가 한 장뿐이었다 — 그 한 장이 원본이 된다
+    if (out.imageId && !out.originalImageId) out.originalImageId = out.imageId;
+    delete out.imageId;
+    if (!out.processedImageId) out.processedImageId = null;
+    // 누끼가 없는데 누끼를 보라고 적혀 있으면 원본으로 되돌린다
+    if (out.activeVersion !== 'processed' || !out.processedImageId) out.activeVersion = 'original';
+    return out;
+  }
+
   function monthKey(date) {
     const d = date || new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
@@ -99,7 +114,7 @@
       characterSettings: { ...base.characterSettings, ...(saved.characterSettings || {}) },
       // 저장본이 깨져 있어도(빈 칸, 잘린 객체) 화면이 죽지 않게 걸러낸다
       favorites: Array.isArray(saved.favorites)
-        ? saved.favorites.filter((f) => f && typeof f === 'object' && f.id)
+        ? saved.favorites.filter((f) => f && typeof f === 'object' && f.id).map(normalizeFavorite)
         : base.favorites,
       favoriteSettings: {
         ...base.favoriteSettings,
@@ -119,7 +134,8 @@
     return migrate(next, saved);
   }
 
-  /** v1 -> v2 -> v3. 기존 설정은 보존하고 모양만 바꾼다. */
+  /** v1 -> v2 -> v3 -> v4. 기존 설정은 보존하고 모양만 바꾼다.
+     v3 -> v4(원본/누끼 분리)는 merge() 의 normalizeFavorite 가 맡는다. */
   function migrate(next, saved) {
     // 남은 연차 숫자만 있던 시절 -> 올해 총 연차로 옮긴다 (사용 내역은 없음)
     if (typeof saved.leave === 'number' && !saved.leaveByYear) {

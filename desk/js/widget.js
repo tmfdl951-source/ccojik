@@ -1,6 +1,6 @@
 /* 위젯 셸 — 화면 전환 + 상단 요약 + 꾸미기(최애·프레임·컬러·D-Day·장식) + 설정 + 연차.
    회사어·복붙·캘린더는 기존 모듈을 그대로 쓴다.
-   꾸미기 미리보기는 홈 요약 블록을 복제해 같은 renderInto() 로 그린다 (PART 2). */
+   꾸미기 결과는 홈 요약에서 바로 확인한다 — 별도 미리보기는 두지 않는다. */
 (function (DESK) {
   'use strict';
 
@@ -30,7 +30,7 @@
 
   let current = 'translator';
   let timer = 0;
-  let roots = [];                 // 홈 요약 + 미리보기. 같은 함수로 그린다
+  let home = null;                // 홈 요약 { el, stage }
   let dbOk = false;
   let dbReady = false;
   let images = [];                // IndexedDB 에 있는 이미지 목록
@@ -39,6 +39,8 @@
   let lastAccent = '';
   let ddIcon = 'heart';
   let swatches = [];
+  let busy = false;               // 배경 제거 처리 중
+  let cutAck = '';                // 이미 투명하다고 알려준 뒤 사용자가 한 번 더 누른 이미지
 
   // ---- 화면 전환 ----
   function show(name) {
@@ -58,7 +60,7 @@
     $('#content-panel').scrollTop = 0;
 
     if (name === 'calendar') { DESK.calendar.repaint(); renderCalendarFoot(); }
-    if (name === 'theme') { renderDressUp(); sizePreview(); }
+    if (name === 'theme') renderDressUp();
     if (name === 'settings') fillSettings();
   }
 
@@ -202,7 +204,8 @@
     root.el.classList.toggle('no-char', none);
     const spec = none
       ? { type: 'none' }
-      : DESK.characters.resolve(d.settings, d.d.activity, d.fav, imageUrl(d.fav.imageId));
+      : DESK.characters.resolve(d.settings, d.d.activity, d.fav,
+        FAV.activeImageId(d.fav), imageUrl(FAV.activeImageId(d.fav)));
     const safeSpec = (spec.type === 'none' && !none && dbReady)
       ? { type: 'default', activity: d.d.activity }   // 이미지가 사라졌으면 기본 그림으로
       : spec;
@@ -227,21 +230,7 @@
   function renderSummary() {
     const d = summaryData();
     applyAccent(d.fav);
-    roots.forEach((root) => renderInto(root, d));
-    if (current === 'theme') sizePreview();
-  }
-
-  // ---- 미리보기 크기 (PART 42: 130~160px) ----
-  function sizePreview() {
-    const shell = $('#preview-shell');
-    const clone = roots[1] && roots[1].el;
-    if (!shell || !clone) return;
-    const appW = $('#app').clientWidth || 360;
-    shell.style.setProperty('--app-w', appW + 'px');
-    const h = clone.scrollHeight || 240;
-    const k = Math.min(0.64, 150 / h);
-    shell.style.setProperty('--pv-k', String(Math.round(k * 1000) / 1000));
-    shell.style.height = Math.round(h * k) + 'px';
+    renderInto(home, d);
   }
 
   // ---- 캘린더 하단 ----
@@ -355,7 +344,7 @@
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
       const caption = fav.name || (FAV.isDog(fav) ? '꼬직' : '최애 ' + i);
       b.setAttribute('aria-label', caption);
-      const src = fav.imageId ? urls.get(fav.imageId) : DOG_SRC;
+      const src = FAV.activeImageId(fav) ? urls.get(FAV.activeImageId(fav)) : DOG_SRC;
       b.innerHTML = src
         ? '<img class="char-thumb" alt="" src="' + src + '">'
         : '<span class="char-none">?</span>';
@@ -389,8 +378,134 @@
     if (label) {
       label.hidden = !dbOk;
       label.classList.toggle('is-off', full);
-      setText(label.childNodes[0], full ? '  최애는 ' + FAV.MAX + '명까지  ' : '  + 최애 추가  ');
+      setText(label.childNodes[0],
+        full ? '  최애는 ' + FAV.MAX + '명까지  ' : '  + 최애 이미지 추가  ');
     }
+  }
+
+  // ---- 꾸미기: 현재 이미지 / 배경 제거 ----
+  /** 이미지가 있는 최애에서만 보인다. 없으면 "+ 최애 이미지 추가" 만 남는다 (PART 2) */
+  function renderImageTools() {
+    const tools = $('#img-tools');
+    if (!tools) return;
+    const fav = editing();
+    const has = !!(fav && fav.originalImageId);
+    tools.hidden = !has;
+    if (!has) return;
+
+    const url = imageUrl(FAV.activeImageId(fav));
+    const pic = $('#img-now-pic');
+    if (url && pic.getAttribute('src') !== url) pic.setAttribute('src', url);
+    const onCut = fav.activeVersion === 'processed' && !!fav.processedImageId;
+    pic.classList.toggle('is-cut', onCut);
+
+    const hasCut = !!fav.processedImageId;
+    const run = $('#cut-run');
+    const undo = $('#cut-undo');
+    setText(run, busy ? '배경을 제거하는 중...' : (hasCut && !onCut ? '배경 제거 적용' : '배경 제거'));
+    run.classList.toggle('is-busy', busy);
+    run.disabled = busy || onCut;
+    undo.hidden = !hasCut;
+    undo.disabled = busy || !onCut;
+    $('#img-swap-label').classList.toggle('is-off', busy);  // 처리 중 교체 잠금 (PART 19)
+    $('#img-spin').hidden = !busy;
+    tools.classList.toggle('is-busy', busy);
+    setText($('#img-state'), onCut ? '배경 제거 이미지 사용 중' : '원본 사용 중');
+  }
+
+  function afterImageChange() {
+    swatches = [];
+    renderDressUp();
+    renderSummary();
+  }
+
+  function cutNote(text) {
+    const note = $('#cut-note');
+    if (text) { note.textContent = text; note.hidden = false; }
+    else note.hidden = true;
+  }
+
+  function runCut() {
+    const fav = editing();
+    if (!fav || busy || !fav.originalImageId) return;
+    cutNote('');
+
+    // 한 번 만들어 둔 누끼는 다시 돌리지 않고 그대로 쓴다 (PART 11)
+    if (fav.processedImageId) {
+      FAV.setVersion(fav.id, 'processed');
+      afterImageChange();
+      toast('배경 제거 이미지를 적용했어요');
+      return;
+    }
+    if (!dbOk || !DESK.cutout.supported()) {
+      cutNote('이 브라우저에서는 배경 제거를 쓸 수 없어요.');
+      return;
+    }
+
+    const favId = fav.id;
+    const srcId = fav.originalImageId;
+    busy = true;
+    renderImageTools();
+
+    DESK.db.get(srcId).then((rec) => {
+      if (!rec || !rec.blob) throw new Error('원본을 찾지 못했어요');
+      if (cutAck === srcId) return DESK.cutout.run(rec.blob);
+      // 이미 투명한 이미지면 한 번 알려주고 멈춘다. 그래도 원하면 한 번 더 (PART 13)
+      return DESK.cutout.alphaRatio(rec.blob).then((ratio) => {
+        if (ratio < DESK.cutout.ALPHA_HINT) return DESK.cutout.run(rec.blob);
+        cutAck = srcId;
+        return null;
+      });
+    }).then((blob) => {
+      if (!blob) {
+        busy = false;
+        renderImageTools();
+        cutNote('이미 투명 배경이 있는 이미지예요. 그래도 지우려면 한 번 더 눌러주세요.');
+        return null;
+      }
+      return DESK.db.put(blob, { sourceImageId: srcId, name: '배경 제거' });
+    }).then((rec) => {
+      if (!rec) return null;
+      return refreshImages().then(() => {
+        busy = false;
+        FAV.setProcessed(favId, rec.id);
+        afterImageChange();
+        toast('배경 제거 완료');
+      });
+    }).catch(() => {
+      busy = false;
+      renderImageTools();
+      toast('배경 제거에 실패했어요. 원본 이미지는 그대로 유지됩니다.');
+    });
+  }
+
+  function undoCut() {
+    const fav = editing();
+    if (!fav || busy) return;
+    cutNote('');
+    FAV.setVersion(fav.id, 'original');
+    afterImageChange();
+    toast('원본으로 되돌렸어요');
+  }
+
+  /** 교체: 새 원본으로 처음부터 시작하고, 아무도 안 쓰게 된 옛 이미지는 정리한다 (PART 12) */
+  function swapImage(file) {
+    const fav = editing();
+    const err = $('#char-error');
+    err.hidden = true;
+    if (!fav || busy) return;
+    const bad = checkFile(file);
+    if (bad) { err.textContent = bad; err.hidden = false; return; }
+
+    DESK.db.add(file)
+      .then((rec) => {
+        const orphans = FAV.setOriginal(fav.id, rec.id);
+        cutAck = '';
+        return Promise.all(orphans.map((id) => DESK.db.remove(id).catch(() => null)));
+      })
+      .then(refreshImages)
+      .then(() => { afterImageChange(); toast('이미지를 교체했어요'); })
+      .catch(() => { err.textContent = '이미지를 저장하지 못했어요.'; err.hidden = false; });
   }
 
   function renderRotation() {
@@ -470,6 +585,12 @@
           renderSummary();
         });
     } else if (fav.frameType === 'acrylic') {
+      // 아크릴은 배경이 없을수록 자연스럽다. 바꾸지는 않고 알려만 준다 (PART 16)
+      if (fav.originalImageId && fav.activeVersion !== 'processed') {
+        opts.appendChild(el('p', 'sec-note', fav.processedImageId
+          ? '아크릴은 배경 제거 이미지가 더 자연스러워요. 최애 이미지에서 적용할 수 있어요.'
+          : '아크릴은 배경을 지운 이미지가 더 자연스러워요.'));
+      }
       const g = add('받침', 'chips-base');
       chipGroup(g, FAV.VARIANTS.map((k) => ({ key: k, label: DESK.frames.VARIANT_LABELS[k] })),
         (item) => item.key === fav.acrylicBase,
@@ -584,7 +705,7 @@
     const note = $('#color-note');
     note.hidden = true;
     if (!fav) return;
-    const src = fav.imageId ? urls.get(fav.imageId) : DOG_SRC;
+    const src = FAV.activeImageId(fav) ? urls.get(FAV.activeImageId(fav)) : DOG_SRC;
     if (!src) {
       note.textContent = '이미지를 찾을 수 없어요.';
       note.hidden = false;
@@ -747,6 +868,7 @@
 
   function renderDressUp() {
     renderFavGrid();
+    renderImageTools();
     renderRotation();
     renderFrame();
     renderInfoSection();
@@ -871,6 +993,13 @@
     }).catch(() => { images = []; });
   }
 
+  function checkFile(file) {
+    if (!file) return '파일을 고르지 못했어요.';
+    if (OK_TYPES.indexOf(file.type) === -1) return 'PNG, WebP, JPG 만 올릴 수 있어요.';
+    if (file.size > MAX_UPLOAD) return '5MB 이하 이미지만 올릴 수 있어요.';
+    return '';
+  }
+
   function handleUpload(file) {
     const err = $('#char-error');
     err.hidden = true;
@@ -880,21 +1009,13 @@
       err.hidden = false;
       return;
     }
-    if (OK_TYPES.indexOf(file.type) === -1) {
-      err.textContent = 'PNG, WebP, JPG 만 올릴 수 있어요.';
-      err.hidden = false;
-      return;
-    }
-    if (file.size > MAX_UPLOAD) {
-      err.textContent = '5MB 이하 이미지만 올릴 수 있어요.';
-      err.hidden = false;
-      return;
-    }
+    const bad = checkFile(file);
+    if (bad) { err.textContent = bad; err.hidden = false; return; }
     DESK.db.add(file)
       .then((rec) => refreshImages().then(() => rec))
       .then((rec) => {
-        if (!FAV.list().some((f) => f.imageId === rec.id)) FAV.add(rec.id);
-        else FAV.select((FAV.list().find((f) => f.imageId === rec.id) || {}).id);
+        if (!FAV.list().some((f) => f.originalImageId === rec.id)) FAV.add(rec.id);
+        else FAV.select((FAV.list().find((f) => f.originalImageId === rec.id) || {}).id);
         swatches = [];
         renderDressUp();
         renderSummary();
@@ -914,22 +1035,11 @@
     return { el: node, stage };
   }
 
-  function buildPreview() {
-    const home = $('#summary');
-    const clone = home.cloneNode(true);
-    clone.removeAttribute('id');
-    clone.setAttribute('aria-hidden', 'true');
-    clone.classList.add('is-preview');
-    $$('[id]', clone).forEach((n) => n.removeAttribute('id'));
-    $('#preview-stage').appendChild(clone);
-    return clone;
-  }
-
   function boot() {
     DESK.store.load();
     document.documentElement.dataset.theme = DESK.store.get().theme;
 
-    roots = [makeRoot($('#summary')), makeRoot(buildPreview())];
+    home = makeRoot($('#summary'));
 
     DESK.translator.init();
     DESK.clipboard.init();
@@ -944,6 +1054,12 @@
 
     $('#char-upload').addEventListener('change', (e) => {
       handleUpload(e.target.files && e.target.files[0]);
+      e.target.value = '';
+    });
+    $('#cut-run').addEventListener('click', runCut);
+    $('#cut-undo').addEventListener('click', undoCut);
+    $('#img-swap').addEventListener('change', (e) => {
+      swapImage(e.target.files && e.target.files[0]);
       e.target.value = '';
     });
     ['x', 'y'].forEach((axis) => {
@@ -1017,7 +1133,6 @@
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') closeSheet();
     });
-    window.addEventListener('resize', sizePreview);
 
     show('translator');
     renderSummary();

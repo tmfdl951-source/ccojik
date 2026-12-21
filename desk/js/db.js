@@ -57,13 +57,30 @@
     return 'char-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   }
 
-  /** 파일을 그대로(blob) 저장한다. */
+  /** 사용자가 고른 파일을 그대로(blob) 저장한다 — 원본. */
   function add(file, name) {
     const record = {
       id: makeId(),
       name: name || file.name || '내 캐릭터',
       mimeType: file.type,
       blob: file,
+      type: 'original',
+      sourceImageId: null,
+      createdAt: Date.now(),
+    };
+    return request('readwrite', (store) => store.put(record)).then(() => record);
+  }
+
+  /** 앱이 만들어낸 blob(배경 제거 결과)을 저장한다. 원본은 건드리지 않는다. */
+  function put(blob, meta) {
+    const m = meta || {};
+    const record = {
+      id: makeId(),
+      name: m.name || '배경 제거',
+      mimeType: blob.type || 'image/png',
+      blob,
+      type: m.type || 'backgroundRemoved',
+      sourceImageId: m.sourceImageId || null,
       createdAt: Date.now(),
     };
     return request('readwrite', (store) => store.put(record)).then(() => record);
@@ -89,7 +106,7 @@
   }
 
   DESK.db = {
-    add, list, get, remove, probe,
+    add, put, list, get, remove, probe,
     get supported() { return supported; },
   };
 })(window.DESK);
