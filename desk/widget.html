@@ -33,11 +33,14 @@
         <p class="sum-money"><span class="won">₩</span><span data-f="amount">0</span></p>
       </div>
 
-      <!-- slot=자리, offset=사용자 X/Y, frame=프레임, stage=이미지 -->
+      <!-- slot=자리, offset=사용자 X/Y, box=크기, float=숨쉬는 움직임, stage=이미지 -->
       <div class="character-slot" data-f="slot">
         <div class="character-offset">
-          <div class="character-frame" data-f="frame" data-frame="none">
-            <div class="character-img deco" data-f="char" aria-hidden="true"></div>
+          <div class="character-box">
+            <div class="character-float">
+              <div class="character-img deco" data-f="char" aria-hidden="true"></div>
+            </div>
+            <span class="char-name" data-f="name" hidden></span>
           </div>
         </div>
         <div class="deco-layer" data-f="deco" aria-hidden="true"></div>
@@ -186,14 +189,19 @@
 
           <!-- 현재 이미지 + 배경 제거. 이미지가 없는 최애(기본 꼬직)에서는 통째로 숨긴다 -->
           <div class="img-tools" id="img-tools" hidden>
-            <div class="img-now">
+            <div class="img-now" id="img-now">
               <img class="img-now-pic" id="img-now-pic" alt="현재 최애 이미지" />
-              <span class="img-spin" id="img-spin" hidden aria-hidden="true"></span>
+              <span class="img-spin" id="img-spin" hidden>
+                <i class="spin-dot" aria-hidden="true"></i>
+                <b>배경을 제거하는 중...</b>
+              </span>
             </div>
-            <div class="img-btns">
-              <button type="button" class="btn btn-ghost btn-sm" id="cut-run">배경 제거</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="cut-undo" hidden>원본으로</button>
+            <!-- 누끼가 있으면 원본/배경 제거 탭, 없으면 배경 제거 버튼 하나 -->
+            <div class="seg" id="ver-tabs" role="group" aria-label="보여줄 이미지" hidden>
+              <button type="button" class="seg-btn" data-ver="original">원본</button>
+              <button type="button" class="seg-btn" data-ver="processed">배경 제거</button>
             </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="cut-run">배경 제거</button>
             <label class="btn btn-ghost btn-sm upload-btn img-swap" id="img-swap-label">
               이미지 교체
               <input type="file" id="img-swap" accept="image/png,image/webp,image/jpeg" hidden />
@@ -208,16 +216,7 @@
         </div>
       </details>
 
-      <!-- 2. 프레임 -->
-      <details class="acc" open>
-        <summary class="acc-head">프레임</summary>
-        <div class="acc-body">
-          <div class="chips" role="group" aria-label="프레임" id="chips-frame"></div>
-          <div id="frame-opts"></div>
-        </div>
-      </details>
-
-      <!-- 3. 최애 정보 -->
+      <!-- 2. 최애 정보 -->
       <details class="acc">
         <summary class="acc-head">최애 정보</summary>
         <div class="acc-body">
@@ -244,7 +243,7 @@
         </div>
       </details>
 
-      <!-- 4. 최애 컬러 -->
+      <!-- 3. 최애 컬러 -->
       <details class="acc" open>
         <summary class="acc-head">최애 컬러</summary>
         <div class="acc-body">
@@ -262,7 +261,7 @@
         </div>
       </details>
 
-      <!-- 5. D-Day -->
+      <!-- 4. D-Day -->
       <details class="acc" open>
         <summary class="acc-head">D-Day</summary>
         <div class="acc-body">
@@ -281,7 +280,7 @@
         </div>
       </details>
 
-      <!-- 6. 장식 -->
+      <!-- 5. 장식 -->
       <details class="acc">
         <summary class="acc-head">장식</summary>
         <div class="acc-body">
@@ -291,7 +290,7 @@
         </div>
       </details>
 
-      <!-- 7. 위젯 스타일 -->
+      <!-- 6. 위젯 스타일 -->
       <details class="acc">
         <summary class="acc-head">위젯 스타일</summary>
         <div class="acc-body">
@@ -300,7 +299,7 @@
         </div>
       </details>
 
-      <!-- 8. 캐릭터 크기 / 위치 -->
+      <!-- 7. 캐릭터 크기 / 위치 -->
       <details class="acc" id="char-adjust">
         <summary class="acc-head">캐릭터 크기 / 위치</summary>
         <div class="acc-body">
@@ -325,12 +324,12 @@
         </div>
       </details>
 
-      <!-- 9. 초기화 -->
+      <!-- 8. 초기화 -->
       <details class="acc">
         <summary class="acc-head">꾸미기 초기화</summary>
         <div class="acc-body">
           <p class="sec-note">
-            프레임 · 최애 컬러 · 장식을 기본값으로 되돌려요.
+            최애 컬러 · 장식을 기본값으로 되돌려요.
             최애 이미지와 이름, 한마디, D-Day 는 그대로 둡니다.
           </p>
           <div class="form-actions">

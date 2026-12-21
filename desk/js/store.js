@@ -4,7 +4,7 @@
 
   const KEY = 'ccojik-desk-v1';
 
-  const SCHEMA_VERSION = 4;
+  const SCHEMA_VERSION = 5;
 
   // 기본 강아지도 최애 프로필 하나로 다룬다 — 프레임/이름/한마디를 똑같이 쓸 수 있게.
   // originalImageId 가 null 이면 시간대별로 바뀌는 기본 강아지 그림을 쓴다.
@@ -18,15 +18,10 @@
       originalImageId: null,
       processedImageId: null,
       activeVersion: 'original',  // original | processed
-      frameType: 'none',        // none | photocard | polaroid | acrylic
-      frameVariant: 'white',    // white | accent | transparent
       accentColor: '',          // 비어 있으면 테마 색을 쓴다
       showName: true,
       quotes: [],
       quoteMode: 'daily',       // first | launch | daily
-      polaroidCaption: 'name',  // name | quote | date | none
-      polaroidRotation: 0,      // -1.5 | 0 | 1.5
-      acrylicBase: 'white',     // transparent | white | accent
       createdAt: Date.now(),
       ...(extra || {}),
     };
@@ -78,6 +73,10 @@
     if (!out.processedImageId) out.processedImageId = null;
     // 누끼가 없는데 누끼를 보라고 적혀 있으면 원본으로 되돌린다
     if (out.activeVersion !== 'processed' || !out.processedImageId) out.activeVersion = 'original';
+    // v4 까지 있던 프레임(포토카드/폴라로이드/아크릴) 값은 더 이상 쓰지 않는다.
+    // 저장본에 남아 있어도 조용히 버린다 — 읽다가 깨지지 않게.
+    ['frameType', 'frameVariant', 'polaroidCaption', 'polaroidRotation', 'acrylicBase']
+      .forEach((k) => { delete out[k]; });
     return out;
   }
 
@@ -134,8 +133,9 @@
     return migrate(next, saved);
   }
 
-  /** v1 -> v2 -> v3 -> v4. 기존 설정은 보존하고 모양만 바꾼다.
-     v3 -> v4(원본/누끼 분리)는 merge() 의 normalizeFavorite 가 맡는다. */
+  /** v1 -> v2 -> v3 -> v4 -> v5. 기존 설정은 보존하고 모양만 바꾼다.
+     v3 -> v4(원본/누끼 분리)와 v4 -> v5(프레임 값 버리기)는
+     merge() 의 normalizeFavorite 가 맡는다. */
   function migrate(next, saved) {
     // 남은 연차 숫자만 있던 시절 -> 올해 총 연차로 옮긴다 (사용 내역은 없음)
     if (typeof saved.leave === 'number' && !saved.leaveByYear) {
@@ -188,9 +188,12 @@
     } catch (err) {
       saved = null;
     }
+    const wasVersion = saved && saved.schemaVersion;
     state = merge(saved);
 
     if (!saved) state.clipboard = seedClipboard();
+    // 모양이 바뀌었으면 정리된 상태를 바로 써둔다 — 옛 키가 저장본에 남지 않게
+    else if (wasVersion !== SCHEMA_VERSION) save();
 
     // 달이 바뀌면 사용 횟수를 리셋한다 ("이번 달 N회")
     const nowKey = monthKey();

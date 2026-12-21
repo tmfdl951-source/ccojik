@@ -111,7 +111,7 @@
 }
 .character-offset {
   /* 사용자 X/Y + 정보 쪽으로 18px 당기고, 돈 숫자 높이에 맞춰 6px 내린다.
-     flex-end 라서 프레임이 칸보다 넓어지면 왼쪽으로 넘친다 — 카드 오른쪽은 안 잘린다. */
+     flex-end 라서 캐릭터가 칸보다 커지면 왼쪽으로 넘친다 — 카드 오른쪽은 안 잘린다. */
   display: flex;
   justify-content: flex-end;
   align-items: center;
@@ -120,33 +120,31 @@
     calc(var(--char-y, 0px) + 6px)
   );
 }
-/* 프레임 박스. 높이는 어떤 프레임이든 --cs 로 같아서
-   프레임을 바꿔도 요약 높이가 달라지지 않는다 (PART 43~47). */
-.character-frame {
+/* 캐릭터 박스. 크기는 어떤 상태에서도 --cs 라서 요약 높이가 흔들리지 않는다. */
+.character-box {
   flex: 0 0 auto;
   width: var(--cs);
   height: var(--cs);
+  display: flex;
+  flex-direction: column;
 }
-.character-frame[data-frame="photocard"] { width: calc(var(--cs) * 0.715); }
-.character-frame[data-frame="polaroid"] { width: calc(var(--cs) * 0.76); }
-
-.fr { width: 100%; height: 100%; display: flex; flex-direction: column; }
-.fr-figure, .fr-shot { flex: 1 1 auto; min-height: 0; display: flex; }
+.character-float {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  animation: characterFloat 3.6s ease-in-out infinite;
+  transform-origin: center center;
+}
 .character-img {
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
-  aspect-ratio: auto;   /* 크기는 프레임이 정한다 */
+  aspect-ratio: auto;   /* 크기는 바깥 박스가 정한다 */
 }
 .character-img .char-base { object-fit: contain; max-width: 100%; max-height: 100%; }
 
-.character-float {
-  animation: characterFloat 3.6s ease-in-out infinite;
-  transform-origin: center center;
-}
-
-/* 기본(프레임 없음) — 이름을 켜면 캐릭터 아래 작게 */
-.fr-name {
+/* 이름을 켜면 캐릭터 아래 작게 */
+.char-name {
   flex: 0 0 auto;
   font-size: 10px;
   font-weight: 600;
@@ -154,73 +152,6 @@
   text-align: center;
   color: var(--sub);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-
-/* ---- 포토카드 (2.5:3.5) ---- */
-.fr-card {
-  padding: 4px 4px 0;
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  background: #fff;
-  box-shadow: 0 2px 6px rgba(49, 43, 58, 0.1);
-  overflow: hidden;
-}
-.fr-card .fr-shot { border-radius: 9px; overflow: hidden; }
-.fr-card .fr-cap {
-  flex: 0 0 auto;
-  height: 16px; line-height: 16px;
-  font-size: 9px; font-weight: 700; text-align: center;
-  color: #4a4356;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.fr-card[data-variant="accent"] { background: var(--accent); border-color: var(--accent); }
-.fr-card[data-variant="accent"] .fr-cap { color: var(--accent-ink); }
-.fr-card[data-variant="transparent"] {
-  background: transparent;
-  box-shadow: none;
-  border-color: color-mix(in srgb, var(--accent) 38%, transparent);
-}
-.fr-card[data-variant="transparent"] .fr-cap { color: var(--sub); }
-
-/* ---- 폴라로이드 (하단 흰 여백) ---- */
-.fr-polaroid {
-  padding: 4px 4px 0;
-  background: #fff;
-  border: 1px solid #e6e1ea;
-  border-radius: 3px;
-  box-shadow: 0 2px 7px rgba(49, 43, 58, 0.13);
-  /* 랜덤 회전은 쓰지 않는다 — 사용자가 고른 값만 (PART 11) */
-  transform: rotate(var(--fr-rot, 0deg));
-}
-.fr-polaroid .fr-shot { background: #f4f1f6; border-radius: 1px; overflow: hidden; }
-.fr-polaroid .fr-cap {
-  flex: 0 0 auto;
-  height: 21px; line-height: 21px;
-  font-size: 9px; text-align: center; color: #5b5467;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-
-/* ---- 아크릴 스탠드 ---- */
-.fr-acrylic { align-items: center; }
-.fr-acrylic .fr-figure { width: 100%; }
-.fr-acrylic .fr-base {
-  flex: 0 0 auto;
-  width: 62%;
-  height: 13px; line-height: 12px;
-  margin-top: 3px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: #fff;
-  font-size: 8.5px; font-weight: 600; text-align: center;
-  color: var(--sub);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.fr-acrylic .fr-base[data-variant="accent"] {
-  background: var(--accent); border-color: var(--accent); color: var(--accent-ink);
-}
-.fr-acrylic .fr-base[data-variant="transparent"] {
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
 }
 
 /* ---- 장식 (정해진 자리에만) ---- */
@@ -638,31 +569,51 @@
   margin-top: 10px; cursor: pointer;
 }
 
-/* 현재 이미지 + 배경 제거 */
+/* 현재 이미지 — 꾸미기에서 가장 큰 영역. 배경 제거 전/후를 여기서 비교한다. */
 .img-tools { margin-top: 12px; }
 .img-now {
   position: relative;
-  display: grid; place-items: center;
-  height: 92px;
+  /* grid 의 auto row 에서는 이미지의 max-height:100% 가 무시돼 세로 사진이 넘친다.
+     높이가 확정된 flex 컨테이너라야 세로/가로 어느 쪽도 안 잘린다. */
+  display: flex; align-items: center; justify-content: center;
+  /* 320 -> 175px, 360 -> 198px, 380 이상 -> 210px */
+  height: clamp(175px, 58vw - 11px, 210px);
+  padding: 14px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--card);
   overflow: hidden;
 }
-.img-now-pic { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
-/* 누끼본은 투명한 부분이 보이도록 체크무늬를 깔아준다 */
-.img-now-pic.is-cut {
+/* 누끼를 볼 때만 체크무늬 — 경계가 보일 정도로만 */
+.img-now.is-cut {
   background-image:
     linear-gradient(45deg, var(--card-soft) 25%, transparent 25%, transparent 75%, var(--card-soft) 75%),
     linear-gradient(45deg, var(--card-soft) 25%, transparent 25%, transparent 75%, var(--card-soft) 75%);
-  background-size: 12px 12px;
-  background-position: 0 0, 6px 6px;
+  background-size: 16px 16px;
+  background-position: 0 0, 8px 8px;
 }
-.img-tools.is-busy .img-now-pic { opacity: 0.4; }
-.img-spin { position: absolute; inset: 0; display: grid; place-items: center; }
+.img-now-pic {
+  max-width: 100%; max-height: 100%;
+  width: auto; height: auto;
+  object-fit: contain;
+  display: block;
+}
+/* 처리 중에도 영역 크기는 그대로. 위에 덮기만 한다. */
+.img-spin {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 10px;
+  font-size: 11.5px; font-weight: 600; color: var(--sub);
+}
 .img-spin::before {
   content: '';
-  width: 20px; height: 20px;
+  position: absolute; inset: 0;
+  background: var(--card);
+  opacity: 0.84;
+}
+.img-spin > * { position: relative; }
+.spin-dot {
+  width: 24px; height: 24px;
   border-radius: 50%;
   border: 2px solid var(--border);
   border-top-color: var(--accent);
@@ -670,10 +621,35 @@
 }
 @keyframes cutSpin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .img-spin::before { animation-duration: 2.4s; }
+  .spin-dot { animation-duration: 2.4s; }
 }
-.img-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.img-btns .btn { flex: 1 1 96px; min-width: 0; }
+
+/* 원본 / 배경 제거 전환 */
+.seg {
+  display: flex;
+  gap: 3px;
+  margin-top: 9px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--card-soft);
+}
+.seg-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 32px;
+  border-radius: 8px;
+  font-size: 12.5px; font-weight: 600;
+  color: var(--sub);
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.seg-btn[aria-pressed="true"] {
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(49, 43, 58, 0.12);
+}
+.seg-btn:disabled { opacity: 0.45; cursor: default; }
+
+#cut-run { width: 100%; margin-top: 9px; }
 .img-swap { width: 100%; margin-top: 6px; }
 .img-state {
   margin-top: 8px;

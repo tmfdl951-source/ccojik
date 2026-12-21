@@ -8,10 +8,6 @@
   const QUOTE_LEN = 40;
   const NAME_LEN = 20;
 
-  const FRAMES = ['none', 'photocard', 'polaroid', 'acrylic'];
-  const VARIANTS = ['white', 'accent', 'transparent'];
-  const CAPTIONS = ['name', 'quote', 'date', 'none'];
-  const ROTATIONS = [-1.5, 0, 1.5];
   const ROTATION_MODES = ['fixed', 'launch', 'daily'];
   const QUOTE_MODES = ['first', 'launch', 'daily'];
 
@@ -219,7 +215,7 @@
 
   DESK.favorites = {
     MAX, MAX_QUOTES, QUOTE_LEN, NAME_LEN,
-    FRAMES, VARIANTS, CAPTIONS, ROTATIONS, ROTATION_MODES, QUOTE_MODES,
+    ROTATION_MODES, QUOTE_MODES,
     list, get, active, quoteOf, add, update, select, remove,
     activeImageId, setOriginal, setProcessed, setVersion,
     imageInUse, importImages, isDog, todayKey,

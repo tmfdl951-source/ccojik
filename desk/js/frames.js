@@ -1,14 +1,7 @@
-/* 캐릭터 프레임(포토카드 / 폴라로이드 / 아크릴)과 장식.
-   stage(=.character-img) 엘리먼트는 그대로 두고 그 주변만 다시 그린다 —
-   characters.stage() 가 그 엘리먼트를 붙들고 있어서 새로 만들면 안 된다. */
+/* 캐릭터 주변 장식. 프레임(포토카드/폴라로이드/아크릴)은 걷어냈다 —
+   최애 이미지를 박스 없이 그대로 보여준다. */
 (function (DESK) {
   'use strict';
-
-  const LABELS = {
-    none: '기본', photocard: '포토카드', polaroid: '폴라로이드', acrylic: '아크릴',
-  };
-  const VARIANT_LABELS = { white: '화이트', accent: '최애 컬러', transparent: '투명' };
-  const CAPTION_LABELS = { name: '이름', quote: '한마디', date: '날짜', none: '없음' };
 
   // 장식 — preset 위치에만 놓는다. 자유 배치/드래그는 하지 않는다 (PART 34)
   const DECOR = {
@@ -21,64 +14,6 @@
   const LEVELS = { none: 0, few: 1, normal: 2 };
   const LEVEL_LABELS = { none: '없음', few: '적게', normal: '보통' };
   const SPOTS = ['is-tr', 'is-bl'];   // 오른쪽 위, 왼쪽 아래
-
-  function slot() {
-    return '<div class="fr-slot"></div>';
-  }
-
-  function chrome(spec) {
-    const cap = spec.captionText
-      ? '<span class="fr-cap" data-fr-text>' + '</span>'
-      : '';
-    if (spec.type === 'photocard') {
-      return '<div class="fr fr-card" data-variant="' + spec.variant + '">' +
-        '<div class="fr-shot">' + slot() + '</div>' + cap + '</div>';
-    }
-    if (spec.type === 'polaroid') {
-      return '<div class="fr fr-polaroid">' +
-        '<div class="fr-shot">' + slot() + '</div>' +
-        '<span class="fr-cap" data-fr-text></span></div>';
-    }
-    if (spec.type === 'acrylic') {
-      return '<div class="fr fr-acrylic">' +
-        '<div class="fr-figure character-float">' + slot() + '</div>' +
-        '<span class="fr-base" data-variant="' + spec.base + '" data-fr-text></span></div>';
-    }
-    return '<div class="fr fr-none">' +
-      '<div class="fr-figure character-float">' + slot() + '</div>' +
-      (spec.captionText ? '<span class="fr-name" data-fr-text></span>' : '') + '</div>';
-  }
-
-  /**
-   * 프레임을 그리고 그 안에 stage 엘리먼트를 끼워 넣는다.
-   * 모양이 그대로면 글자만 갈아 끼운다 (매초 다시 그리지 않도록).
-   */
-  function build(frameEl, stageBox, spec) {
-    if (!frameEl || !stageBox) return;
-    const type = LABELS[spec.type] ? spec.type : 'none';
-    const s = {
-      type,
-      variant: VARIANT_LABELS[spec.variant] ? spec.variant : 'white',
-      base: VARIANT_LABELS[spec.base] ? spec.base : 'white',
-      rotation: Number(spec.rotation) || 0,
-      captionText: spec.captionText || '',
-    };
-    const sig = [s.type, s.variant, s.base, s.captionText ? 1 : 0].join('|');
-
-    if (frameEl.dataset.sig !== sig) {
-      frameEl.dataset.sig = sig;
-      frameEl.dataset.frame = s.type;
-      // stage 를 잠시 빼뒀다가 새 뼈대 안에 그대로 돌려놓는다
-      if (stageBox.parentNode) stageBox.parentNode.removeChild(stageBox);
-      frameEl.innerHTML = chrome(s);
-      const holder = frameEl.querySelector('.fr-slot');
-      if (holder && holder.parentNode) holder.parentNode.replaceChild(stageBox, holder);
-      else frameEl.appendChild(stageBox);
-    }
-    const text = frameEl.querySelector('[data-fr-text]');
-    if (text && text.textContent !== s.captionText) text.textContent = s.captionText;
-    frameEl.style.setProperty('--fr-rot', (s.type === 'polaroid' ? s.rotation : 0) + 'deg');
-  }
 
   /** 장식 레이어. 레벨에 따라 0~2개, 정해진 자리에만. */
   function decorate(layerEl, kind, level) {
@@ -97,9 +32,5 @@
     layerEl.innerHTML = html;
   }
 
-  DESK.frames = {
-    LABELS, VARIANT_LABELS, CAPTION_LABELS,
-    DECOR, DECOR_KEYS, LEVELS, LEVEL_LABELS,
-    build, decorate,
-  };
+  DESK.frames = { DECOR, DECOR_KEYS, LEVELS, LEVEL_LABELS, decorate };
 })(window.DESK);

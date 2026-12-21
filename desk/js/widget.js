@@ -143,20 +143,9 @@
     return next.days === 0 ? '오늘 ' + label : '휴가 D-' + next.days;
   }
 
-  /** 프레임 아래(또는 안)에 넣을 글자 */
-  function captionFor(fav, d) {
-    if (!fav) return '';
-    if (fav.frameType === 'polaroid') {
-      const mode = fav.polaroidCaption;
-      if (mode === 'none') return '';
-      if (mode === 'quote') return FAV.quoteOf(fav) || fav.name || '';
-      if (mode === 'date') {
-        const now = new Date();
-        return (now.getMonth() + 1) + '.' + now.getDate();
-      }
-      return fav.showName ? fav.name : '';
-    }
-    return fav.showName ? fav.name : '';
+  /** 캐릭터 아래 작게 들어가는 최애 이름 */
+  function nameFor(fav) {
+    return fav && fav.showName && fav.name ? fav.name : '';
   }
 
   function renderInto(root, d) {
@@ -210,13 +199,11 @@
       ? { type: 'default', activity: d.d.activity }   // 이미지가 사라졌으면 기본 그림으로
       : spec;
 
-    DESK.frames.build(f('frame'), root.stage.box, {
-      type: none ? 'none' : d.fav.frameType,
-      variant: none ? 'white' : d.fav.frameVariant,
-      base: none ? 'white' : d.fav.acrylicBase,
-      rotation: none ? 0 : d.fav.polaroidRotation,
-      captionText: captionFor(d.fav, d),
-    });
+    const name = f('name');
+    const nameText = nameFor(d.fav);
+    setText(name, nameText);
+    name.hidden = !nameText;
+
     root.stage.set(safeSpec);
     root.stage.transform(d.settings);
     DESK.frames.decorate(f('deco'), none ? 'none' : d.decoration, d.decorationLevel);
@@ -384,7 +371,7 @@
   }
 
   // ---- 꾸미기: 현재 이미지 / 배경 제거 ----
-  /** 이미지가 있는 최애에서만 보인다. 없으면 "+ 최애 이미지 추가" 만 남는다 (PART 2) */
+  /** 이미지가 있는 최애에서만 보인다. 없으면 "+ 최애 이미지 추가" 만 남는다 */
   function renderImageTools() {
     const tools = $('#img-tools');
     if (!tools) return;
@@ -393,21 +380,28 @@
     tools.hidden = !has;
     if (!has) return;
 
+    const hasCut = !!fav.processedImageId;
+    const onCut = hasCut && fav.activeVersion === 'processed';
+
     const url = imageUrl(FAV.activeImageId(fav));
     const pic = $('#img-now-pic');
     if (url && pic.getAttribute('src') !== url) pic.setAttribute('src', url);
-    const onCut = fav.activeVersion === 'processed' && !!fav.processedImageId;
-    pic.classList.toggle('is-cut', onCut);
+    // 체크무늬는 누끼를 볼 때만 — 투명한 자리가 어디인지 보이게
+    $('#img-now').classList.toggle('is-cut', onCut);
 
-    const hasCut = !!fav.processedImageId;
+    // 누끼가 아직 없으면 빈 탭 대신 버튼 하나만 (PART 9)
+    const tabs = $('#ver-tabs');
     const run = $('#cut-run');
-    const undo = $('#cut-undo');
-    setText(run, busy ? '배경을 제거하는 중...' : (hasCut && !onCut ? '배경 제거 적용' : '배경 제거'));
-    run.classList.toggle('is-busy', busy);
-    run.disabled = busy || onCut;
-    undo.hidden = !hasCut;
-    undo.disabled = busy || !onCut;
-    $('#img-swap-label').classList.toggle('is-off', busy);  // 처리 중 교체 잠금 (PART 19)
+    tabs.hidden = !hasCut;
+    run.hidden = hasCut;
+    $$('.seg-btn', tabs).forEach((b) => {
+      const on = (b.dataset.ver === 'processed') === onCut;
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      setText(b, (b.dataset.ver === 'processed' ? '배경 제거' : '원본') + (on ? ' ✓' : ''));
+      b.disabled = busy;
+    });
+    run.disabled = busy;
+    $('#img-swap-label').classList.toggle('is-off', busy);  // 처리 중 교체 잠금
     $('#img-spin').hidden = !busy;
     tools.classList.toggle('is-busy', busy);
     setText($('#img-state'), onCut ? '배경 제거 이미지 사용 중' : '원본 사용 중');
@@ -429,14 +423,6 @@
     const fav = editing();
     if (!fav || busy || !fav.originalImageId) return;
     cutNote('');
-
-    // 한 번 만들어 둔 누끼는 다시 돌리지 않고 그대로 쓴다 (PART 11)
-    if (fav.processedImageId) {
-      FAV.setVersion(fav.id, 'processed');
-      afterImageChange();
-      toast('배경 제거 이미지를 적용했어요');
-      return;
-    }
     if (!dbOk || !DESK.cutout.supported()) {
       cutNote('이 브라우저에서는 배경 제거를 쓸 수 없어요.');
       return;
@@ -479,13 +465,13 @@
     });
   }
 
-  function undoCut() {
+  /** 탭을 누르면 그 버전이 바로 홈에도 쓰인다. 만들어 둔 누끼는 지우지 않는다. */
+  function pickVersion(version) {
     const fav = editing();
-    if (!fav || busy) return;
+    if (!fav || busy || !fav.processedImageId) return;
     cutNote('');
-    FAV.setVersion(fav.id, 'original');
+    FAV.setVersion(fav.id, version);
     afterImageChange();
-    toast('원본으로 되돌렸어요');
   }
 
   /** 교체: 새 원본으로 처음부터 시작하고, 아무도 안 쓰게 된 옛 이미지는 정리한다 (PART 12) */
@@ -527,78 +513,6 @@
       note.textContent = s.rotationMode === 'daily'
         ? '하루 동안은 같은 최애가 나와요. 목록에서 고르면 고정으로 바뀝니다.'
         : '창을 열 때마다 한 명을 골라요. 목록에서 고르면 고정으로 바뀝니다.';
-    }
-  }
-
-  // ---- 꾸미기: 프레임 ----
-  function renderFrame() {
-    const fav = editing();
-    const box = $('#chips-frame');
-    const opts = $('#frame-opts');
-    if (!fav) {
-      box.innerHTML = '';
-      opts.innerHTML = '<p class="sec-note">캐릭터를 고르면 프레임을 쓸 수 있어요.</p>';
-      return;
-    }
-    chipGroup(box,
-      FAV.FRAMES.map((k) => ({ key: k, label: DESK.frames.LABELS[k] })),
-      (item) => item.key === fav.frameType,
-      (item) => {
-        FAV.update(fav.id, (f) => { f.frameType = item.key; });
-        renderFrame();
-        renderSummary();
-      });
-
-    opts.innerHTML = '';
-    const add = (title, id) => {
-      opts.appendChild(el('h4', 'sub-title', title));
-      const group = el('div', 'chips');
-      group.id = id;
-      opts.appendChild(group);
-      return group;
-    };
-
-    if (fav.frameType === 'photocard') {
-      const g = add('카드 색', 'chips-variant');
-      chipGroup(g, FAV.VARIANTS.map((k) => ({ key: k, label: DESK.frames.VARIANT_LABELS[k] })),
-        (item) => item.key === fav.frameVariant,
-        (item) => {
-          FAV.update(fav.id, (f) => { f.frameVariant = item.key; });
-          renderFrame();
-          renderSummary();
-        });
-    } else if (fav.frameType === 'polaroid') {
-      const g = add('아래 글자', 'chips-caption');
-      chipGroup(g, FAV.CAPTIONS.map((k) => ({ key: k, label: DESK.frames.CAPTION_LABELS[k] })),
-        (item) => item.key === fav.polaroidCaption,
-        (item) => {
-          FAV.update(fav.id, (f) => { f.polaroidCaption = item.key; });
-          renderFrame();
-          renderSummary();
-        });
-      const r = add('기울기', 'chips-rot');
-      chipGroup(r, FAV.ROTATIONS.map((v) => ({ key: v, label: v > 0 ? '오른쪽' : (v < 0 ? '왼쪽' : '없음') })),
-        (item) => item.key === fav.polaroidRotation,
-        (item) => {
-          FAV.update(fav.id, (f) => { f.polaroidRotation = item.key; });
-          renderFrame();
-          renderSummary();
-        });
-    } else if (fav.frameType === 'acrylic') {
-      // 아크릴은 배경이 없을수록 자연스럽다. 바꾸지는 않고 알려만 준다 (PART 16)
-      if (fav.originalImageId && fav.activeVersion !== 'processed') {
-        opts.appendChild(el('p', 'sec-note', fav.processedImageId
-          ? '아크릴은 배경 제거 이미지가 더 자연스러워요. 최애 이미지에서 적용할 수 있어요.'
-          : '아크릴은 배경을 지운 이미지가 더 자연스러워요.'));
-      }
-      const g = add('받침', 'chips-base');
-      chipGroup(g, FAV.VARIANTS.map((k) => ({ key: k, label: DESK.frames.VARIANT_LABELS[k] })),
-        (item) => item.key === fav.acrylicBase,
-        (item) => {
-          FAV.update(fav.id, (f) => { f.acrylicBase = item.key; });
-          renderFrame();
-          renderSummary();
-        });
     }
   }
 
@@ -870,7 +784,6 @@
     renderFavGrid();
     renderImageTools();
     renderRotation();
-    renderFrame();
     renderInfoSection();
     renderColor();
     renderDDay();
@@ -883,16 +796,7 @@
 
   function resetDressUp() {
     const fav = editing();
-    if (fav) {
-      FAV.update(fav.id, (f) => {
-        f.frameType = 'none';
-        f.frameVariant = 'white';
-        f.accentColor = '';
-        f.polaroidCaption = 'name';
-        f.polaroidRotation = 0;
-        f.acrylicBase = 'white';
-      });
-    }
+    if (fav) FAV.update(fav.id, (f) => { f.accentColor = ''; });
     DESK.store.update((st) => {
       st.favoriteSettings.decoration = 'none';
       st.favoriteSettings.decorationLevel = 'few';
@@ -1057,7 +961,9 @@
       e.target.value = '';
     });
     $('#cut-run').addEventListener('click', runCut);
-    $('#cut-undo').addEventListener('click', undoCut);
+    $$('#ver-tabs .seg-btn').forEach((b) => {
+      b.addEventListener('click', () => pickVersion(b.dataset.ver));
+    });
     $('#img-swap').addEventListener('change', (e) => {
       swapImage(e.target.files && e.target.files[0]);
       e.target.value = '';
