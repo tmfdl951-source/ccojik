@@ -199,14 +199,28 @@
             <!-- 누끼가 있으면 원본/배경 제거 탭, 없으면 배경 제거 버튼 하나 -->
             <div class="seg" id="ver-tabs" role="group" aria-label="보여줄 이미지" hidden>
               <button type="button" class="seg-btn" data-ver="original">원본</button>
-              <button type="button" class="seg-btn" data-ver="processed">배경 제거</button>
+              <button type="button" class="seg-btn" data-ver="cut">배경 제거</button>
             </div>
+            <p class="img-state" id="img-state" role="status">원본 사용 중</p>
+
+            <h4 class="sub-title">처리 품질</h4>
+            <div class="chips" role="group" aria-label="처리 품질" id="chips-quality"></div>
+            <h4 class="sub-title">배경 제거 강도</h4>
+            <div class="chips" role="group" aria-label="배경 제거 강도" id="chips-strength"></div>
+
             <button type="button" class="btn btn-ghost btn-sm" id="cut-run">배경 제거</button>
+            <div class="img-btns" id="cut-done-btns" hidden>
+              <button type="button" class="btn btn-ghost btn-sm" id="cut-edit">부분 복구</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="cut-again">다시 배경 제거</button>
+            </div>
+            <p class="sec-note" id="cut-tip" hidden>
+              얼굴이나 소품이 함께 지워졌다면 '부분 복구'로 되살릴 수 있어요.
+            </p>
+
             <label class="btn btn-ghost btn-sm upload-btn img-swap" id="img-swap-label">
               이미지 교체
               <input type="file" id="img-swap" accept="image/png,image/webp,image/jpeg" hidden />
             </label>
-            <p class="img-state" id="img-state" role="status">원본 사용 중</p>
             <p class="sec-note" id="cut-note" hidden></p>
           </div>
 
@@ -394,6 +408,33 @@
   </div>
 </div>
 
+<!-- 부분 복구 (꾸미기에서만 열린다 — 홈 레이아웃에는 영향 없음) -->
+<div class="rt-scrim" id="rt-scrim" hidden></div>
+<div class="rt-sheet" id="rt-sheet" role="dialog" aria-modal="true" aria-labelledby="rt-title" hidden>
+  <div class="rt-head">
+    <h2 class="rt-title" id="rt-title">부분 복구</h2>
+    <button type="button" class="btn btn-ghost btn-sm" id="rt-compare" aria-pressed="false">원본 보기</button>
+  </div>
+  <div class="rt-stage" id="rt-stage"></div>
+  <div class="rt-bar">
+    <div class="chips" role="group" aria-label="도구" id="rt-tools"></div>
+    <div class="rt-zoom">
+      <button type="button" class="icon-btn" id="rt-zoom-out" aria-label="축소">−</button>
+      <span class="rt-zoom-val" id="rt-zoom-val">100%</span>
+      <button type="button" class="icon-btn" id="rt-zoom-in" aria-label="확대">+</button>
+    </div>
+  </div>
+  <div class="rt-bar">
+    <div class="chips" role="group" aria-label="붓 굵기" id="rt-sizes"></div>
+    <button type="button" class="btn btn-ghost btn-sm" id="rt-undo">실행 취소</button>
+  </div>
+  <p class="sec-note rt-hint">복구로 칠하면 원본이 돌아오고, 지우기로 칠하면 배경이 지워져요.</p>
+  <div class="rt-foot">
+    <button type="button" class="btn btn-ghost btn-sm" id="rt-cancel">취소</button>
+    <button type="button" class="btn btn-primary btn-sm" id="rt-apply">적용</button>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/ui.js"></script>
@@ -402,6 +443,7 @@
 <script src="js/leave.js"></script>
 <script src="js/favorites.js"></script>
 <script src="js/cutout.js"></script>
+<script src="js/retouch.js"></script>
 <script src="js/palette.js"></script>
 <script src="js/dday.js"></script>
 <script src="js/frames.js"></script>

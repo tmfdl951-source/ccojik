@@ -16,6 +16,8 @@
   ];
   const ROTATION_LABELS = { fixed: '고정', launch: '열 때마다', daily: '하루마다' };
   const QUOTE_LABELS = { first: '첫 번째', launch: '열 때마다', daily: '하루마다' };
+  const QUALITY_LABELS = { fast: '빠르게', fine: '정밀하게' };
+  const STRENGTH_LABELS = { soft: '약하게', normal: '기본', hard: '강하게' };
   const MAX_UPLOAD = 5 * 1024 * 1024;
   const OK_TYPES = ['image/png', 'image/webp', 'image/jpeg'];
   const DOG_SRC = 'assets/characters/web/2x/dog-working.webp';
@@ -380,31 +382,59 @@
     tools.hidden = !has;
     if (!has) return;
 
-    const hasCut = !!fav.processedImageId;
-    const onCut = hasCut && fav.activeVersion === 'processed';
+    const hasCut = !!FAV.cutImageId(fav);
+    const onCut = hasCut && fav.activeVersion !== 'original';
+    const edited = fav.activeVersion === 'edited' && !!fav.editedImageId;
 
     const url = imageUrl(FAV.activeImageId(fav));
     const pic = $('#img-now-pic');
     if (url && pic.getAttribute('src') !== url) pic.setAttribute('src', url);
-    // 체크무늬는 누끼를 볼 때만 — 투명한 자리가 어디인지 보이게
+    // 체크무늬는 배경을 지운 쪽을 볼 때만 — 투명한 자리가 어디인지 보이게
     $('#img-now').classList.toggle('is-cut', onCut);
 
     // 누끼가 아직 없으면 빈 탭 대신 버튼 하나만 (PART 9)
     const tabs = $('#ver-tabs');
-    const run = $('#cut-run');
     tabs.hidden = !hasCut;
-    run.hidden = hasCut;
     $$('.seg-btn', tabs).forEach((b) => {
-      const on = (b.dataset.ver === 'processed') === onCut;
+      const on = (b.dataset.ver === 'cut') === onCut;
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      setText(b, (b.dataset.ver === 'processed' ? '배경 제거' : '원본') + (on ? ' ✓' : ''));
+      setText(b, (b.dataset.ver === 'cut' ? '배경 제거' : '원본') + (on ? ' ✓' : ''));
       b.disabled = busy;
     });
-    run.disabled = busy;
+
+    $('#cut-run').hidden = hasCut;
+    $('#cut-run').disabled = busy;
+    $('#cut-done-btns').hidden = !hasCut;
+    $('#cut-edit').disabled = busy;
+    $('#cut-again').disabled = busy;
+    $('#cut-tip').hidden = !hasCut;
     $('#img-swap-label').classList.toggle('is-off', busy);  // 처리 중 교체 잠금
     $('#img-spin').hidden = !busy;
     tools.classList.toggle('is-busy', busy);
-    setText($('#img-state'), onCut ? '배경 제거 이미지 사용 중' : '원본 사용 중');
+    setText($('#img-state'),
+      edited ? '보정한 이미지 사용 중'
+        : (onCut ? '배경 제거 이미지 사용 중' : '원본 사용 중'));
+    renderCutOptions();
+  }
+
+  /** 처리 품질 / 강도 — 돌리기 전에 고른다 (PART 2, 4) */
+  function renderCutOptions() {
+    const s = favSettings();
+    chipGroup($('#chips-quality'),
+      DESK.cutout.QUALITY_KEYS.map((k) => ({ key: k, label: QUALITY_LABELS[k] })),
+      (item) => item.key === s.cutQuality,
+      (item) => {
+        DESK.store.update((st) => { st.favoriteSettings.cutQuality = item.key; });
+        renderCutOptions();
+      });
+    chipGroup($('#chips-strength'),
+      DESK.cutout.STRENGTH_KEYS.map((k) => ({ key: k, label: STRENGTH_LABELS[k] })),
+      (item) => item.key === s.cutStrength,
+      (item) => {
+        DESK.store.update((st) => { st.favoriteSettings.cutStrength = item.key; });
+        renderCutOptions();
+      });
+    $$('#chips-quality .chip, #chips-strength .chip').forEach((b) => { b.disabled = busy; });
   }
 
   function afterImageChange() {
@@ -419,7 +449,7 @@
     else note.hidden = true;
   }
 
-  function runCut() {
+  function runCut(again) {
     const fav = editing();
     if (!fav || busy || !fav.originalImageId) return;
     cutNote('');
@@ -435,10 +465,12 @@
 
     DESK.db.get(srcId).then((rec) => {
       if (!rec || !rec.blob) throw new Error('원본을 찾지 못했어요');
-      if (cutAck === srcId) return DESK.cutout.run(rec.blob);
-      // 이미 투명한 이미지면 한 번 알려주고 멈춘다. 그래도 원하면 한 번 더 (PART 13)
+      const s = favSettings();
+      const opts = { quality: s.cutQuality, strength: s.cutStrength };
+      if (again || cutAck === srcId) return DESK.cutout.run(rec.blob, opts);
+      // 이미 투명한 이미지면 한 번 알려주고 멈춘다. 그래도 원하면 한 번 더
       return DESK.cutout.alphaRatio(rec.blob).then((ratio) => {
-        if (ratio < DESK.cutout.ALPHA_HINT) return DESK.cutout.run(rec.blob);
+        if (ratio < DESK.cutout.ALPHA_HINT) return DESK.cutout.run(rec.blob, opts);
         cutAck = srcId;
         return null;
       });
@@ -454,9 +486,14 @@
       if (!rec) return null;
       return refreshImages().then(() => {
         busy = false;
-        FAV.setProcessed(favId, rec.id);
-        afterImageChange();
-        toast('배경 제거 완료');
+        // 전에 손본 보정본은 새 누끼와 짝이 안 맞으므로 떼고 정리한다
+        const stale = FAV.setProcessed(favId, rec.id);
+        return Promise.all(stale.map((id) => DESK.db.remove(id).catch(() => null)))
+          .then(refreshImages)
+          .then(() => {
+            afterImageChange();
+            toast('배경 제거 완료');
+          });
       });
     }).catch(() => {
       busy = false;
@@ -465,13 +502,40 @@
     });
   }
 
-  /** 탭을 누르면 그 버전이 바로 홈에도 쓰인다. 만들어 둔 누끼는 지우지 않는다. */
+  /** 탭을 누르면 그 버전이 바로 홈에도 쓰인다. 만들어 둔 이미지는 지우지 않는다. */
   function pickVersion(version) {
     const fav = editing();
-    if (!fav || busy || !fav.processedImageId) return;
+    if (!fav || busy || !FAV.cutImageId(fav)) return;
     cutNote('');
     FAV.setVersion(fav.id, version);
     afterImageChange();
+  }
+
+  /** 부분 복구 — 원본과 지금 누끼본을 붓 편집기로 넘긴다 (PART 9~17) */
+  function openRetouch() {
+    const fav = editing();
+    if (!fav || busy) return;
+    const cutId = FAV.cutImageId(fav);
+    if (!cutId || !fav.originalImageId) return;
+    cutNote('');
+    const favId = fav.id;
+    const srcId = fav.originalImageId;
+    Promise.all([DESK.db.get(srcId), DESK.db.get(cutId)])
+      .then((rows) => {
+        if (!rows[0] || !rows[1]) throw new Error('이미지를 찾지 못했어요');
+        return DESK.retouch.open(rows[0].blob, rows[1].blob, (blob) => {
+          DESK.db.put(blob, { sourceImageId: srcId, name: '부분 복구', type: 'edited' })
+            .then((rec) => refreshImages().then(() => rec))
+            .then((rec) => {
+              const stale = FAV.setEdited(favId, rec.id);
+              return Promise.all(stale.map((id) => DESK.db.remove(id).catch(() => null)))
+                .then(refreshImages);
+            })
+            .then(() => { afterImageChange(); toast('보정한 이미지를 저장했어요'); })
+            .catch(() => toast('보정본을 저장하지 못했어요'));
+        });
+      })
+      .catch(() => toast('부분 복구를 열지 못했어요'));
   }
 
   /** 교체: 새 원본으로 처음부터 시작하고, 아무도 안 쓰게 된 옛 이미지는 정리한다 (PART 12) */
@@ -960,7 +1024,9 @@
       handleUpload(e.target.files && e.target.files[0]);
       e.target.value = '';
     });
-    $('#cut-run').addEventListener('click', runCut);
+    $('#cut-run').addEventListener('click', () => runCut(false));
+    $('#cut-again').addEventListener('click', () => runCut(true));
+    $('#cut-edit').addEventListener('click', openRetouch);
     $$('#ver-tabs .seg-btn').forEach((b) => {
       b.addEventListener('click', () => pickVersion(b.dataset.ver));
     });

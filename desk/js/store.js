@@ -4,7 +4,7 @@
 
   const KEY = 'ccojik-desk-v1';
 
-  const SCHEMA_VERSION = 5;
+  const SCHEMA_VERSION = 6;
 
   // 기본 강아지도 최애 프로필 하나로 다룬다 — 프레임/이름/한마디를 똑같이 쓸 수 있게.
   // originalImageId 가 null 이면 시간대별로 바뀌는 기본 강아지 그림을 쓴다.
@@ -16,8 +16,9 @@
       name: '',
       // 올린 원본과 배경을 지운 결과를 따로 들고 있는다 — 언제든 되돌릴 수 있게
       originalImageId: null,
-      processedImageId: null,
-      activeVersion: 'original',  // original | processed
+      processedImageId: null,   // 자동 배경 제거 결과
+      editedImageId: null,      // 부분 복구로 손본 결과
+      activeVersion: 'original',  // original | processed | edited
       accentColor: '',          // 비어 있으면 테마 색을 쓴다
       showName: true,
       quotes: [],
@@ -45,6 +46,8 @@
       dailyQuote: { date: '', favoriteId: '', index: 0 },
       decoration: 'none',              // none | heart | star | ribbon | ticket
       decorationLevel: 'few',          // none | few | normal
+      cutQuality: 'fast',              // fast | fine — 배경 제거 처리 방식
+      cutStrength: 'normal',           // soft | normal | hard — 배경 제거 강도
       pendingImport: false,            // 옛 업로드 이미지를 최애로 옮겨야 하는지
     },
     // D-Day: { id, title, date, icon, showOnHome }
@@ -71,8 +74,15 @@
     if (out.imageId && !out.originalImageId) out.originalImageId = out.imageId;
     delete out.imageId;
     if (!out.processedImageId) out.processedImageId = null;
-    // 누끼가 없는데 누끼를 보라고 적혀 있으면 원본으로 되돌린다
-    if (out.activeVersion !== 'processed' || !out.processedImageId) out.activeVersion = 'original';
+    if (!out.editedImageId) out.editedImageId = null;
+    // 가리키는 이미지가 없으면 원본으로 되돌린다
+    if (out.activeVersion === 'edited' && !out.editedImageId) {
+      out.activeVersion = out.processedImageId ? 'processed' : 'original';
+    }
+    if (out.activeVersion === 'processed' && !out.processedImageId) out.activeVersion = 'original';
+    if (['original', 'processed', 'edited'].indexOf(out.activeVersion) === -1) {
+      out.activeVersion = 'original';
+    }
     // v4 까지 있던 프레임(포토카드/폴라로이드/아크릴) 값은 더 이상 쓰지 않는다.
     // 저장본에 남아 있어도 조용히 버린다 — 읽다가 깨지지 않게.
     ['frameType', 'frameVariant', 'polaroidCaption', 'polaroidRotation', 'acrylicBase']

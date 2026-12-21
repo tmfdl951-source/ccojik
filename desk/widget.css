@@ -649,13 +649,76 @@
 }
 .seg-btn:disabled { opacity: 0.45; cursor: default; }
 
-#cut-run { width: 100%; margin-top: 9px; }
-.img-swap { width: 100%; margin-top: 6px; }
+#cut-run { width: 100%; margin-top: 10px; }
+.img-btns { display: flex; gap: 6px; margin-top: 10px; }
+.img-btns .btn { flex: 1 1 0; min-width: 0; }
+.img-swap { width: 100%; margin-top: 10px; }
 .img-state {
   margin-top: 8px;
   font-size: 11px; font-weight: 600;
   color: var(--accent);
 }
+
+/* ---- 부분 복구 (꾸미기에서만 열린다) ---- */
+.rt-scrim {
+  position: fixed; inset: 0; z-index: 70;
+  background: rgba(39, 33, 48, 0.46);
+  animation: fadeIn 0.16s ease;
+}
+.rt-sheet {
+  position: fixed; inset: 8px; z-index: 71;
+  display: flex; flex-direction: column;
+  max-width: 700px; max-height: 760px;
+  margin: auto;
+  padding: 12px 13px 13px;
+  border-radius: 18px;
+  background: var(--bg);
+  box-shadow: 0 16px 44px rgba(39, 33, 48, 0.3);
+  animation: rtIn 0.2s ease;
+}
+/* sheetIn 은 left:50% 중앙 시트용이라 여기 쓰면 화면 밖으로 밀린다 */
+@keyframes rtIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.rt-head { display: flex; align-items: center; gap: 8px; }
+.rt-title { flex: 1 1 auto; font-size: 14px; font-weight: 700; }
+/* 편집 영역 — 남는 세로를 전부 쓴다. 확대하면 여기서 스크롤된다. */
+.rt-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 10px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background:
+    linear-gradient(45deg, var(--card-soft) 25%, transparent 25%, transparent 75%, var(--card-soft) 75%),
+    linear-gradient(45deg, var(--card-soft) 25%, transparent 25%, transparent 75%, var(--card-soft) 75%),
+    var(--card);
+  background-size: 16px 16px;
+  background-position: 0 0, 8px 8px;
+  overscroll-behavior: contain;
+}
+.rt-canvas {
+  display: block;
+  margin: 0 auto;
+  touch-action: none;       /* 붓질이 스크롤로 먹히지 않게 */
+  cursor: crosshair;
+}
+.rt-bar {
+  display: flex; align-items: center; gap: 8px;
+  margin-top: 9px;
+}
+.rt-bar .chips { flex: 1 1 auto; margin-top: 0; }
+.rt-bar .btn { flex: 0 0 auto; }
+.rt-zoom { flex: 0 0 auto; display: flex; align-items: center; gap: 2px; }
+.rt-zoom-val {
+  min-width: 38px; text-align: center;
+  font-size: 11.5px; color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+.rt-hint { margin-top: 9px; }
+.rt-foot { display: flex; justify-content: flex-end; gap: 7px; margin-top: 10px; }
 
 /* 크기 / 위치 */
 .slider-row { display: flex; align-items: center; gap: 9px; margin-top: 8px; }

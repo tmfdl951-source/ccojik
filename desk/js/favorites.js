@@ -26,14 +26,18 @@
   const get = (id) => list().find((f) => f.id === id) || null;
   const isDog = (f) => !!f && f.id === DESK.store.DOG_ID;
 
-  /** 지금 화면에 쓸 이미지 id — 사용자가 고른 쪽(원본/누끼)을 그대로 따른다 */
+  /** 지금 화면에 쓸 이미지 id — 사용자가 고른 쪽을 그대로 따른다 */
   const activeImageId = (fav) => {
     if (!fav) return null;
+    if (fav.activeVersion === 'edited' && fav.editedImageId) return fav.editedImageId;
     if (fav.activeVersion === 'processed' && fav.processedImageId) return fav.processedImageId;
     return fav.originalImageId || null;
   };
-  /** 이 최애가 붙잡고 있는 이미지 전부 (원본 + 누끼) */
-  const imageIdsOf = (fav) => [fav.originalImageId, fav.processedImageId].filter(Boolean);
+  /** 배경을 지운 쪽의 이미지 — 손본 게 있으면 그걸 쓴다 */
+  const cutImageId = (fav) => (fav ? fav.editedImageId || fav.processedImageId || null : null);
+  /** 이 최애가 붙잡고 있는 이미지 전부 (원본 + 누끼 + 보정본) */
+  const imageIdsOf = (fav) =>
+    [fav.originalImageId, fav.processedImageId, fav.editedImageId].filter(Boolean);
 
   /** 문자열 하나로 그 날의 숫자를 뽑는다 (같은 날엔 같은 값) */
   function hash(str) {
@@ -140,23 +144,46 @@
     update(id, (f) => {
       f.originalImageId = imageId;
       f.processedImageId = null;
+      f.editedImageId = null;
       f.activeVersion = 'original';
     });
     return old.filter((x) => x !== imageId && !imageInUse(x));
   }
 
-  /** 배경 제거 결과를 붙이고 바로 그쪽을 쓴다. 원본은 그대로 남는다. */
+  /**
+   * 자동 배경 제거 결과를 붙이고 바로 그쪽을 쓴다.
+   * 원본은 그대로 두고, 전에 손본 보정본은 짝이 맞지 않으므로 떼어낸다.
+   * 떼어낸 보정본 id 를 돌려주니 호출한 쪽에서 정리하면 된다.
+   */
   function setProcessed(id, imageId) {
+    const fav = get(id);
+    const old = fav ? [fav.processedImageId, fav.editedImageId].filter(Boolean) : [];
     update(id, (f) => {
       f.processedImageId = imageId;
+      f.editedImageId = null;
       f.activeVersion = 'processed';
     });
+    return old.filter((x) => x !== imageId && !imageInUse(x));
   }
 
-  /** 원본 <-> 누끼 전환. 누끼 데이터 자체는 지우지 않는다 (PART 10). */
+  /** 부분 복구 결과. 자동 누끼본은 그대로 두고 새 보정본을 쓴다. */
+  function setEdited(id, imageId) {
+    const fav = get(id);
+    const stale = fav && fav.editedImageId ? fav.editedImageId : null;
+    update(id, (f) => {
+      f.editedImageId = imageId;
+      f.activeVersion = 'edited';
+    });
+    return stale && stale !== imageId && !imageInUse(stale) ? [stale] : [];
+  }
+
+  /** 원본 <-> 배경 제거 전환. 만들어 둔 이미지는 어느 쪽도 지우지 않는다. */
   function setVersion(id, version) {
     update(id, (f) => {
-      f.activeVersion = version === 'processed' && f.processedImageId ? 'processed' : 'original';
+      if (version !== 'cut') { f.activeVersion = 'original'; return; }
+      if (f.editedImageId) f.activeVersion = 'edited';
+      else if (f.processedImageId) f.activeVersion = 'processed';
+      else f.activeVersion = 'original';
     });
   }
 
@@ -217,7 +244,7 @@
     MAX, MAX_QUOTES, QUOTE_LEN, NAME_LEN,
     ROTATION_MODES, QUOTE_MODES,
     list, get, active, quoteOf, add, update, select, remove,
-    activeImageId, setOriginal, setProcessed, setVersion,
+    activeImageId, cutImageId, setOriginal, setProcessed, setEdited, setVersion,
     imageInUse, importImages, isDog, todayKey,
   };
 })(window.DESK);
