@@ -24,7 +24,7 @@
   // 깨진 항목이 섞여 있어도 그냥 건너뛴다 (PART 52: 0명이어도 에러 금지)
   const list = () => (DESK.store.get().favorites || []).filter((f) => f && f.id);
   const get = (id) => list().find((f) => f.id === id) || null;
-  const isDog = (f) => !!f && f.id === DESK.store.DOG_ID;
+  const isBase = (f) => !!f && f.id === DESK.store.BASE_ID;
 
   /** 지금 화면에 쓸 이미지 id — 사용자가 고른 쪽을 그대로 따른다 */
   const activeImageId = (fav) => {
@@ -187,10 +187,10 @@
     });
   }
 
-  /** 삭제. 쓰지 않게 된 이미지는 같이 지운다. 기본 강아지는 지우지 않는다. */
+  /** 삭제. 쓰지 않게 된 이미지는 같이 지운다. 기본 캐릭터는 지우지 않는다. */
   function remove(id) {
     const fav = get(id);
-    if (!fav || isDog(fav)) return Promise.resolve(false);
+    if (!fav || isBase(fav)) return Promise.resolve(false);
     const orphans = imageIdsOf(fav).filter((x) => !imageInUse(x, id));
 
     DESK.store.update((st) => {
@@ -245,6 +245,6 @@
     ROTATION_MODES, QUOTE_MODES,
     list, get, active, quoteOf, add, update, select, remove,
     activeImageId, cutImageId, setOriginal, setProcessed, setEdited, setVersion,
-    imageInUse, importImages, isDog, todayKey,
+    imageInUse, importImages, isBase, todayKey,
   };
 })(window.DESK);

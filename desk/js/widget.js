@@ -20,7 +20,7 @@
   const STRENGTH_LABELS = { soft: '약하게', normal: '기본', hard: '강하게' };
   const MAX_UPLOAD = 5 * 1024 * 1024;
   const OK_TYPES = ['image/png', 'image/webp', 'image/jpeg'];
-  const DOG_SRC = 'assets/characters/web/2x/dog-working.webp';
+  const BASE_SRC = 'assets/characters/web/2x/default-idle.webp';
   const THEMES = [
     { key: 'lavender', name: 'Lavender', colors: ['#f7f3fb', '#efe7fa', '#8d77b5'] },
     { key: 'cream-pink', name: 'Cream Pink', colors: ['#fdf5f7', '#fdeaf1', '#bd7089'] },
@@ -190,7 +190,7 @@
       chip.hidden = true;
     }
 
-    // 캐릭터: 없음 / 최애 이미지 / 기본 강아지
+    // 캐릭터: 없음 / 최애 이미지 / 기본 캐릭터
     const none = !d.fav;
     root.el.classList.toggle('no-char', none);
     const spec = none
@@ -331,9 +331,9 @@
       b.type = 'button';
       const on = cs.type !== 'none' && fav.id === activeId;
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      const caption = fav.name || (FAV.isDog(fav) ? '꼬직' : '최애 ' + i);
+      const caption = fav.name || (FAV.isBase(fav) ? '꼬직 기본' : '최애 ' + i);
       b.setAttribute('aria-label', caption);
-      const src = FAV.activeImageId(fav) ? urls.get(FAV.activeImageId(fav)) : DOG_SRC;
+      const src = FAV.activeImageId(fav) ? urls.get(FAV.activeImageId(fav)) : BASE_SRC;
       b.innerHTML = src
         ? '<img class="char-thumb" alt="" src="' + src + '">'
         : '<span class="char-none">?</span>';
@@ -346,7 +346,7 @@
       wrap.appendChild(b);
       wrap.appendChild(el('span', 'char-cap', caption));
 
-      if (!FAV.isDog(fav)) {
+      if (!FAV.isBase(fav)) {
         const del = el('button', 'char-del');
         del.type = 'button';
         del.textContent = '×';
@@ -683,7 +683,7 @@
     const note = $('#color-note');
     note.hidden = true;
     if (!fav) return;
-    const src = FAV.activeImageId(fav) ? urls.get(FAV.activeImageId(fav)) : DOG_SRC;
+    const src = FAV.activeImageId(fav) ? urls.get(FAV.activeImageId(fav)) : BASE_SRC;
     if (!src) {
       note.textContent = '이미지를 찾을 수 없어요.';
       note.hidden = false;

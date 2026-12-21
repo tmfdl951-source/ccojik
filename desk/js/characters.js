@@ -1,4 +1,4 @@
-/* 캐릭터 렌더링 — 강아지 마스코트 이미지(WebP 1x/2x).
+/* 캐릭터 렌더링 — 기본 캐릭터 이미지(WebP 1x/2x).
    원본 PNG는 assets/characters/original/ 에 보존되어 있다.
    이미지 로딩이 실패하면 아래 SVG 폴백으로 대체된다. */
 (function (DESK) {
@@ -7,49 +7,31 @@
   const BASE = 'assets/characters/web/';
   const FADE_MS = 180;
 
-  // activity -> 파일명
+  // 상태 -> 파일명. 상태는 DESK.salary.getDefaultCharacterState() 가 정한다.
   const FILES = {
-    before_work: 'dog-before-work',
-    commute: 'dog-commute',
-    working: 'dog-working',
-    working2: 'dog-working2',
-    hungry: 'dog-hungry',
-    sleepy: 'dog-sleepy',
-    offwork_soon: 'dog-offwork-soon',
-    overtime: 'dog-overtime',
-    day_off: 'dog-day-off',
-    payday_before: 'dog-payday-before',
+    idle: 'default-idle',
+    working: 'default-working',
+    payday: 'default-payday',
+    offwork: 'default-offwork',
   };
 
   const LABELS = {
-    before_work: '출근 전인 강아지 캐릭터',
-    commute: '출근 중인 강아지 캐릭터',
-    working: '일하는 중인 강아지 캐릭터',
-    working2: '서류를 보는 강아지 캐릭터',
-    hungry: '배고픈 강아지 캐릭터',
-    sleepy: '졸린 강아지 캐릭터',
-    offwork_soon: '퇴근이 가까워진 강아지 캐릭터',
-    overtime: '야근 중인 강아지 캐릭터',
-    day_off: '쉬는 날의 강아지 캐릭터',
-    payday_before: '월급날을 기다리는 강아지 캐릭터',
+    idle: '쉬고 있는 기본 캐릭터',
+    working: '노트북 앞에서 일하는 기본 캐릭터',
+    payday: '월급날을 기다리는 기본 캐릭터',
+    offwork: '퇴근한 기본 캐릭터',
   };
 
   // 이미지가 안 뜰 때 쓰는 SVG 표정 매핑
   const FALLBACK_MOOD = {
-    before_work: 'sleepy',
-    commute: 'fine',
-    working: 'fine',
-    working2: 'fine',
-    hungry: 'hungry',
-    sleepy: 'sleepy',
-    offwork_soon: 'happy',
-    overtime: 'tired',
-    day_off: 'happy',
-    payday_before: 'tired',
+    idle: 'fine',
+    working: 'tired',
+    payday: 'hungry',
+    offwork: 'happy',
   };
 
   function safe(activity) {
-    return FILES[activity] ? activity : 'working';
+    return FILES[activity] ? activity : 'idle';
   }
 
   function imgHTML(name, className, alt) {
@@ -79,7 +61,7 @@
   /**
    * 무엇을 그릴지 정한다.
    * imageId 는 최애가 지금 쓰기로 한 쪽(원본 또는 배경 제거본)의 id.
-   * 비어 있으면 시간대별로 바뀌는 기본 강아지를 쓴다.
+   * 비어 있으면 시간/월급일에 따라 바뀌는 기본 캐릭터를 쓴다.
    */
   function resolve(settings, activity, favorite, imageId, imageUrl) {
     const s = settings || {};
@@ -170,7 +152,7 @@
     let currentKey = null;
     let currentLayer = null;
 
-    /** 문자열(기본 캐릭터 activity) 또는 {type,...} 둘 다 받는다 */
+    /** 문자열(기본 캐릭터 상태) 또는 {type,...} 둘 다 받는다 */
     function set(input) {
       const spec = typeof input === 'string' ? { type: 'default', activity: input } : (input || {});
       const type = spec.type === 'none' || spec.type === 'custom' ? spec.type : 'default';

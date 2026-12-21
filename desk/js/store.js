@@ -4,11 +4,15 @@
 
   const KEY = 'ccojik-desk-v1';
 
-  const SCHEMA_VERSION = 6;
+  const SCHEMA_VERSION = 7;
 
-  // 기본 강아지도 최애 프로필 하나로 다룬다 — 프레임/이름/한마디를 똑같이 쓸 수 있게.
-  // originalImageId 가 null 이면 시간대별로 바뀌는 기본 강아지 그림을 쓴다.
-  const DOG_ID = 'fav-dog';
+  // 기본 캐릭터도 최애 프로필 하나로 다룬다 — 이름/한마디를 똑같이 쓸 수 있게.
+  // originalImageId 가 null 이면 시간/월급일에 따라 바뀌는 기본 캐릭터 그림을 쓴다.
+  // 값은 'fav-dog' 그대로 둔다 — 이미 저장된 activeFavoriteId 가 이 문자열이라
+  // 바꾸면 쓰던 사람의 기본 캐릭터 선택이 끊긴다.
+  const BASE_ID = 'fav-dog';
+  const BASE_NAME = '꼬직 기본';
+  const OLD_BASE_NAME = '꼬직';
 
   function blankFavorite(extra) {
     return {
@@ -37,10 +41,10 @@
     work: { start: '09:00', end: '18:00', lunchStart: '12:00', lunchEnd: '13:00' },
     // 캐릭터 표시 여부 + 크기/위치. 위치는 최애가 바뀌어도 그대로 쓴다(PART 40)
     characterSettings: { type: 'favorite', scale: 1, offsetX: 0, offsetY: 0 },
-    // 최애 프로필. [0] 은 항상 기본 강아지
-    favorites: [blankFavorite({ id: DOG_ID, name: '꼬직', createdAt: 0 })],
+    // 최애 프로필. [0] 은 항상 기본 캐릭터
+    favorites: [blankFavorite({ id: BASE_ID, name: BASE_NAME, createdAt: 0 })],
     favoriteSettings: {
-      activeFavoriteId: DOG_ID,
+      activeFavoriteId: BASE_ID,
       rotationMode: 'fixed',           // fixed | launch | daily
       daily: { date: '', favoriteId: '' },
       dailyQuote: { date: '', favoriteId: '', index: 0 },
@@ -70,6 +74,8 @@
   /** 저장본의 최애 하나를 지금 모양으로 맞춘다 (빠진 칸 채우기 + v3 imageId 옮기기) */
   function normalizeFavorite(fav) {
     const out = { ...blankFavorite({ id: fav.id, createdAt: fav.createdAt }), ...fav };
+    // v6 까지 기본 캐릭터 이름은 '꼬직' 이었다. 직접 고쳐 둔 이름은 그대로 둔다.
+    if (out.id === BASE_ID && out.name === OLD_BASE_NAME) out.name = BASE_NAME;
     // v3 까지는 이미지가 한 장뿐이었다 — 그 한 장이 원본이 된다
     if (out.imageId && !out.originalImageId) out.originalImageId = out.imageId;
     delete out.imageId;
@@ -167,7 +173,7 @@
     // v2 -> v3: 캐릭터 한 개 -> 최애 프로필. 올린 이미지는 하나도 지우지 않는다.
     if (!Array.isArray(saved.favorites)) {
       const cs = next.characterSettings;
-      next.favorites = [blankFavorite({ id: DOG_ID, name: '꼬직', createdAt: 0 })];
+      next.favorites = [blankFavorite({ id: BASE_ID, name: BASE_NAME, createdAt: 0 })];
       if (cs.type === 'none') {
         next.characterSettings.type = 'none';
       } else if (cs.type === 'custom' && cs.selectedId) {
@@ -176,7 +182,7 @@
         next.favoriteSettings.activeFavoriteId = '';
         next.characterSettings.type = 'favorite';
       } else {
-        next.favoriteSettings.activeFavoriteId = DOG_ID;
+        next.favoriteSettings.activeFavoriteId = BASE_ID;
         next.characterSettings.type = 'favorite';
       }
       // 옛 업로드가 더 있을 수 있으니 목록을 한 번 훑게 한다
@@ -244,6 +250,6 @@
 
   DESK.store = {
     load, save, get, update, reset, makeId, monthKey,
-    DEFAULTS, DOG_ID, blankFavorite,
+    DEFAULTS, BASE_ID, blankFavorite,
   };
 })(window.DESK);

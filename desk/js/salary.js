@@ -20,12 +20,9 @@
     weekend: '쉬는 날', before: '출근 전', work: '근무 중', lunch: '점심시간', after: '퇴근 후',
   };
 
-  // 캐릭터 상태 전환 기준 (분). 시각은 저장된 설정에서 가져오므로 하드코딩하지 않는다.
-  const COMMUTE_LEAD_MIN = 30;   // 출근 30분 전부터 commute
-  const HUNGRY_LEAD_MIN = 60;    // 점심 1시간 전부터 hungry
-  const SLEEPY_SPAN_MIN = 150;   // 점심 종료 후 2시간 30분 sleepy
-  const OFFWORK_SOON_MIN = 60;   // 퇴근 1시간 전부터 offwork_soon
-  const PAYDAY_SOON_DAYS = 3;    // 월급 D-3 ~ D-1 은 payday_before 캐릭터
+  // 캐릭터 상태 전환 기준. 출퇴근 시각은 저장된 설정에서 가져오므로 하드코딩하지 않는다.
+  const OFFWORK_LEAD_MIN = 30;   // 퇴근 30분 전부터 offwork
+  const PAYDAY_SOON_DAYS = 3;    // 월급 D-3 ~ D-1 은 payday
 
   // 하루 실근무 분 (점심 제외)
   function dailyWorkMinutes(work) {
@@ -91,7 +88,7 @@
 
     const pay = paydayInfo(now, state.salary.payday);
     const paydaySoon = pay.days >= 1 && pay.days <= PAYDAY_SOON_DAYS;
-    const activity = pickActivity({ nowMin, start, end, ls, le, weekend, paydaySoon });
+    const activity = getDefaultCharacterState({ nowMin, start, end, weekend, paydaySoon });
 
     let status = STATUS[phase];
     if (phase === 'work') {
@@ -104,23 +101,21 @@
     };
   }
 
-  /** 저장된 출퇴근/점심 시각 기준 상대 계산. 우선순위대로 먼저 맞는 것을 쓴다. */
-  function pickActivity(t) {
-    const { nowMin, start, end, ls, le, weekend, paydaySoon } = t;
-    const hasLunch = le > ls;
+  /**
+   * 기본 캐릭터가 지금 어떤 모습이어야 하는지 — idle | working | payday | offwork.
+   * 저장된 출퇴근 시각과 월급일만 본다. 우선순위대로 먼저 맞는 것을 쓴다.
+   *
+   * 쉬는 날에는 근무/퇴근 상태를 쓰지 않는다. 다만 월급일 카운트다운은 달력에
+   * 달린 것이라 주말에도 그대로 보여준다.
+   */
+  function getDefaultCharacterState(t) {
+    const { nowMin, start, end, weekend, paydaySoon } = t;
 
-    if (weekend) return 'day_off';                                   // 휴무일 최우선
-    if (nowMin >= end) return 'overtime';                            // 퇴근 이후
-    if (nowMin >= end - OFFWORK_SOON_MIN) return 'offwork_soon';     // 퇴근 1시간 전 ~ 퇴근
-    if (hasLunch && nowMin >= ls - HUNGRY_LEAD_MIN && nowMin < le) return 'hungry';
-    if (hasLunch && nowMin >= le && nowMin < le + SLEEPY_SPAN_MIN) return 'sleepy';
-    if (nowMin >= start - COMMUTE_LEAD_MIN && nowMin < start) return 'commute';
-    if (nowMin < start) return 'before_work';
-
-    // 평범한 근무 시간대. 월급날이 코앞이면 초라한 버전으로 바뀐다.
-    if (paydaySoon) return 'payday_before';
-    // 점심 전은 working, 오후는 working2 로 번갈아 보이게
-    return hasLunch && nowMin >= le ? 'working2' : 'working';
+    if (weekend) return paydaySoon ? 'payday' : 'idle';
+    if (nowMin >= end - OFFWORK_LEAD_MIN) return 'offwork';   // 퇴근 30분 전 ~ 퇴근 이후
+    if (paydaySoon) return 'payday';                          // 월급 D-3 ~ D-1
+    if (nowMin >= start) return 'working';                    // 근무시간
+    return 'idle';                                            // 출근 전 등 그 밖
   }
 
   // ---- 렌더 ----
@@ -195,5 +190,5 @@
     timer = setInterval(() => render(false), 1000);
   }
 
-  DESK.salary = { init, refresh, render, compute, dailyWorkMinutes, paydayInfo, pickActivity };
+  DESK.salary = { init, refresh, render, compute, dailyWorkMinutes, paydayInfo, getDefaultCharacterState };
 })(window.DESK);
