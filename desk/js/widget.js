@@ -30,7 +30,7 @@
     { key: 'mocha', name: 'Mocha Beige', colors: ['#f8f6f1', '#f0e9df', '#8a705a'] },
   ];
 
-  let current = 'translator';
+  let current = 'calendar';
   let timer = 0;
   let home = null;                // 홈 요약 { el, stage }
   let dbOk = false;
@@ -45,6 +45,26 @@
   let cutAck = '';                // 이미 투명하다고 알려준 뒤 사용자가 한 번 더 누른 이미지
 
   // ---- 화면 전환 ----
+  const collapsed = () => DESK.store.get().widgetMode === 'collapsed';
+
+  /** 접기/펼치기. 상태는 저장해서 다음 실행에도 이어진다. */
+  function applyFold() {
+    const on = collapsed();
+    $('#app').classList.toggle('is-collapsed', on);
+    const btn = $('#fold-btn');
+    setText(btn, on ? '펼치기' : '접기');
+    btn.setAttribute('aria-label', on ? '위젯 펼치기' : '위젯 접기');
+    btn.setAttribute('aria-expanded', on ? 'false' : 'true');
+  }
+
+  function toggleFold() {
+    DESK.store.update((s) => {
+      s.widgetMode = s.widgetMode === 'collapsed' ? 'full' : 'collapsed';
+    });
+    applyFold();
+    renderSummary();
+  }
+
   function show(name) {
     if (!SCREENS.includes(name)) return;
     current = name;
@@ -123,6 +143,7 @@
 
     return {
       label, time, pct, info, fav, d,
+      mini: miniText(d, state, nowMin),
       tax: '(' + (TAX_LABEL[state.salary.taxMode] || '세전') + ')',
       amount: formatWon(d.earned),
       start: state.work.start,
@@ -135,6 +156,21 @@
       decoration: favSettings().decoration,
       decorationLevel: favSettings().decorationLevel,
     };
+  }
+
+  /**
+   * 접었을 때 말풍선 문구. 핵심은 늘 남은 시간이라
+   * 기본 캐릭터가 payday 여도 문구는 바뀌지 않는다.
+   */
+  function miniText(d, state, nowMin) {
+    if (d.phase === 'weekend') return { text: '오늘은 쉬는 날이에요', soon: false };
+    if (d.phase === 'after') return { text: '퇴근했어요!', soon: false };
+    if (d.phase === 'before') {
+      return { text: '출근까지 ' + formatDuration(toMinutes(state.work.start) - nowMin), soon: false };
+    }
+    // 점심시간도 퇴근까지 남은 시간을 그대로 센다
+    const left = Math.max(0, Math.round(d.leftMinutes));
+    return { text: '퇴근까지 ' + formatDuration(left) + (left <= 10 ? '!' : ''), soon: left <= 30 };
   }
 
   /** 다음 휴가는 별도 행 없이 보조정보 끝에 붙인다 */
@@ -175,6 +211,11 @@
     status.classList.toggle('is-quote', d.isQuote);
     // 한 줄을 넘기면 말줄임 — 전체 문구는 툴팁으로
     if (status.title !== d.status) status.title = d.status;
+
+    const bubble = f('mini');
+    setText(bubble, d.mini.text);
+    bubble.classList.toggle('is-soon', d.mini.soon);
+    bubble.hidden = !collapsed();
 
     const chip = f('dday');
     if (d.dday) {
@@ -928,7 +969,7 @@
     renderCalendarFoot();
     renderSummary();
     toast(sum.over ? '현재 사용 연차가 총 연차보다 많습니다.' : '저장했어요');
-    show('translator');
+    show('calendar');
   }
 
   function resetAll() {
@@ -942,7 +983,7 @@
     fillSettings();
     renderSummary();
     toast('초기화했어요');
-    show('translator');
+    show('calendar');
   }
 
   // ---- 이미지 (IndexedDB) ----
@@ -1016,6 +1057,7 @@
     $$('[data-screen]').forEach((btn) => {
       btn.addEventListener('click', () => show(btn.dataset.screen));
     });
+    $('#fold-btn').addEventListener('click', toggleFold);
     $('#settings-form').addEventListener('submit', saveSettings);
     $('#reset-btn').addEventListener('click', resetAll);
     $('#dressup-reset').addEventListener('click', resetDressUp);
@@ -1106,7 +1148,8 @@
       if (e.key === 'Escape') closeSheet();
     });
 
-    show('translator');
+    show('calendar');
+    applyFold();
     renderSummary();
     renderCalendarFoot();
 

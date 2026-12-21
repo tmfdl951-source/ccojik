@@ -659,6 +659,104 @@
   color: var(--accent);
 }
 
+/* ---- 접은 미니 위젯 ----
+   펼친 화면의 summary 를 그대로 쓴다. 캐릭터 stage 가 하나라
+   기본 캐릭터 상태 전환·누끼 선택·둥둥 애니메이션이 저절로 따라온다. */
+.mini-bubble {
+  position: relative;
+  max-width: 100%;
+  margin: 0 auto 10px;        /* 캐릭터와의 간격 8px + 꼬리 몫 */
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  word-break: keep-all;       /* 한글은 단어 단위로 끊어 두 줄 안에 들어오게 */
+}
+/* 캐릭터 쪽을 가리키는 꼬리 */
+.mini-bubble::before,
+.mini-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 0; height: 0;
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+}
+.mini-bubble::before {
+  bottom: -9px;
+  margin-left: -8px;
+  border-top: 9px solid var(--border);
+}
+.mini-bubble::after {
+  bottom: -8px;
+  margin-left: -8px;
+  border-top: 9px solid var(--card);
+}
+/* 퇴근 30분 이하 — 깜빡이지 않고 굵기와 테두리만 */
+.mini-bubble.is-soon {
+  font-weight: 700;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.mini-bubble.is-soon::before { border-top-color: var(--accent); }
+
+.app.is-collapsed {
+  width: min(240px, 100vw);
+  height: auto;
+  max-height: 100dvh;
+}
+.app.is-collapsed .app-header {
+  padding: 7px 9px 0;
+  border-bottom: 0;
+  background: transparent;
+  justify-content: flex-end;
+}
+.app.is-collapsed .app-brand,
+.app.is-collapsed .hbtn[data-screen],
+.app.is-collapsed .sum-head,
+.app.is-collapsed .bar-wrap,
+.app.is-collapsed .info-row,
+.app.is-collapsed .status-row,
+.app.is-collapsed .app-tabs,
+.app.is-collapsed .content-panel { display: none; }
+
+.app.is-collapsed #fold-btn { padding: 3px 8px; font-size: 11px; }
+
+.app.is-collapsed .summary {
+  max-height: none;
+  padding: 10px 14px 14px;
+  border-bottom: 0;
+  background: transparent;    /* 미니창은 테마 배경 한 겹으로 단순하게 */
+}
+.app.is-collapsed .mini-bubble { display: block; }
+.app.is-collapsed .sum-top {
+  display: flex;
+  flex-direction: column;     /* 말풍선 위, 캐릭터 아래 */
+  align-items: center;
+}
+.app.is-collapsed .character-slot {
+  width: auto;
+  justify-self: auto;
+}
+/* 2열 배치용으로 당겨 둔 보정값은 미니모드에서 필요 없다 */
+.app.is-collapsed .character-offset {
+  justify-content: center;
+  transform: translate(var(--char-x, 0px), var(--char-y, 0px));
+}
+.app.is-collapsed { --char-size: 132px; }
+
+/* 미니창은 240px 로 고정이라, 창이 그보다 좁아질 때만 줄인다 */
+@media (max-width: 239px) { .app.is-collapsed { --char-size: 118px; } }
+@media (max-width: 209px) {
+  .app.is-collapsed { --char-size: 106px; }
+  .mini-bubble { padding: 10px 11px; font-size: 17px; }
+}
+
 /* ---- 부분 복구 (꾸미기에서만 열린다) ---- */
 .rt-scrim {
   position: fixed; inset: 0; z-index: 70;

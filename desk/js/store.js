@@ -39,6 +39,8 @@
     // taxMode 는 입력한 월급이 세전인지 세후인지를 기록한다 (금액 자체는 그대로 쓴다)
     salary: { monthly: 3000000, workDays: 21, payday: 25, taxMode: 'gross' },
     work: { start: '09:00', end: '18:00', lunchStart: '12:00', lunchEnd: '13:00' },
+    // 접기 상태는 기억한다. 처음 쓰는 사람은 펼친 화면으로 시작.
+    widgetMode: 'full',              // full | collapsed
     // 캐릭터 표시 여부 + 크기/위치. 위치는 최애가 바뀌어도 그대로 쓴다(PART 40)
     characterSettings: { type: 'favorite', scale: 1, offsetX: 0, offsetY: 0 },
     // 최애 프로필. [0] 은 항상 기본 캐릭터

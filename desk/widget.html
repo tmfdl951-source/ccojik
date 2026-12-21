@@ -18,6 +18,7 @@
   <header class="app-header">
     <h1 class="app-brand">꼬직 DESK</h1>
     <div class="app-header-actions">
+      <button type="button" class="hbtn" id="fold-btn" aria-label="위젯 접기">접기</button>
       <button type="button" class="hbtn" data-screen="theme">꾸미기</button>
       <button type="button" class="hbtn" data-screen="settings">설정</button>
     </div>
@@ -32,6 +33,9 @@
         <p class="sum-label sum-money-label">오늘 번 돈<span class="tax-note" data-f="tax"></span></p>
         <p class="sum-money"><span class="won">₩</span><span data-f="amount">0</span></p>
       </div>
+
+      <!-- 접었을 때만 보이는 말풍선. 펼친 화면에서는 같은 내용이 왼쪽 큰 글씨에 있다. -->
+      <p class="mini-bubble" data-f="mini" role="status" hidden>퇴근까지 -</p>
 
       <!-- slot=자리, offset=사용자 X/Y, box=크기, float=숨쉬는 움직임, stage=이미지 -->
       <div class="character-slot" data-f="slot">
@@ -68,16 +72,16 @@
 
   <!-- 기능 탭 (고정) -->
   <nav class="app-tabs" aria-label="기능">
-    <button type="button" class="tab is-on" data-screen="translator" aria-current="page">회사어</button>
+    <button type="button" class="tab" data-screen="translator">회사어</button>
     <button type="button" class="tab" data-screen="clip">복붙</button>
-    <button type="button" class="tab" data-screen="calendar">캘린더</button>
+    <button type="button" class="tab is-on" data-screen="calendar" aria-current="page">캘린더</button>
   </nav>
 
   <!-- 하단 콘텐츠 (여기만 스크롤) -->
   <main class="content-panel" id="content-panel">
 
     <!-- ===== 회사어 ===== -->
-    <section class="screen" id="screen-translator">
+    <section class="screen" id="screen-translator" hidden>
       <label class="sr-only" for="tr-input">번역할 문장</label>
       <textarea id="tr-input" class="input-area" rows="3"
                 placeholder="예: 이거 왜 아직 안 했어요?"></textarea>
@@ -143,7 +147,7 @@
     </section>
 
     <!-- ===== 캘린더 ===== -->
-    <section class="screen" id="screen-calendar" hidden>
+    <section class="screen" id="screen-calendar">
       <div class="cal-top">
         <div class="cal-nav">
           <button type="button" class="icon-btn" id="cal-prev" aria-label="이전 달">
