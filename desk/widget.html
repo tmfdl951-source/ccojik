@@ -7,6 +7,15 @@
 <meta name="description" content="퇴근까지 남은 시간, 회사어 번역, 복붙 문구를 한 창에서 쓰는 데스크톱 위젯." />
 <link rel="stylesheet" as="style" crossorigin
   href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="theme-color" content="#8d77b5" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" />
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="꼬직 DESK" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <link rel="stylesheet" href="style.css" />
 <link rel="stylesheet" href="widget.css" />
 </head>
@@ -392,8 +401,54 @@
           <button type="submit" class="btn btn-primary btn-sm">저장</button>
         </div>
       </form>
+
+      <div class="app-box">
+        <p class="app-box-title">앱으로 쓰기</p>
+        <div class="app-box-row">
+          <button type="button" class="btn btn-primary btn-sm" id="install-btn" hidden>꼬직 DESK 설치하기</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="share-btn">공유</button>
+        </div>
+        <p class="app-box-note" id="install-note">설치하면 주소창 없는 독립 창으로 열려요.</p>
+      </div>
+
+      <p class="privacy-note">설정과 이미지는 이 기기에만 저장돼요.</p>
     </section>
   </main>
+</div>
+
+<!-- 처음 쓰는 사람용 초기 설정. onboarded 가 참이면 아예 안 뜬다. -->
+<div class="onb" id="onb" hidden>
+  <form class="onb-card" id="onb-form">
+    <img class="onb-char" src="assets/characters/web/2x/default-idle.webp" alt="" width="96" height="96" />
+    <h2 class="onb-title">꼬직 DESK 시작하기</h2>
+    <p class="onb-sub">이 기기에만 저장돼요 · 나중에 설정에서 바꿀 수 있어요.</p>
+
+    <div class="field-grid">
+      <label class="field"><span>출근</span><input type="time" name="start" class="input" required /></label>
+      <label class="field"><span>퇴근</span><input type="time" name="end" class="input" required /></label>
+    </div>
+    <div class="field-grid">
+      <label class="field">
+        <span>월급 (원)</span>
+        <input type="number" name="monthly" class="input" min="0" step="10000" required />
+      </label>
+      <div class="field">
+        <span class="field-label">세전 / 세후</span>
+        <div class="chips" role="group" aria-label="세전 세후" id="onb-tax"></div>
+      </div>
+    </div>
+    <div class="field-grid">
+      <label class="field"><span>월 근무일</span><input type="number" name="workDays" class="input" min="1" max="31" required /></label>
+      <label class="field"><span>월급일</span><input type="number" name="payday" class="input" min="1" max="31" required /></label>
+    </div>
+    <label class="field">
+      <span>올해 총 연차 (일)</span>
+      <input type="number" name="leaveTotal" class="input" min="0" step="0.5" placeholder="나중에 넣어도 돼요" />
+    </label>
+
+    <p class="field-error" id="onb-error" hidden>출퇴근 시간을 확인해주세요</p>
+    <button type="submit" class="btn btn-primary onb-go">시작하기</button>
+  </form>
 </div>
 
 <!-- 연차 등록 팝업 -->
@@ -457,6 +512,7 @@
 <script src="js/translator.js"></script>
 <script src="js/clipboard.js"></script>
 <script src="js/calendar.js"></script>
+<script src="js/pwa.js"></script>
 <script src="js/widget.js"></script>
 </body>
 </html>

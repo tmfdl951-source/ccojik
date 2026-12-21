@@ -914,6 +914,90 @@
     toast('꾸미기를 되돌렸어요');
   }
 
+  // ---- 처음 쓰는 사람 초기 설정 ----
+  /** 설정 화면과 같은 값을 쓰되, 화면을 덮는 한 장으로만 받는다 */
+  function renderOnbTax() {
+    const cur = DESK.store.get().salary.taxMode || 'gross';
+    chipGroup($('#onb-tax'),
+      ['gross', 'net'].map((k) => ({ key: k, label: TAX_LABEL[k] })),
+      (item) => item.key === cur,
+      (item) => {
+        DESK.store.update((st) => { st.salary.taxMode = item.key; });
+        renderOnbTax();
+      });
+  }
+
+  function openOnboarding() {
+    const s = DESK.store.get();
+    const f = $('#onb-form');
+    f.start.value = s.work.start;
+    f.end.value = s.work.end;
+    f.monthly.value = s.salary.monthly;
+    f.workDays.value = s.salary.workDays;
+    f.payday.value = s.salary.payday;
+    f.leaveTotal.value = '';
+    renderOnbTax();
+    $('#onb').hidden = false;
+    $('#onb-error').hidden = true;
+  }
+
+  function finishOnboarding(e) {
+    e.preventDefault();
+    const f = e.target;
+    const start = f.start.value;
+    const end = f.end.value;
+    if (!start || !end || toMinutes(end) <= toMinutes(start)) {
+      $('#onb-error').hidden = false;
+      return;
+    }
+    DESK.store.update((s) => {
+      s.salary.monthly = Math.max(0, Number(f.monthly.value) || 0);
+      s.salary.workDays = Math.min(31, Math.max(1, Number(f.workDays.value) || 1));
+      s.salary.payday = Math.min(31, Math.max(1, Number(f.payday.value) || 1));
+      s.work.start = start;
+      s.work.end = end;
+      s.onboarded = true;
+    });
+    // 빈칸이면 연차 데이터를 만들지 않는다 (설정 화면과 같은 규칙)
+    const raw = String(f.leaveTotal.value).trim();
+    if (raw !== '') DESK.leave.setTotal(new Date().getFullYear(), Number(raw) || 0);
+
+    $('#onb').hidden = true;
+    fillSettings();
+    DESK.calendar.repaint();
+    renderCalendarFoot();
+    renderSummary();
+    toast('준비됐어요');
+  }
+
+  // ---- 설치 · 공유 ----
+  function renderInstall() {
+    const btn = $('#install-btn');
+    const note = $('#install-note');
+    const can = DESK.pwa.canInstall();
+    // 설치할 수 없는 브라우저에서는 비활성 버튼을 남기지 않고 아예 숨긴다
+    btn.hidden = !can;
+    setText(note, DESK.pwa.standalone()
+      ? '이미 앱으로 실행 중이에요.'
+      : (can
+        ? '설치하면 주소창 없는 독립 창으로 열려요.'
+        : '이 브라우저에서는 주소창 메뉴의 "앱으로 설치"를 눌러주세요.'));
+  }
+
+  function clickInstall() {
+    DESK.pwa.install().then((ok) => {
+      renderInstall();
+      if (!ok) toast('설치를 취소했어요');
+    });
+  }
+
+  function clickShare() {
+    DESK.pwa.share().then((how) => {
+      if (how === 'copied') toast('링크를 복사했어요');
+      else if (how === 'failed') toast('링크 복사에 실패했어요');
+    });
+  }
+
   // ---- 설정 ----
   function renderTaxChips() {
     const cur = DESK.store.get().salary.taxMode || 'gross';
@@ -1000,6 +1084,7 @@
       renderSummary();
       toast(removed === null ? '초기화했어요 (이미지는 지우지 못했어요)' : '초기화했어요');
       show('calendar');
+      openOnboarding();
     });
   }
 
@@ -1076,6 +1161,9 @@
     });
     $('#fold-btn').addEventListener('click', toggleFold);
     $('#settings-form').addEventListener('submit', saveSettings);
+    $('#onb-form').addEventListener('submit', finishOnboarding);
+    $('#install-btn').addEventListener('click', clickInstall);
+    $('#share-btn').addEventListener('click', clickShare);
     $('#reset-btn').addEventListener('click', resetAll);
     $('#dressup-reset').addEventListener('click', resetDressUp);
 
@@ -1169,6 +1257,13 @@
     applyFold();
     renderSummary();
     renderCalendarFoot();
+
+    DESK.pwa.init({
+      onChange: renderInstall,
+      onInstalled: () => toast('꼬직 DESK가 설치됐어요'),
+    });
+    renderInstall();
+    if (!DESK.store.get().onboarded) openOnboarding();
 
     DESK.db.probe().then((ok) => {
       dbOk = ok;

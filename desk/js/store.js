@@ -4,7 +4,7 @@
 
   const KEY = 'ccojik-desk-v1';
 
-  const SCHEMA_VERSION = 7;
+  const SCHEMA_VERSION = 8;
 
   // 기본 캐릭터도 최애 프로필 하나로 다룬다 — 이름/한마디를 똑같이 쓸 수 있게.
   // originalImageId 가 null 이면 시간/월급일에 따라 바뀌는 기본 캐릭터 그림을 쓴다.
@@ -192,6 +192,9 @@
       next.favoriteSettings.importSelectedId = cs.selectedId || '';
     }
     delete next.characterSettings.selectedId;
+
+    // v8 에서 처음 설정 화면이 생겼다. 이미 쓰고 있던 사람에게 다시 묻지 않는다.
+    if (saved && (saved.schemaVersion || 0) < 8) next.onboarded = true;
 
     next.schemaVersion = SCHEMA_VERSION;
     return next;
