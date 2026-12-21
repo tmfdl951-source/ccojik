@@ -34,7 +34,9 @@
 
   const ALPHA_HINT = 0.1;   // 이미 투명한 이미지로 볼 기준
   const MIN_KEPT = 0.015;   // 이보다 적게 남으면 사람을 못 찾은 것으로 본다
-  const HOLE_FRAC = 0.03;   // 이 크기보다 작은 구멍만 메운다
+  // 이 크기보다 작은 구멍만 메운다. 3% 면 다리 사이 틈처럼 진짜 배경까지
+  // '갇힌 구멍' 으로 보고 메워 흰 덩어리가 생긴다 (실측 0.73%).
+  const HOLE_FRAC = 0.005;
 
   let segmenter = null;
   let loading = null;
@@ -202,13 +204,13 @@
     let top = 0;
 
     const push = (i) => {
-      if (!outside[i] && data[i] < BG) { outside[i] = 1; stack[top += 1] = i; }
+      if (!outside[i] && data[i] < BG) { outside[i] = 1; stack[top++] = i; }
     };
     for (let x = 0; x < w; x += 1) { push(x); push((h - 1) * w + x); }
     for (let y = 0; y < h; y += 1) { push(y * w); push(y * w + w - 1); }
 
     while (top > 0) {
-      const i = stack[top -= 1];
+      const i = stack[--top];
       const x = i % w;
       if (x > 0) push(i - 1);
       if (x < w - 1) push(i + 1);
@@ -223,11 +225,11 @@
       if (seen[start] || outside[start] || data[start] >= BG) continue;
       let count = 0;
       top = 0;
-      stack[top += 1] = start;
+      stack[top++] = start;
       seen[start] = 1;
       const cells = [];
       while (top > 0) {
-        const i = stack[top -= 1];
+        const i = stack[--top];
         cells.push(i);
         count += 1;
         const x = i % w;
@@ -237,7 +239,7 @@
           const j = near[k];
           if (j >= 0 && !seen[j] && !outside[j] && data[j] < BG) {
             seen[j] = 1;
-            stack[top += 1] = j;
+            stack[top++] = j;
           }
         }
       }
@@ -260,22 +262,24 @@
     for (let start = 0; start < n; start += 1) {
       if (seen[start] || data[start] < FG) continue;
       let top = 0;
-      stack[top += 1] = start;
+      stack[top++] = start;
       seen[start] = 1;
       const cells = [];
+      let over = false;
+      // 중간에 멈추면 덜 훑은 자리가 다음 순회에서 작은 조각으로 잡혀 지워진다.
+      // 끝까지 돌면서 seen 만 채우고, 담아두는 건 한도까지만 한다.
       while (top > 0) {
-        const i = stack[top -= 1];
-        cells.push(i);
-        if (cells.length > limit) break;      // 큰 덩어리면 더 셀 필요 없다
+        const i = stack[--top];
+        if (cells.length < limit) cells.push(i); else over = true;
         const x = i % w;
         const near = [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1,
           i >= w ? i - w : -1, i < n - w ? i + w : -1];
         for (let k = 0; k < 4; k += 1) {
           const j = near[k];
-          if (j >= 0 && !seen[j] && data[j] >= FG) { seen[j] = 1; stack[top += 1] = j; }
+          if (j >= 0 && !seen[j] && data[j] >= FG) { seen[j] = 1; stack[top++] = j; }
         }
       }
-      if (cells.length <= limit) for (let k = 0; k < cells.length; k += 1) data[cells[k]] = 0;
+      if (!over) for (let k = 0; k < cells.length; k += 1) data[cells[k]] = 0;
     }
     return mask;
   }

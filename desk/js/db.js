@@ -99,6 +99,13 @@
     return request('readwrite', (store) => store.delete(id));
   }
 
+  /** 저장된 이미지를 전부 지운다. 설정 > 전체 초기화에서만 부른다. */
+  function clear() {
+    if (!supported) return Promise.resolve(0);
+    return list()
+      .then((rows) => request('readwrite', (store) => store.clear()).then(() => rows.length));
+  }
+
   /** 열어보고 실제로 쓸 수 있는지 확인. 실패해도 앱은 계속 동작해야 한다. */
   function probe() {
     if (!supported) return Promise.resolve(false);
@@ -106,7 +113,7 @@
   }
 
   DESK.db = {
-    add, put, list, get, remove, probe,
+    add, put, list, get, remove, clear, probe,
     get supported() { return supported; },
   };
 })(window.DESK);

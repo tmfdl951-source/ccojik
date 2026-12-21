@@ -18,12 +18,17 @@
 
     // 보고 있는 연도의 연차 현황
     const sum = DESK.leave.summary(y);
-    setText($('#leave-value'), DESK.leave.fmt(sum.remaining));
+    const set$ = $('#leave-set');
+    const unset$ = $('#leave-unset');
+    if (set$ && unset$) { set$.hidden = sum.unset; unset$.hidden = !sum.unset; }
+    if (!sum.unset) setText($('#leave-value'), DESK.leave.fmt(sum.remaining));
     const badge = $('#cal-leave-badge');
     if (badge) badge.classList.toggle('is-warn', sum.over);
     const foot = $('#cal-leave-foot');
     if (foot) {
-      setText(foot, '사용 ' + DESK.leave.fmt(sum.used) + '일 / 총 ' + DESK.leave.fmt(sum.total) + '일');
+      setText(foot, sum.unset
+        ? y + '년 총 연차가 아직 없어요 · 설정에서 넣어주세요'
+        : '사용 ' + DESK.leave.fmt(sum.used) + '일 / 총 ' + DESK.leave.fmt(sum.total) + '일');
       foot.classList.toggle('is-warn', sum.over);
     }
 

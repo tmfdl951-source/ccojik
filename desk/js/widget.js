@@ -271,13 +271,15 @@
     const days = ['일', '월', '화', '수', '목', '금', '토'];
     setText($('#cal-today'),
       now.getMonth() + 1 + '월 ' + now.getDate() + '일 ' + days[now.getDay()] + '요일');
+    const year = DESK.calendar.viewYear();
     setText($('#cal-note'),
       (d.paydayDays === 0 ? '오늘이 월급일이에요' : '월급일까지 ' + d.paydayDays + '일') +
-      ' · 남은 연차 ' + DESK.leave.fmt(sum.remaining) + '일');
-    setText($('#cal-leave-detail'),
-      '총 ' + DESK.leave.fmt(sum.total) + '일 · 사용 ' + DESK.leave.fmt(sum.used) +
-      '일 · 남음 ' + DESK.leave.fmt(sum.remaining) + '일' +
-      (sum.over ? ' — 사용 연차가 총 연차보다 많습니다' : ''));
+      (sum.unset ? ' · 총 연차 미설정' : ' · 남은 연차 ' + DESK.leave.fmt(sum.remaining) + '일'));
+    setText($('#cal-leave-detail'), sum.unset
+      ? year + '년 총 연차를 아직 넣지 않았어요 — 설정에서 입력하면 그때 저장됩니다'
+      : '총 ' + DESK.leave.fmt(sum.total) + '일 · 사용 ' + DESK.leave.fmt(sum.used) +
+        '일 · 남음 ' + DESK.leave.fmt(sum.remaining) + '일' +
+        (sum.over ? ' — 사용 연차가 총 연차보다 많습니다' : ''));
   }
 
   // ---- 연차 등록 팝업 ----
@@ -937,7 +939,8 @@
     f.lunchStart.value = s.work.lunchStart;
     f.lunchEnd.value = s.work.lunchEnd;
     setText($('#leave-year'), String(year));
-    f.leaveTotal.value = DESK.leave.summary(year).total;
+    const leaveSum = DESK.leave.summary(year);
+    f.leaveTotal.value = leaveSum.unset ? '' : leaveSum.total;
     $('#settings-error').hidden = true;
     renderTaxChips();
   }
@@ -964,7 +967,12 @@
       s.work.lunchStart = ls || '00:00';
       s.work.lunchEnd = le || '00:00';
     });
-    const sum = DESK.leave.setTotal(new Date().getFullYear(), Number(f.leaveTotal.value) || 0);
+    // 빈칸이면 그 해 연차 데이터를 만들지 않는다 (미설정 유지)
+    const year = new Date().getFullYear();
+    const raw = String(f.leaveTotal.value).trim();
+    if (raw === '') DESK.leave.clearTotal(year);
+    else DESK.leave.setTotal(year, Number(raw) || 0);
+    const sum = DESK.leave.summary(year);
     DESK.calendar.repaint();
     renderCalendarFoot();
     renderSummary();
@@ -973,17 +981,26 @@
   }
 
   function resetAll() {
-    if (!window.confirm('저장한 설정과 복붙 문구, 최애 꾸미기가 모두 사라집니다. 초기화할까요?')) return;
-    DESK.store.reset();
-    document.documentElement.dataset.theme = DESK.store.get().theme;
-    lastAccent = 'x';
-    swatches = [];
-    DESK.clipboard.repaint();
-    DESK.calendar.repaint();
-    fillSettings();
-    renderSummary();
-    toast('초기화했어요');
-    show('calendar');
+    if (!window.confirm('저장한 설정과 복붙 문구, 올린 최애 이미지가 모두 사라집니다. 초기화할까요?')) return;
+    if (busy) { toast('배경을 제거하는 중이에요'); return; }
+    // 올린 이미지(원본/누끼/보정본)를 먼저 비우고 설정을 지운다.
+    // 순서가 반대면 어떤 이미지가 쓰이던 것인지 알 수 없어 고아 blob 이 남는다.
+    const wipe = dbOk ? DESK.db.clear().catch(() => null) : Promise.resolve(0);
+    wipe.then((removed) => {
+      DESK.store.reset();
+      return refreshImages().then(() => removed);
+    }).then((removed) => {
+      document.documentElement.dataset.theme = DESK.store.get().theme;
+      lastAccent = 'x';
+      swatches = [];
+      cutAck = null;
+      DESK.clipboard.repaint();
+      DESK.calendar.repaint();
+      fillSettings();
+      renderSummary();
+      toast(removed === null ? '초기화했어요 (이미지는 지우지 못했어요)' : '초기화했어요');
+      show('calendar');
+    });
   }
 
   // ---- 이미지 (IndexedDB) ----
