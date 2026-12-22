@@ -1,19 +1,124 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, screen, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, shell, dialog } = require('electron');
 const path = require('node:path');
+const fs = require('node:fs');
+const http = require('node:http');
 
 const FULL_DEFAULT = { width: 400, height: 720 };
 const COLLAPSED = { width: 270, height: 340 };
+const LOCAL_HOST = '127.0.0.1';
+const LOCAL_PORT = 43119;
 
 let win = null;
 let fullBounds = null;
 let collapsed = false;
+let server = null;
 
-function widgetPath() {
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+};
+
+function deskRoot() {
   return app.isPackaged
-    ? path.join(process.resourcesPath, 'desk', 'widget.html')
-    : path.join(__dirname, '..', 'desk', 'widget.html');
+    ? path.join(process.resourcesPath, 'desk')
+    : path.join(__dirname, '..', 'desk');
+}
+
+function localUrl() {
+  return `http://${LOCAL_HOST}:${LOCAL_PORT}/widget.html`;
+}
+
+function safeFile(root, pathname) {
+  let rel;
+  try {
+    rel = decodeURIComponent(pathname || '/');
+  } catch {
+    return null;
+  }
+  if (rel === '/' || rel === '') rel = '/widget.html';
+  rel = rel.replace(/^\/+/, '');
+  const full = path.resolve(root, rel);
+  const base = path.resolve(root) + path.sep;
+  if (full !== path.resolve(root) && !full.startsWith(base)) return null;
+  return full;
+}
+
+function startLocalServer() {
+  if (server) return Promise.resolve();
+  const root = deskRoot();
+
+  server = http.createServer((req, res) => {
+    if (!req.url || !['GET', 'HEAD'].includes(req.method || 'GET')) {
+      res.writeHead(405);
+      res.end('Method Not Allowed');
+      return;
+    }
+
+    const url = new URL(req.url, `http://${LOCAL_HOST}:${LOCAL_PORT}`);
+    const file = safeFile(root, url.pathname);
+    if (!file) {
+      res.writeHead(403);
+      res.end('Forbidden');
+      return;
+    }
+
+    fs.stat(file, (statErr, stat) => {
+      if (statErr || !stat.isFile()) {
+        res.writeHead(404);
+        res.end('Not Found');
+        return;
+      }
+
+      const ext = path.extname(file).toLowerCase();
+      res.setHeader('Content-Type', MIME[ext] || 'application/octet-stream');
+      res.setHeader('Cache-Control', 'no-cache');
+
+      if (req.method === 'HEAD') {
+        res.writeHead(200);
+        res.end();
+        return;
+      }
+
+      const stream = fs.createReadStream(file);
+      stream.on('error', () => {
+        if (!res.headersSent) res.writeHead(500);
+        res.end('Internal Server Error');
+      });
+      stream.pipe(res);
+    });
+  });
+
+  return new Promise((resolve, reject) => {
+    const onError = (err) => {
+      server = null;
+      reject(err);
+    };
+    server.once('error', onError);
+    server.listen(LOCAL_PORT, LOCAL_HOST, () => {
+      server.off('error', onError);
+      resolve();
+    });
+  });
+}
+
+function stopLocalServer() {
+  if (!server) return;
+  server.close();
+  server = null;
 }
 
 function clampBounds(bounds) {
@@ -72,11 +177,11 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      devTools: true,
+      devTools: false,
     },
   });
 
-  win.loadFile(widgetPath());
+  win.loadURL(localUrl());
 
   win.once('ready-to-show', () => {
     win.show();
@@ -126,12 +231,36 @@ ipcMain.handle('desk:get-window-state', () => ({
   collapsed,
 }));
 
-app.whenReady().then(() => {
-  createWindow();
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (!win || win.isDestroyed()) return;
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
   });
-});
+
+  app.whenReady().then(async () => {
+    try {
+      await startLocalServer();
+      createWindow();
+    } catch (err) {
+      dialog.showErrorBox(
+        '꼬직 DESK 실행 오류',
+        '위젯을 시작하지 못했습니다. 다른 꼬직 DESK 창을 닫고 다시 실행해주세요.'
+      );
+      app.quit();
+    }
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
+  });
+}
+
+app.on('before-quit', stopLocalServer);
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
