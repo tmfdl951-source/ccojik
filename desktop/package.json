@@ -27,7 +27,9 @@
       {
         "from": "../desk",
         "to": "desk",
-        "filter": ["**/*"]
+        "filter": [
+          "**/*"
+        ]
       }
     ],
     "directories": {
@@ -37,14 +39,17 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         },
         {
           "target": "portable",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
-      ],
-      "artifactName": "ccojik-desk-${version}-${arch}.${ext}"
+      ]
     },
     "nsis": {
       "oneClick": false,
