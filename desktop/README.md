@@ -1,0 +1,63 @@
+# 꼬직 DESK Windows
+
+웹 버전 `desk/widget.html`을 Electron으로 감싼 Windows 위젯 앱입니다.
+
+## 로컬 실행
+
+```bash
+cd desktop
+npm install
+npm start
+```
+
+## Windows EXE 빌드
+
+```bash
+cd desktop
+npm install
+npm run dist
+```
+
+생성물은 `desktop/dist/`에 만들어집니다.
+
+- NSIS 설치형 EXE
+- Portable EXE
+
+## 데스크톱 전용 기능
+
+- 프레임 없는 위젯 창
+- 헤더 드래그 이동
+- 최소화 / 닫기
+- 항상 위에 고정 토글
+- 웹의 `접기` 상태와 실제 Windows 창 크기 연동
+- 펼침: 기본 400×720
+- 접힘: 270×340
+- 웹 버전의 localStorage / IndexedDB 기능 유지
+
+## 배포
+
+`.github/workflows/build-desk-windows.yml`이 Windows에서 EXE를 빌드해 Actions artifact로 올립니다.
+
+현재 코드는 서명되지 않은 빌드입니다. 외부 공개 배포 전에 Windows 코드 서명을 추가하는 것을 권장합니다.
+
+
+## 자동 업데이트
+
+Windows 설치형(NSIS) 앱은 GitHub Releases를 통해 자동 업데이트됩니다.
+
+- 앱 실행 5초 후 업데이트 확인
+- 이후 6시간마다 업데이트 재확인
+- 새 버전 발견 시 자동 다운로드
+- 다운로드 완료 후 "지금 재시작 / 나중에" 선택
+- 나중에를 선택한 경우 앱 종료 시 다운로드된 업데이트 설치 가능
+- localStorage / IndexedDB 사용자 데이터는 업데이트 대상이 아니므로 유지
+
+### 새 버전 배포
+
+1. `desktop/package.json`의 version을 올립니다. 예: `1.0.1 -> 1.0.2`
+2. 변경 사항을 master에 반영합니다.
+3. 같은 버전의 Git 태그를 만듭니다. 예: `v1.0.2`
+4. GitHub Actions가 Windows NSIS/portable과 `latest.yml`, blockmap을 빌드해 GitHub Release에 게시합니다.
+5. 기존 설치형 앱이 새 Release를 자동 감지합니다.
+
+주의: portable EXE는 electron-updater의 자동 업데이트 대상이 아닙니다. 자동 업데이트를 원하는 사용자에게는 Setup(NSIS) 버전을 배포하세요.
