@@ -82,6 +82,7 @@
     panel.style.setProperty('--home-bg', h.background);
     panel.style.backgroundImage = urls.has(h.wallpaperId) ? 'linear-gradient(#ffffff54,#ffffff54),url("' + urls.get(h.wallpaperId) + '")' : '';
     $('#home-icon-set').value = h.iconSet;
+    $('#home-theme').value = DESK.store.get().theme;
     $('#home-frame').value = h.photoFrame;
     $('#home-bg').value = h.background;
     if (lastData) tick(lastData, favoriteUrl);
@@ -121,7 +122,7 @@
   }
   function edit(on) {
     editing = on; $('#home-editor').hidden = !on; $('#home-edit').textContent = on ? '완료' : '편집';
-    $('#home-edit-header').textContent = on ? '완료' : '편집'; render();
+    render();
   }
   function renderTodos() {
     const list = $('#todo-list'); list.replaceChildren();
@@ -180,7 +181,8 @@
   }
   function init(show) {
     navigate=show;
-    $('#home-edit').onclick=$('#home-edit-header').onclick=()=>edit(!editing);
+    $('#home-edit').onclick=()=>edit(!editing);
+    $('#home-theme').onchange=e=>{DESK.store.update(s=>s.theme=e.target.value);document.documentElement.dataset.theme=e.target.value;};
     $('#home-edit-done').onclick=()=>edit(false);
     $('#home-icon-set').onchange=e=>{update(h=>h.iconSet=e.target.value);render();};
     $('#home-frame').onchange=e=>{update(h=>h.photoFrame=e.target.value);render();};
@@ -200,6 +202,6 @@
     for(const key of ['C','⌫','±','÷','7','8','9','×','4','5','6','−','1','2','3','+','0','.','=']) $('#calc-keys').append(btn(key,()=>calculator(key),'calc-key'));
     refresh();
   }
-  function reset() { editing=false; $('#home-editor').hidden=true; $('#home-edit').textContent=$('#home-edit-header').textContent='편집'; calc='0';acc=null;op=null;fresh=true;setText($('#calc-display'),'0');refresh(); }
+  function reset() { editing=false; $('#home-editor').hidden=true; $('#home-edit').textContent='편집'; calc='0';acc=null;op=null;fresh=true;setText($('#calc-display'),'0');refresh(); }
   DESK.home={init,enter,tick,reset};
 })(window.DESK);

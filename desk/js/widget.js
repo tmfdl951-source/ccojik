@@ -71,7 +71,6 @@
     if (!SCREENS.includes(name)) return;
     current = name;
     $('#app').dataset.screen = name;
-    $('#home-edit-header').hidden = name !== 'home';
     $('#home-return').setAttribute('aria-current', name === 'home' ? 'page' : 'false');
     DESK.home.enter(name);
     SCREENS.forEach((s) => {

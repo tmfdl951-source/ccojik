@@ -38,6 +38,6 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  await page.reload();await page.waitForSelector('.tile-memo img');assert(await page.locator('.frame-flower').isVisible());assert.equal(await page.locator('#home-grid .home-tile').nth(2).getAttribute('data-id'),'memo');
  await page.locator('.tile-memo .home-app').click();assert.equal(await page.locator('#memo-text').inputValue(),'persist me');await page.locator('#home-return').click();
  await page.locator('.tile-todo .home-app').click();assert(await page.locator('#todo-list input').isChecked());await page.locator('#home-return').click();
- await page.locator('.tile-theme .home-app').click();await page.getByRole('button',{name:'Retro 98 테마'}).click();assert.equal(await page.locator('html').getAttribute('data-theme'),'retro98');await page.locator('#home-return').click();
+ await page.locator('.tile-theme .home-app').click();await page.getByText('위젯 스타일',{exact:true}).click();await page.getByRole('button',{name:'Retro 98 테마'}).click();assert.equal(await page.locator('html').getAttribute('data-theme'),'retro98');await page.locator('#home-return').click();
  assert.deepEqual(errors,[]);console.log('PASS: launcher, 11 app routes, v8 migration, memo/todo/timer/calc, drag, 3 IndexedDB uploads, reload, fold, retro theme; no page errors');await browser.close();server.close();
 })().catch(e=>{console.error(e);process.exit(1)});
