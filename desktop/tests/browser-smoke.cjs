@@ -18,6 +18,11 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  await page.screenshot({path:process.env.DESK_SCREENSHOT||path.join(os.tmpdir(),'desk-home.png')});
  for(const id of ['work','calendar','translator','clip','dday','theme','settings','memo','todo','timer','calc']){
   await page.locator('.tile-'+id+' .home-app').click(); assert(await page.locator('#screen-'+id).isVisible());
+  if(id==='translator'){
+   await page.locator('#tr-input').fill('오늘 3시까지 50만원 입금 확인해줘');
+   await page.locator('#tr-run').click();
+   assert.match(await page.locator('#tr-results').innerText(),/오늘 3시까지 50만원 입금 확인/);
+  }
   if(id==='clip') assert(await page.getByText('기존 복붙').isVisible());
   if(id==='memo') await page.locator('#memo-text').fill('persist me');
   if(id==='todo'){await page.locator('#todo-text').fill('weekly report');await page.locator('#todo-form button').click();await page.locator('#todo-list input').check();}
@@ -25,6 +30,16 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
   if(id==='calc'){for(const k of ['7','×','8','='])await page.locator('#calc-keys button').filter({hasText:new RegExp('^'+k.replace(/[.*+?^$${}()|[\]\\]/g,'\\$&')+'$')}).click();assert.equal(await page.locator('#calc-display').textContent(),'56');}
   await page.locator('#home-return').click();
  }
+ // Simulate a blocked CDN: automatic mode must use the local colour fallback.
+ const fallback=await page.evaluate(async()=>{
+  const c=document.createElement('canvas');c.width=160;c.height=160;const x=c.getContext('2d');
+  x.fillStyle='#f9c71c';x.fillRect(0,0,160,160);x.fillStyle='#e90083';x.fillRect(56,40,48,80);
+  let method;const blob=await new Promise(r=>c.toBlob(r));
+  const out=await DESK.cutout.run(blob,{engine:'auto',strength:'hard',onResult:v=>method=v});
+  const img=await createImageBitmap(out);x.clearRect(0,0,160,160);x.drawImage(img,0,0);img.close();
+  return {method,corner:x.getImageData(4,4,1,1).data[3],center:x.getImageData(80,80,1,1).data[3]};
+ });
+ assert.equal(fallback.method,'color');assert(fallback.corner<20);assert(fallback.center>220);
  await page.locator('#home-edit').click();await page.locator('#home-frame').selectOption('flower');await page.locator('#home-icon-set').selectOption('ink');
  await page.locator('.tile-memo').dragTo(page.locator('.tile-calendar'));assert.equal(await page.locator('#home-grid .home-tile').nth(2).getAttribute('data-id'),'memo');
  // Generate a valid image via canvas (avoids relying on external assets).

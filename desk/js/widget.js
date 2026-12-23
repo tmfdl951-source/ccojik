@@ -456,6 +456,8 @@
     $('#cut-run').disabled = busy;
     $('#cut-done-btns').hidden = !hasCut;
     $('#cut-edit').disabled = busy;
+    $('#cut-manual').hidden = hasCut;
+    $('#cut-manual').disabled = busy;
     $('#cut-again').disabled = busy;
     $('#cut-tip').hidden = !hasCut;
     $('#img-swap-label').classList.toggle('is-off', busy);  // 처리 중 교체 잠금
@@ -470,6 +472,8 @@
   /** 처리 품질 / 강도 — 돌리기 전에 고른다 (PART 2, 4) */
   function renderCutOptions() {
     const s = favSettings();
+    chipGroup($('#chips-engine'), DESK.cutout.ENGINE_KEYS.map(k=>({key:k,label:{auto:'자동 (캐릭터·사물)',person:'인물',color:'색상 기반'}[k]})),
+      item=>item.key===(s.cutEngine||'auto'), item=>{DESK.store.update(st=>{st.favoriteSettings.cutEngine=item.key;});renderCutOptions();});
     chipGroup($('#chips-quality'),
       DESK.cutout.QUALITY_KEYS.map((k) => ({ key: k, label: QUALITY_LABELS[k] })),
       (item) => item.key === s.cutQuality,
@@ -484,7 +488,7 @@
         DESK.store.update((st) => { st.favoriteSettings.cutStrength = item.key; });
         renderCutOptions();
       });
-    $$('#chips-quality .chip, #chips-strength .chip').forEach((b) => { b.disabled = busy; });
+    $$('#chips-quality .chip, #chips-strength .chip, #chips-engine .chip').forEach((b) => { b.disabled = busy; });
   }
 
   function afterImageChange() {
@@ -511,12 +515,14 @@
     const favId = fav.id;
     const srcId = fav.originalImageId;
     busy = true;
+    let usedMethod='auto';
     renderImageTools();
 
     DESK.db.get(srcId).then((rec) => {
       if (!rec || !rec.blob) throw new Error('원본을 찾지 못했어요');
       const s = favSettings();
-      const opts = { quality: s.cutQuality, strength: s.cutStrength };
+      const opts = { quality: s.cutQuality, strength: s.cutStrength, engine:s.cutEngine||'auto',
+        onProgress:message=>cutNote(message), onResult:method=>{usedMethod=method;} };
       if (again || cutAck === srcId) return DESK.cutout.run(rec.blob, opts);
       // 이미 투명한 이미지면 한 번 알려주고 멈춘다. 그래도 원하면 한 번 더
       return DESK.cutout.alphaRatio(rec.blob).then((ratio) => {
@@ -542,12 +548,14 @@
           .then(refreshImages)
           .then(() => {
             afterImageChange();
+            cutNote(usedMethod==='color'?'색상 기반으로 처리했어요. 결과를 확인하고 필요한 부분은 직접 보정하세요.':'배경 제거 완료 · 원본은 보존됩니다.');
             toast('배경 제거 완료');
           });
       });
-    }).catch(() => {
+    }).catch((err) => {
       busy = false;
       renderImageTools();
+      cutNote((err && err.message ? err.message : '배경 제거 실패')+' 원본은 보존돼요. 다른 방식 또는 직접 지우기를 사용하세요.');
       toast('배경 제거에 실패했어요. 원본 이미지는 그대로 유지됩니다.');
     });
   }
@@ -562,15 +570,15 @@
   }
 
   /** 부분 복구 — 원본과 지금 누끼본을 붓 편집기로 넘긴다 (PART 9~17) */
-  function openRetouch() {
+  function openRetouch(manual=false) {
     const fav = editing();
     if (!fav || busy) return;
     const cutId = FAV.cutImageId(fav);
-    if (!cutId || !fav.originalImageId) return;
+    if ((!cutId && !manual) || !fav.originalImageId) return;
     cutNote('');
     const favId = fav.id;
     const srcId = fav.originalImageId;
-    Promise.all([DESK.db.get(srcId), DESK.db.get(cutId)])
+    Promise.all([DESK.db.get(srcId), DESK.db.get(cutId || srcId)])
       .then((rows) => {
         if (!rows[0] || !rows[1]) throw new Error('이미지를 찾지 못했어요');
         return DESK.retouch.open(rows[0].blob, rows[1].blob, (blob) => {
@@ -583,7 +591,7 @@
             })
             .then(() => { afterImageChange(); toast('보정한 이미지를 저장했어요'); })
             .catch(() => toast('보정본을 저장하지 못했어요'));
-        });
+        }, { initialTool:manual?'erase':'restore' });
       })
       .catch(() => toast('부분 복구를 열지 못했어요'));
   }
@@ -1182,7 +1190,8 @@
     });
     $('#cut-run').addEventListener('click', () => runCut(false));
     $('#cut-again').addEventListener('click', () => runCut(true));
-    $('#cut-edit').addEventListener('click', openRetouch);
+    $('#cut-edit').addEventListener('click', () => openRetouch(false));
+    $('#cut-manual').addEventListener('click', () => openRetouch(true));
     $$('#ver-tabs .seg-btn').forEach((b) => {
       b.addEventListener('click', () => pickVersion(b.dataset.ver));
     });

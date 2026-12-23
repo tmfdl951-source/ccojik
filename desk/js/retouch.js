@@ -227,7 +227,7 @@
    * baseBlob = 원본, cutBlob = 지금 쓰고 있는 누끼본.
    * 적용하면 onDone(새 PNG blob) 을 부른다. 원본은 절대 건드리지 않는다.
    */
-  function open(baseBlob, cutBlob, onDone) {
+  function open(baseBlob, cutBlob, onDone, options) {
     if (!ui) wire();
     return createImageBitmap(baseBlob).then((bmp) => {
       const k = Math.min(1, WORK_MAX / Math.max(bmp.width, bmp.height));
@@ -241,7 +241,7 @@
       view = canvasOf(base.width, base.height);
       view.className = 'rt-canvas';
       undo = [];
-      tool = 'restore';
+      tool = options && options.initialTool === 'erase' ? 'erase' : 'restore';
       brush = BRUSHES[1];
       zoom = 1;
       compare = false;
