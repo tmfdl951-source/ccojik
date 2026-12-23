@@ -17,14 +17,44 @@
   function btn(text, action, cls = '') {
     const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', action); return b;
   }
-  function move(id, target) {
-    if (id === target) return;
-    update(h => {
-      const from = h.order.indexOf(id), to = h.order.indexOf(target);
-      if (from < 0 || to < 0) return;
-      h.order.splice(from, 1); h.order.splice(to, 0, id);
-    });
-    render();
+  let selected='work';
+  const {layoutPlan,placeTile,dimensions,isWidget}=DESK.store;
+  function selectTile(id) { selected=id; if(!isWidget(id)){ $('#home-icon-target').value=id; syncIconControls(); } render(); }
+  function place(id,col,row) {
+    const [w,h]=dimensions(state(),id);
+    if(col<1||row<1||col+w>5||row+h>31){toast('이 위치에는 놓을 수 없어요');return;}
+    update(s=>placeTile(s,id,col,row));selected=id;render();
+  }
+  function dockTile(id,index) {
+    if(isWidget(id)){toast('독에는 앱 아이콘만 놓을 수 있어요');return;}
+    if(!state().dock.includes(id)&&state().dock.length>=4){toast('독에는 앱을 최대 4개 놓을 수 있어요');return;}
+    update(h=>{h.positions={...h.positions,...Object.fromEntries(Object.entries(layoutPlan(h)).map(([key,p])=>[key,{col:p.col,row:p.row}]))};
+      h.dock=h.dock.filter(x=>x!==id);h.dock.splice(index===undefined?h.dock.length:index,0,id);});
+    selected=id;render();
+  }
+  function undock(id) { update(h=>{h.dock=h.dock.filter(x=>x!==id);});selected=id;render(); }
+  function dragItem(node,id,onDrop) {
+    node.draggable=true;
+    node.ondragstart=e=>{dragged=id;e.dataTransfer.setData('text/plain',id);e.dataTransfer.effectAllowed='move';node.classList.add('dragging');};
+    node.ondragend=()=>{dragged=null;node.classList.remove('dragging');};
+    node.ondragover=e=>{if(dragged){e.preventDefault();e.dataTransfer.dropEffect='move';}};
+    node.ondrop=e=>{if(dragged){e.preventDefault();e.stopPropagation();const from=dragged;dragged=null;if(from!==id)onDrop(from);}};
+  }
+  function syncLayoutControls(h,plan) {
+    const target=$('#home-layout-target'),size=$('#home-layout-size'),inDock=h.dock.includes(selected),widget=isWidget(selected);
+    target.value=selected;size.replaceChildren();
+    const options=widget?[['compact','미니 · 2×1'],['square','정사각 · 2×2'],['wide','가로형 · 4×2'],['large','대형 · 4×3']]:[['0.75','작게'],['1','보통'],['1.15','크게']];
+    for(const [value,label] of options){const option=el('option','',label);option.value=value;size.append(option);}
+    size.value=widget?h.sizes[selected]||'square':String(h.iconScales[selected]||1);
+    $('#home-layout-dock').hidden=widget;$('#home-layout-dock').textContent=inDock?'독에서 빼기':'독에 추가';
+    $('#home-layout-dock').disabled=!inDock&&h.dock.length>=4;
+    $('#home-layout-upload').disabled=selected==='work';
+    const p=plan[selected],i=h.dock.indexOf(selected);
+    $('#home-layout-left').disabled=inDock?i===0:!p||p.col===1;
+    $('#home-layout-right').disabled=inDock?i===h.dock.length-1:!p||p.col+p.w>4;
+    $('#home-layout-up').disabled=inDock||!p||p.row===1;
+    $('#home-layout-down').disabled=inDock||!p||p.row+p.h>30;
+    setText($('#home-layout-hint'),inDock?'독에서 좌우 이동하거나 홈의 빈 칸에 놓으세요.':'끌어서 이동하거나 빈 칸을 눌러 배치하세요.');
   }
   function syncPhoto() {
     const h = state(), src = urls.get(h.photoId) || favoriteUrl || fallback;
@@ -66,13 +96,18 @@
     grid.dataset.icons = h.iconSet;
     grid.classList.toggle('editing', editing);
     grid.replaceChildren();
-    h.order.forEach((id, index) => {
+    const plan=layoutPlan(h);
+    h.order.filter(id=>!h.dock.includes(id)).forEach(id => {
+      const p=plan[id]; if(!p)return;
       const [name, glyph] = apps[id];
       const tile = el('div', 'home-tile tile-' + id);
       tile.dataset.id = id;
+      tile.style.gridColumn=p.col+' / span '+p.w;tile.style.gridRow=p.row+' / span '+p.h;
+      tile.style.setProperty('--icon-scale',h.iconScales[id]||1);
+      tile.dataset.size=h.sizes[id]||'square';
       if (id === 'work' || id === 'photo') tile.classList.add('tile-widget');
       const b = btn('', () => {
-        if (editing) { if (id === 'photo') $('#home-photo-upload').click(); else if (id !== 'work') { $('#home-icon-target').value = id; syncIconControls(); $('#home-icon-upload').click(); } return; }
+        if (editing) { selectTile(id); return; }
         navigate(id === 'photo' ? 'theme' : id);
       }, 'home-app');
       b.setAttribute('aria-label', name);
@@ -93,15 +128,8 @@
       }
       tile.append(b);
       if (editing) {
-        tile.draggable = true;
-        tile.addEventListener('dragstart', e => { dragged = id; e.dataTransfer.setData('text/plain',id); e.dataTransfer.effectAllowed = 'move'; tile.classList.add('dragging'); });
-        tile.addEventListener('dragend', () => { dragged = null; tile.classList.remove('dragging'); });
-        tile.addEventListener('dragover', e => { if (dragged) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; } });
-        tile.addEventListener('drop', e => { if (dragged) { e.preventDefault(); const from = dragged; dragged = null; move(from,id); } });
-        const arrows = el('div','tile-arrows');
-        const prev = btn('‹', () => move(id,h.order[index-1])); prev.disabled = index === 0; prev.setAttribute('aria-label',name+' 앞으로 이동');
-        const next = btn('›', () => move(id,h.order[index+1])); next.disabled = index === h.order.length-1; next.setAttribute('aria-label',name+' 뒤로 이동');
-        arrows.append(prev,next); tile.append(arrows);
+        tile.classList.toggle('selected',selected===id);
+        dragItem(tile,id,from=>place(from,p.col,p.row));
         if (h.icons[id]) {
           const reset = btn('↺', () => replaceImage('icon:'+id,null), 'tile-icon-reset');
           reset.setAttribute('aria-label',name+' 기본 아이콘 복원');
@@ -110,6 +138,30 @@
       }
       grid.append(tile);
     });
+    if(editing) {
+      const end=Math.min(30,Math.max(4,...Object.values(plan).map(p=>p.row+p.h-1))+1);
+      for(let row=1;row<=end;row++)for(let col=1;col<=4;col++){
+        if(Object.values(plan).some(p=>col>=p.col&&col<p.col+p.w&&row>=p.row&&row<p.row+p.h))continue;
+        const slot=btn('+',()=>place(selected,col,row),'home-slot');slot.style.gridColumn=col;slot.style.gridRow=row;slot.dataset.col=col;slot.dataset.row=row;
+        slot.setAttribute('aria-label',row+'행 '+col+'열에 배치');
+        slot.ondragover=e=>{if(dragged)e.preventDefault();};slot.ondrop=e=>{if(dragged){e.preventDefault();e.stopPropagation();const id=dragged;dragged=null;place(id,col,row);}};
+        grid.append(slot);
+      }
+    }
+    const dock=$('#home-dock-apps');dock.dataset.icons=h.iconSet;dock.classList.toggle('editing',editing);dock.replaceChildren();
+    h.dock.forEach((id,index)=>{
+      const [name,glyph]=apps[id],b=btn('',()=>editing?selectTile(id):navigate(id),'dock-app');
+      b.dataset.id=id;b.setAttribute('aria-label',name);b.title=name;b.style.setProperty('--icon-scale',h.iconScales[id]||1);
+      const icon=el('span','home-app-icon'),url=urls.get(h.icons[id]);
+      if(url){icon.classList.add('is-custom');const img=el('img');img.src=url;img.alt='';img.draggable=false;icon.append(img);}else icon.textContent=glyph;
+      b.append(icon,el('span','home-app-label',name));
+      if(editing){b.classList.toggle('selected',selected===id);dragItem(b,id,from=>dockTile(from,index));}
+      dock.append(b);
+    });
+    if(editing&&h.dock.length<4){const add=btn('+',()=>dockTile(selected),'dock-add');add.disabled=isWidget(selected);add.setAttribute('aria-label','선택 앱을 독에 추가');dock.append(add);}
+    if(!editing&&!h.dock.length)dock.append(btn('+ 즐겨찾기 설정',()=>edit(true),'dock-empty'));
+    dock.ondragover=e=>{if(editing&&dragged)e.preventDefault();};dock.ondrop=e=>{if(editing&&dragged){e.preventDefault();const id=dragged;dragged=null;dockTile(id);}};
+    syncLayoutControls(h,plan);
     syncPhoto();
     syncWallpaper();
     $('#home-icon-set').value = h.iconSet;
@@ -264,7 +316,7 @@
     finally { uploading = false; syncIconControls(); }
   }
   function edit(on) {
-    editing = on; $('#home-editor').hidden = !on; $('#home-edit').textContent = on ? '완료' : '편집';
+    editing = on; $('#home-layout-controls').hidden = !on; $('#home-editor').hidden = !on; $('#home-edit').textContent = on ? '완료' : '편집';
     render();
   }
   function renderTodos() {
@@ -338,7 +390,18 @@
     $('#theme-wall-veil').oninput=e=>{update(h=>h.wallpaperVeil=Number(e.target.value));syncWallpaper();};
     $('#theme-wall-upload').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)replaceImage('wallpaperId',f);};
     $('#theme-wall-reset').onclick=()=>replaceImage('wallpaperId',null,true);
-    $('#home-order-reset').onclick=()=>{update(h=>h.order=[...DESK.store.DEFAULTS.home.order]);render();};
+    $('#home-order-reset').onclick=()=>{update(h=>{h.order=[...DESK.store.DEFAULTS.home.order];h.dock=[...DESK.store.DEFAULTS.home.dock];h.positions={};h.sizes={};h.iconScales={};});render();};
+    for(const [id,[name]] of Object.entries(apps)){const option=el('option','',name);option.value=id;$('#home-layout-target').append(option);}
+    $('#home-layout-target').onchange=e=>selectTile(e.target.value);
+    $('#home-layout-size').onchange=e=>{
+      const value=e.target.value;
+      update(h=>{if(isWidget(selected)){const old=layoutPlan(h)[selected];h.sizes[selected]=value;const [w,hh]=dimensions(h,selected);if(old)placeTile(h,selected,Math.min(old.col,5-w),Math.min(old.row,31-hh));}else h.iconScales[selected]=Number(value);});render();
+    };
+    $('#home-layout-dock').onclick=()=>state().dock.includes(selected)?undock(selected):dockTile(selected);
+    $('#home-layout-upload').onclick=()=>{if(selected==='photo')$('#home-photo-upload').click();else if(!isWidget(selected)){$('#home-icon-target').value=selected;syncIconControls();$('#home-icon-upload').click();}};
+    for(const [dir,dx,dy] of [['left',-1,0],['right',1,0],['up',0,-1],['down',0,1]])$('#home-layout-'+dir).onclick=()=>{
+      const h=state(),i=h.dock.indexOf(selected);if(i>=0){if(dx)dockTile(selected,i+dx);return;}const p=layoutPlan(h)[selected];if(p)place(selected,p.col+dx,p.row+dy);
+    };
     for(const id of Object.keys(apps).filter(x=>x!=='work'&&x!=='photo')) { const option=el('option','',apps[id][0]);option.value=id;$('#home-icon-target').append(option); }
     const iconKey=()=> 'icon:'+$('#home-icon-target').value;
     $('#home-icon-target').onchange=syncIconControls;
@@ -358,6 +421,6 @@
     for(const key of ['C','⌫','±','÷','7','8','9','×','4','5','6','−','1','2','3','+','0','.','=']) $('#calc-keys').append(btn(key,()=>calculator(key),'calc-key'));
     refresh();
   }
-  function reset() { editing=false; $('#home-editor').hidden=true; $('#home-edit').textContent='편집'; calc='0';acc=null;op=null;fresh=true;setText($('#calc-display'),'0');refresh(); }
+  function reset() { editing=false; $('#home-layout-controls').hidden=true; $('#home-editor').hidden=true; $('#home-edit').textContent='편집'; calc='0';acc=null;op=null;fresh=true;setText($('#calc-display'),'0');refresh(); }
   DESK.home={init,enter,tick,reset};
 })(window.DESK);

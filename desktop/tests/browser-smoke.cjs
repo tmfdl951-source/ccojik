@@ -12,7 +12,7 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('https://**/*',r=>r.abort());
  const url=process.env.DESK_URL||'http://127.0.0.1:'+server.address().port+'/widget.html';
- await page.goto(url);await page.evaluate(()=>{localStorage.setItem('ccojik-desk-v1',JSON.stringify({schemaVersion:8,onboarded:true,theme:'mono',salary:{monthly:4321000},clipboard:[{id:'test',text:'기존 복붙',category:'보고',favorite:true}],favorites:[{id:'fav-dog',name:'꼬직 기본'}]}));});await page.reload();
+ await page.goto(url);await page.evaluate(()=>{localStorage.setItem('ccojik-desk-v1',JSON.stringify({schemaVersion:8,onboarded:true,theme:'mono',home:{dock:[]},salary:{monthly:4321000},clipboard:[{id:'test',text:'기존 복붙',category:'보고',favorite:true}],favorites:[{id:'fav-dog',name:'꼬직 기본'}]}));});await page.reload();
  await page.waitForSelector('#home-grid .home-tile'); 
  const noFrameStyle=()=>page.locator('#home-photo-img').evaluate(e=>{const s=getComputedStyle(e);return [s.backgroundColor,s.objectFit,s.clipPath]});
  assert.deepEqual(await noFrameStyle(),['rgba(0, 0, 0, 0)','contain','none']);
@@ -57,7 +57,14 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  });
  assert.equal(fallback.method,'color');assert(fallback.corner<20);assert(fallback.center>220);
  await page.locator('#home-edit').click();await page.locator('#home-frame').selectOption('flower');await page.locator('#home-icon-set').selectOption('ink');
- await page.locator('.tile-memo').dragTo(page.locator('.tile-calendar'));assert.equal(await page.locator('#home-grid .home-tile').nth(2).getAttribute('data-id'),'memo');
+ const calendarPos=await page.evaluate(()=>DESK.store.layoutPlan(DESK.store.get().home).calendar);
+ await page.locator('.tile-memo').dragTo(page.locator('.tile-calendar'));assert.deepEqual(await page.evaluate(()=>DESK.store.get().home.positions.memo),{col:calendarPos.col,row:calendarPos.row});
+ await page.locator('#home-layout-target').selectOption('photo');await page.locator('#home-layout-size').selectOption('wide');assert.equal(await page.locator('.tile-photo').evaluate(el=>el.style.gridColumn),'1 / span 4');
+ await page.locator('#home-layout-size').selectOption('square');
+ await page.locator('#home-layout-target').selectOption('calendar');await page.locator('#home-layout-dock').click();assert.equal(await page.locator('#home-dock-apps [data-id=calendar]').count(),1);assert.equal(await page.locator('#home-grid .tile-calendar').count(),0);
+ await page.locator('#home-layout-dock').click();assert.equal(await page.locator('#home-grid .tile-calendar').count(),1);
+ await page.locator('#home-layout-target').selectOption('memo');await page.locator('#home-layout-size').selectOption('1.15');
+ await page.locator('#home-grid .home-slot').last().click();const memoPos=await page.evaluate(()=>DESK.store.get().home.positions.memo);
  // Generate a valid image via canvas (avoids relying on external assets).
  const bytes=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=160;c.height=160;const ctx=c.getContext('2d');ctx.fillStyle='#e8b517';ctx.fillRect(0,0,160,160);ctx.fillStyle='#e90083';ctx.fillRect(56,40,48,80);return c.toDataURL('image/png').split(',')[1];});
  const file={name:'test.png',mimeType:'image/png',buffer:Buffer.from(bytes,'base64')};
@@ -102,7 +109,7 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  await page.waitForSelector('.tile-memo img');
  const savedAlpha=await page.evaluate(async()=>{const row=await DESK.db.get(DESK.store.get().home.icons.memo);const b=await createImageBitmap(row.blob),c=document.createElement('canvas');c.width=b.width;c.height=b.height;const ctx=c.getContext('2d');ctx.drawImage(b,0,0);b.close();return ctx.getImageData(16,16,1,1).data[3]});assert.equal(savedAlpha,0);
  await page.locator('#home-edit-done').click();await page.locator('#fold-btn').click();assert(await page.locator('#app').evaluate(e=>e.classList.contains('is-collapsed')));assert(await page.locator('#summary').isVisible());assert(!(await page.locator('#content-panel').isVisible()));await page.locator('#fold-btn').click();
- await page.reload();await page.waitForSelector('.tile-memo img');assert(await page.locator('.tile-photo .frame-flower').isVisible());assert.equal(await page.locator('#home-grid .home-tile').nth(2).getAttribute('data-id'),'memo');
+ await page.reload();await page.waitForSelector('.tile-memo img');assert(await page.locator('.tile-photo .frame-flower').isVisible());assert.deepEqual(await page.evaluate(()=>DESK.store.get().home.positions.memo),memoPos);assert.equal(await page.evaluate(()=>DESK.store.get().home.iconScales.memo),1.15);
  await page.locator('.tile-memo .home-app').click();assert.equal(await page.locator('#memo-text').inputValue(),'persist me');await page.locator('#home-return').click();
  await page.locator('.tile-todo .home-app').click();assert(await page.locator('#todo-list input').isChecked());await page.locator('#home-return').click();
  await page.locator('#home-edit').click();await page.locator('.tile-memo .tile-icon-reset').click();await page.waitForFunction(()=>!DESK.store.get().home.icons.memo);await page.waitForFunction(()=>!document.querySelector('.tile-memo img'));assert(!(await page.locator('.tile-memo .home-app-icon').evaluate(e=>e.classList.contains('is-custom'))));
@@ -121,5 +128,7 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  await page.locator('#char-upload').setInputFiles(file);await page.waitForSelector('#cut-manual');await page.locator('#cut-manual').click();await page.waitForSelector('#rt-stage canvas');await paintAt(.1,.1);await page.locator('#rt-apply').click();await page.waitForSelector('#cut-edit');
  assert.equal(await page.locator('#cut-manual').innerText(),'남은 배경 지우기');await page.locator('#cut-manual').click();await page.waitForSelector('#rt-stage canvas');assert.equal(await alphaAt(16,16),0);await page.locator('#rt-cancel').click();
  await page.getByText('위젯 스타일',{exact:true}).click();await page.getByRole('button',{name:'Retro 98 테마'}).click();assert.equal(await page.locator('html').getAttribute('data-theme'),'retro98');await page.locator('#home-return').click();
- assert.deepEqual(errors,[]);console.log('PASS: launcher, 11 app routes, v8 migration, memo/todo/timer/calc, drag, 3 IndexedDB uploads, brush erase/restore/undo/save, custom icon transparency/default restoration, reload, fold, retro theme; no page errors');await browser.close();server.close();
+ await page.locator('#home-edit').click();await page.locator('#home-layout-target').selectOption('memo');await page.locator('#home-layout-dock').click();await page.locator('#home-edit').click();
+ await page.reload();await page.waitForSelector('#home-dock-apps [data-id=memo]');await page.locator('#home-dock-apps [data-id=memo]').click();assert.equal(await page.locator('#memo-text').inputValue(),'persist me');await page.locator('#home-return').click();
+ assert.deepEqual(errors,[]);console.log('PASS: launcher, 11 app routes, v8 migration, memo/todo/timer/calc, free positions, widget sizes, icon sizes, dock persistence, 3 IndexedDB uploads, brush erase/restore/undo/save, custom icon transparency/default restoration, reload, fold, retro theme; no page errors');await browser.close();server.close();
 })().catch(e=>{console.error(e);process.exit(1)});
