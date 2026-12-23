@@ -36,7 +36,7 @@
     schemaVersion: SCHEMA_VERSION,
     onboarded: false,
     theme: 'mono',
-    home: { order: ['work','photo','calendar','translator','clip','dday','memo','todo','timer','calc','theme','settings'], icons: {}, iconSet: 'soft', photoFrame: 'none', photoId: null, wallpaperId: null, background: '#f5f5f3' },
+    home: { order: ['work','photo','calendar','translator','clip','dday','memo','todo','timer','calc','theme','settings'], icons: {}, iconSet: 'soft', photoFrame: 'none', photoId: null, wallpaperId: null, background: '#f5f5f3', wallpaperFit: 'cover', wallpaperVeil: 0 },
     tools: { memo: '', todos: [], timer: { duration: 1500, remaining: 1500, deadline: null } },
     // taxMode 는 입력한 월급이 세전인지 세후인지를 기록한다 (금액 자체는 그대로 쓴다)
     salary: { monthly: 3000000, workDays: 21, payday: 25, taxMode: 'gross' },
@@ -158,6 +158,9 @@
     if (!['soft','ink','outline'].includes(next.home.iconSet)) next.home.iconSet = 'soft';
     if (!['none','heart','flower','circle','polaroid','photocard'].includes(next.home.photoFrame)) next.home.photoFrame = 'none';
     if (!/^#[0-9a-f]{6}$/i.test(next.home.background)) next.home.background = base.home.background;
+    if (!['cover','contain'].includes(next.home.wallpaperFit)) next.home.wallpaperFit = 'cover';
+    if (!Number.isFinite(next.home.wallpaperVeil)) next.home.wallpaperVeil = 0;
+    next.home.wallpaperVeil = Math.min(60,Math.max(0,Math.round(next.home.wallpaperVeil)));
     for (const key of ['photoId','wallpaperId']) if (typeof next.home[key] !== 'string') next.home[key] = null;
     const t = saved.tools || {};
     next.tools = { memo: typeof t.memo === 'string' ? t.memo : '', todos: Array.isArray(t.todos) ? t.todos.filter(x => x && typeof x.id === 'string' && typeof x.text === 'string') : [],

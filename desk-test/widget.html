@@ -227,6 +227,19 @@
 
     <!-- ===== 꾸미기 ===== -->
     <section class="screen" id="screen-theme" hidden>
+      <details class="acc" id="theme-wallpaper-section">
+        <summary class="acc-head">배경화면<span class="acc-note" id="theme-wall-status"></span></summary>
+        <div class="acc-body theme-wallpaper-body">
+          <div class="theme-wallpaper-sample" id="theme-wallpaper-preview" role="img" aria-label="배경화면 미리보기"></div>
+          <div class="theme-wallpaper-controls">
+            <label class="btn btn-primary btn-sm upload-btn">사진 선택<input type="file" id="theme-wall-upload" accept="image/png,image/jpeg,image/webp" hidden /></label>
+            <label class="field"><span>사진 배치</span><select id="theme-wall-fit" class="input"><option value="cover">화면 채우기</option><option value="contain">사진 전체</option></select></label>
+            <label class="field"><span>흰색 필터 <output id="theme-wall-veil-value" for="theme-wall-veil">0%</output></span><input type="range" id="theme-wall-veil" min="0" max="60" step="1" value="0" /></label>
+            <label class="theme-wall-color">배경색 <input type="color" id="theme-wall-color" value="#f5f5f3" /></label>
+            <button type="button" class="btn btn-ghost btn-sm" id="theme-wall-reset">기본 배경 복원</button>
+          </div>
+        </div>
+      </details>
       <!-- 1. 최애 이미지 -->
       <details class="acc" open>
         <summary class="acc-head">최애 이미지<span class="acc-note" id="fav-count"></span></summary>

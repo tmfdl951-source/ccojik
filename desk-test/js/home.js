@@ -42,12 +42,24 @@
       const cls = 'photo-frame frame-'+h.photoFrame;
       if (preview.className !== cls) preview.className = cls;
     }
-    const stage = $('#theme-preview-stage');
-    if (stage) {
-      stage.style.setProperty('--home-bg',h.background);
-      const bg = urls.has(h.wallpaperId) ? 'linear-gradient(#ffffff54,#ffffff54),url("'+urls.get(h.wallpaperId)+'")' : '';
-      if (stage.style.backgroundImage !== bg) stage.style.backgroundImage = bg;
+  }
+  function syncWallpaper() {
+    const h = state(), url = urls.get(h.wallpaperId), veil = h.wallpaperVeil;
+    const image = url ? 'url("'+url+'")' : '';
+    const layers = image && veil ? 'linear-gradient(rgba(255,255,255,'+veil/100+'),rgba(255,255,255,'+veil/100+')), '+image : image;
+    for (const id of ['screen-home','theme-preview-stage','theme-wallpaper-preview']) {
+      const node = $('#'+id);
+      node.style.setProperty('--home-bg',h.background);
+      node.style.backgroundImage = layers;
+      node.style.backgroundSize = image && veil ? 'cover, '+h.wallpaperFit : h.wallpaperFit;
     }
+    $('#home-bg').value = h.background;
+    $('#theme-wall-color').value = h.background;
+    $('#theme-wall-fit').value = h.wallpaperFit;
+    $('#theme-wall-veil').value = veil;
+    setText($('#theme-wall-veil-value'),veil+'%');
+    setText($('#theme-wall-status'),h.wallpaperId ? '내 사진' : '기본 배경');
+    $('#theme-wall-fit').disabled = $('#theme-wall-veil').disabled = !url;
   }
   function render() {
     const h = state(), grid = $('#home-grid');
@@ -99,9 +111,7 @@
       grid.append(tile);
     });
     syncPhoto();
-    const panel = $('#screen-home');
-    panel.style.setProperty('--home-bg', h.background);
-    panel.style.backgroundImage = urls.has(h.wallpaperId) ? 'linear-gradient(#ffffff54,#ffffff54),url("' + urls.get(h.wallpaperId) + '")' : '';
+    syncWallpaper();
     $('#home-icon-set').value = h.iconSet;
     $('#home-theme').value = DESK.store.get().theme;
     $('#home-frame').value = h.photoFrame;
@@ -143,7 +153,7 @@
       },{initialTool:'erase'});
     } catch (_) { toast('아이콘 편집을 열지 못했어요'); }
   }
-  async function replaceImage(key,file) {
+  async function replaceImage(key,file,resetWallpaper=false) {
     if (uploading) { toast('이미지 저장 중이에요'); return; }
     if (file && (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size > 5*1024*1024)) { toast('PNG, JPG, WebP 5MB 이하만 가능해요'); return; }
     uploading = true; syncIconControls();
@@ -152,7 +162,13 @@
       if (file) { const bitmap = await createImageBitmap(file); bitmap.close(); }
       const record = file ? await DESK.db.put(file,{type:'home-image',name:file.name}) : null;
       if (state() !== before) { if (record) await DESK.db.remove(record.id); return; }
-      update(h => assign(h,key,record ? record.id : null));
+      update(h => {
+        assign(h,key,record ? record.id : null);
+        if (resetWallpaper && key==='wallpaperId') {
+          const d=DESK.store.DEFAULTS.home;
+          h.background=d.background;h.wallpaperFit=d.wallpaperFit;h.wallpaperVeil=d.wallpaperVeil;
+        }
+      });
       const h = state();
       if (old && ![h.photoId,h.wallpaperId,...Object.values(h.icons)].includes(old)) {
         const row = await DESK.db.get(old); if (row && row.type === 'home-image') await DESK.db.remove(old);
@@ -229,7 +245,13 @@
     const setPhotoFrame=e=>{update(h=>h.photoFrame=e.target.value);render();};
     $('#home-frame').onchange=setPhotoFrame;
     $('#theme-photo-frame').onchange=setPhotoFrame;
-    $('#home-bg').oninput=e=>{update(h=>h.background=e.target.value);$('#screen-home').style.setProperty('--home-bg',e.target.value);syncPhoto();};
+    const setBackground=e=>{update(h=>h.background=e.target.value);syncWallpaper();};
+    $('#home-bg').oninput=setBackground;
+    $('#theme-wall-color').oninput=setBackground;
+    $('#theme-wall-fit').onchange=e=>{update(h=>h.wallpaperFit=e.target.value);syncWallpaper();};
+    $('#theme-wall-veil').oninput=e=>{update(h=>h.wallpaperVeil=Number(e.target.value));syncWallpaper();};
+    $('#theme-wall-upload').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)replaceImage('wallpaperId',f);};
+    $('#theme-wall-reset').onclick=()=>replaceImage('wallpaperId',null,true);
     $('#home-order-reset').onclick=()=>{update(h=>h.order=[...DESK.store.DEFAULTS.home.order]);render();};
     for(const id of Object.keys(apps).filter(x=>x!=='work'&&x!=='photo')) { const option=el('option','',apps[id][0]);option.value=id;$('#home-icon-target').append(option); }
     const iconKey=()=> 'icon:'+$('#home-icon-target').value;
