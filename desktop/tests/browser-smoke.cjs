@@ -55,6 +55,12 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  assert.equal(await page.locator('#rt-tools button[aria-pressed=true]').innerText(),'지우개');
  const paintAt=async(fx,fy)=>{const c=page.locator('#rt-stage canvas');const box=await c.boundingBox();await page.mouse.click(box.x+box.width*fx,box.y+box.height*fy);};
  const alphaAt=(x,y)=>page.locator('#rt-stage canvas').evaluate((c,p)=>c.getContext('2d').getImageData(p[0],p[1],1,1).data[3],[x,y]);
+ const slider=page.locator('#rt-size');assert(await slider.isVisible());
+ await slider.fill('10');const narrow=await page.locator('#rt-size-value').innerText();
+ await paintAt(.1,.1);assert.equal(await alphaAt(25,16),255);await page.locator('#rt-undo').click();
+ await slider.fill('100');const wide=await page.locator('#rt-size-value').innerText();
+ assert(parseInt(wide)>parseInt(narrow));await paintAt(.1,.1);assert.equal(await alphaAt(25,16),0);await page.locator('#rt-undo').click();
+ await slider.fill('44');
  await paintAt(.1,.1);assert.equal(await alphaAt(16,16),0);
  await page.locator('#rt-undo').click();assert.equal(await alphaAt(16,16),255);
  await paintAt(.1,.1);await page.locator('#rt-tools').getByRole('button',{name:'복구'}).click();await paintAt(.1,.1);assert.equal(await alphaAt(16,16),255);

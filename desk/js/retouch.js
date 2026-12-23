@@ -8,7 +8,7 @@
   'use strict';
 
   const WORK_MAX = 1024;      // 편집용 해상도. 위젯 캐릭터는 120px 남짓이라 충분하다.
-  const BRUSHES = [8, 20, 44, 88];
+  const BRUSH_MIN = 2, BRUSH_MAX = 120, BRUSH_DEFAULT = 44;
   const ZOOMS = [1, 1.5, 2, 3];
   const UNDO_MAX = 12;
 
@@ -18,7 +18,7 @@
   let view = null;            // 화면 캔버스
   let undo = [];
   let tool = 'restore';
-  let brush = BRUSHES[1];
+  let brush = BRUSH_DEFAULT;
   let zoom = 1;
   let compare = false;
   let drawing = false;
@@ -95,7 +95,7 @@
   }
 
   /** 붓 한 번. 복구는 알파를 더하고, 지우기는 덜어낸다. */
-  const diameter = () => Math.max(2,brush*Math.max(mask.width,mask.height)/512);
+  const diameter = () => Math.max(1,brush*Math.max(mask.width,mask.height)/512);
   function stamp(x, y) {
     const ctx = mask.getContext('2d');
     const r = diameter() / 2;
@@ -146,8 +146,11 @@
 
   function brushCursor() {
     if (!view || !mask) return;
-    if (compare) { view.style.cursor = 'default'; return; }
-    const d = Math.max(4,Math.min(110, Math.round(diameter()*view.getBoundingClientRect().width/view.width)));
+    if (compare) { view.style.cursor = 'default'; ui.ring.hidden = true; return; }
+    const real = diameter()*view.getBoundingClientRect().width/view.width;
+    if (real > 110) { view.style.cursor = 'crosshair'; return; }
+    ui.ring.hidden = true;
+    const d = Math.max(3,Math.round(real));
     const size = d+4, cv = canvasOf(size,size), ctx = cv.getContext('2d');
     ctx.beginPath(); ctx.arc(size/2,size/2,d/2,0,Math.PI*2);
     ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.stroke();ctx.lineWidth=1;ctx.strokeStyle=tool==='erase'?'#c5294c':'#167d5a';ctx.stroke();
@@ -167,15 +170,21 @@
     });
   }
 
+  function syncBrush() {
+    if (!mask) return;
+    ui.size.value = String(brush);
+    const px = Math.round(diameter());
+    ui.sizeValue.textContent = px + 'px';
+    ui.size.setAttribute('aria-valuetext', px + '픽셀');
+    brushCursor();
+  }
+
   function syncButtons() {
     chip(ui.tools, ['restore', 'erase'],
       (t) => t === tool,
       (t) => { tool = t; syncButtons(); },
       (t) => (t === 'restore' ? '복구' : '지우개'));
-    chip(ui.sizes, BRUSHES,
-      (v) => v === brush,
-      (v) => { brush = v; syncButtons(); },
-      (v) => (['정밀','얇게','보통','굵게'][BRUSHES.indexOf(v)]));
+    syncBrush();
     ui.undo.disabled = !undo.length;
     ui.compare.setAttribute('aria-pressed', compare ? 'true' : 'false');
     ui.compare.textContent = compare ? '누끼 보기' : '원본 보기';
@@ -188,6 +197,7 @@
   function close() {
     if (!ui) return;
     ui.scrim.hidden = true;
+    ui.ring.hidden = true;
     ui.sheet.hidden = true;
     ui.stage.innerHTML = '';
     base = null; mask = null; view = null; undo = []; last = null; onApply = null; drawing = false;
@@ -212,11 +222,17 @@
     const $ = (id) => document.getElementById(id);
     ui = {
       scrim: $('rt-scrim'), sheet: $('rt-sheet'), stage: $('rt-stage'),
-      tools: $('rt-tools'), sizes: $('rt-sizes'),
+      tools: $('rt-tools'), size: $('rt-size'), sizeValue: $('rt-size-value'), ring: $('rt-brush-ring'),
       undo: $('rt-undo'), compare: $('rt-compare'),
       zoomIn: $('rt-zoom-in'), zoomOut: $('rt-zoom-out'), zoomVal: $('rt-zoom-val'),
       applyBtn: $('rt-apply'), cancel: $('rt-cancel'),
     };
+    ui.size.min = String(BRUSH_MIN);
+    ui.size.max = String(BRUSH_MAX);
+    ui.size.addEventListener('input', () => {
+      brush = Math.min(BRUSH_MAX, Math.max(BRUSH_MIN, Number(ui.size.value) || BRUSH_DEFAULT));
+      syncBrush();
+    });
     ui.undo.addEventListener('click', restore);
     ui.compare.addEventListener('click', () => { compare = !compare; paint(); syncButtons(); });
     ui.zoomIn.addEventListener('click', () => {
@@ -256,7 +272,7 @@
       view.className = 'rt-canvas';
       undo = [];
       tool = options && options.initialTool === 'erase' ? 'erase' : 'restore';
-      brush = BRUSHES[2];
+      brush = BRUSH_DEFAULT;
       drawing = false;
       zoom = 1;
       compare = false;
@@ -272,6 +288,15 @@
       ui.sheet.hidden = false;
       sizeView();
 
+      view.addEventListener('pointermove', (e) => {
+        const d = diameter()*view.getBoundingClientRect().width/view.width;
+        if (compare || d <= 110 || e.pointerType === 'touch') { ui.ring.hidden = true; return; }
+        ui.ring.style.width = ui.ring.style.height = d + 'px';
+        ui.ring.style.left = e.clientX + 'px'; ui.ring.style.top = e.clientY + 'px';
+        ui.ring.style.borderColor = tool === 'erase' ? '#c5294c' : '#167d5a';
+        ui.ring.hidden = false;
+      });
+      view.addEventListener('pointerleave', () => { ui.ring.hidden = true; });
       view.addEventListener('pointerdown', (e) => {
         if (compare) return;
         drawing = true;
@@ -297,5 +322,5 @@
     });
   }
 
-  DESK.retouch = { open, close, BRUSHES, ZOOMS };
+  DESK.retouch = { open, close, ZOOMS };
 })(window.DESK);
