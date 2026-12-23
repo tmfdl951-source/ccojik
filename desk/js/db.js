@@ -44,12 +44,13 @@
       const req = fn(tx.objectStore(STORE));
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error);
+      let result;
       if (req) {
-        req.onsuccess = () => resolve(req.result);
+        req.onsuccess = () => { result = req.result; };
         req.onerror = () => reject(req.error);
-      } else {
-        tx.oncomplete = () => resolve();
       }
+      // A successful request can still be rolled back; only report success on commit.
+      tx.oncomplete = () => resolve(result);
     }));
   }
 
