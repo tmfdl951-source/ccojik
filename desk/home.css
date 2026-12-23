@@ -111,3 +111,16 @@ html[data-theme="retro98"] .home-grid .home-app-icon.is-custom {
 .home-app-icon.is-custom img {object-fit:contain;display:block;max-width:100%;max-height:100%}
 .tile-icon-reset {position:absolute;right:2px;top:2px;width:22px;height:22px;border-radius:50%;background:#fff;border:1px solid #ccc;color:#454545;font-size:15px;font-weight:700;line-height:1;z-index:1}
 .tile-icon-reset:hover {background:#ededed}
+
+/* Wallpaper panel in the customization app. */
+.theme-wallpaper-body {display:grid;grid-template-columns:minmax(0,0.83fr) minmax(0,1fr);gap:12px;align-items:start}
+.theme-wallpaper-sample {height:220px;min-width:0;border:1px solid var(--border);border-radius:15px;background-color:var(--home-bg,#f5f5f3);background-position:center;background-repeat:no-repeat;background-size:cover}
+.theme-wallpaper-controls {display:grid;gap:8px;min-width:0}
+.theme-wallpaper-controls .btn {width:100%;text-align:center;justify-content:center}
+.theme-wallpaper-controls .field {margin:0;min-width:0;gap:4px}
+.theme-wallpaper-controls .field span,.theme-wall-color {font-size:11px;color:var(--sub);font-weight:650}
+.theme-wallpaper-controls output {float:right;font-variant-numeric:tabular-nums}
+.theme-wallpaper-controls input[type=range] {width:100%;accent-color:var(--accent);height:24px}
+.theme-wall-color {display:flex;justify-content:space-between;align-items:center}
+.theme-wall-color input {width:34px;height:25px;padding:0;border:1px solid var(--border);background:var(--card)}
+#screen-home,.theme-preview-stage {background-repeat:no-repeat}

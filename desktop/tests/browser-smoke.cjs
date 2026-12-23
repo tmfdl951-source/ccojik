@@ -92,6 +92,16 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  await page.locator('#home-edit').click();await page.locator('.tile-memo .tile-icon-reset').click();await page.waitForFunction(()=>!DESK.store.get().home.icons.memo);await page.waitForFunction(()=>!document.querySelector('.tile-memo img'));assert(!(await page.locator('.tile-memo .home-app-icon').evaluate(e=>e.classList.contains('is-custom'))));
  await page.locator('#home-edit-done').click();
  await page.locator('.tile-theme .home-app').click();
+ await page.locator('#theme-wallpaper-section summary').click();
+ await page.locator('#theme-wall-reset').click();
+ await page.waitForFunction(()=>!DESK.store.get().home.wallpaperId&&!document.querySelector('#screen-home').style.backgroundImage);
+ await page.locator('#theme-wall-upload').setInputFiles(file);
+ await waitId('wallpaperId');await page.waitForFunction(()=>document.querySelector('#theme-wallpaper-preview').style.backgroundImage.includes('blob:'));
+ assert.equal(await page.locator('#theme-wallpaper-preview').evaluate(e=>e.style.backgroundImage),await page.locator('#screen-home').evaluate(e=>e.style.backgroundImage));
+ await page.locator('#theme-wall-fit').selectOption('contain');await page.locator('#theme-wall-veil').fill('25');
+ assert.equal(await page.locator('#screen-home').evaluate(e=>e.style.backgroundSize),'cover, contain');
+ assert.equal(await page.locator('#theme-wall-veil-value').innerText(),'25%');
+ await page.locator('#theme-wallpaper-section summary').click();
  await page.locator('#char-upload').setInputFiles(file);await page.waitForSelector('#cut-manual');await page.locator('#cut-manual').click();await page.waitForSelector('#rt-stage canvas');await paintAt(.1,.1);await page.locator('#rt-apply').click();await page.waitForSelector('#cut-edit');
  assert.equal(await page.locator('#cut-manual').innerText(),'남은 배경 지우기');await page.locator('#cut-manual').click();await page.waitForSelector('#rt-stage canvas');assert.equal(await alphaAt(16,16),0);await page.locator('#rt-cancel').click();
  await page.getByText('위젯 스타일',{exact:true}).click();await page.getByRole('button',{name:'Retro 98 테마'}).click();assert.equal(await page.locator('html').getAttribute('data-theme'),'retro98');await page.locator('#home-return').click();
