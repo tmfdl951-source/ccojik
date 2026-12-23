@@ -4,7 +4,7 @@
 
   const KEY = 'ccojik-web-preview-v1';
 
-  const SCHEMA_VERSION = 9;
+  const SCHEMA_VERSION = 10;
 
   // 기본 캐릭터도 최애 프로필 하나로 다룬다 — 이름/한마디를 똑같이 쓸 수 있게.
   // originalImageId 가 null 이면 시간/월급일에 따라 바뀌는 기본 캐릭터 그림을 쓴다.
@@ -36,7 +36,7 @@
     schemaVersion: SCHEMA_VERSION,
     onboarded: false,
     theme: 'mono',
-    home: { order: ['work','photo','calendar','translator','clip','dday','memo','todo','timer','calc','theme','settings'], icons: {}, iconSet: 'soft', photoFrame: 'heart', photoId: null, wallpaperId: null, background: '#f5f5f3' },
+    home: { order: ['work','photo','calendar','translator','clip','dday','memo','todo','timer','calc','theme','settings'], icons: {}, iconSet: 'soft', photoFrame: 'none', photoId: null, wallpaperId: null, background: '#f5f5f3' },
     tools: { memo: '', todos: [], timer: { duration: 1500, remaining: 1500, deadline: null } },
     // taxMode 는 입력한 월급이 세전인지 세후인지를 기록한다 (금액 자체는 그대로 쓴다)
     salary: { monthly: 3000000, workDays: 21, payday: 25, taxMode: 'gross' },
@@ -156,7 +156,7 @@
     next.home = { ...base.home, ...h, order: [...new Set([...order, ...base.home.order])],
       icons: Object.fromEntries(Object.entries(h.icons || {}).filter(([id, value]) => base.home.order.includes(id) && typeof value === 'string')) };
     if (!['soft','ink','outline'].includes(next.home.iconSet)) next.home.iconSet = 'soft';
-    if (!['heart','flower','circle','polaroid','photocard'].includes(next.home.photoFrame)) next.home.photoFrame = 'heart';
+    if (!['none','heart','flower','circle','polaroid','photocard'].includes(next.home.photoFrame)) next.home.photoFrame = 'none';
     if (!/^#[0-9a-f]{6}$/i.test(next.home.background)) next.home.background = base.home.background;
     for (const key of ['photoId','wallpaperId']) if (typeof next.home[key] !== 'string') next.home[key] = null;
     const t = saved.tools || {};
@@ -212,6 +212,10 @@
 
     // v8 에서 처음 설정 화면이 생겼다. 이미 쓰고 있던 사람에게 다시 묻지 않는다.
     if (saved && (saved.schemaVersion || 0) < 8) next.onboarded = true;
+
+    // v10: 이전 홈 기본값(하트)은 프레임 없음으로 한 번만 전환한다.
+    // 이전 버전에서 직접 선택한 하트와 기본 하트를 구분할 수 없으므로 동일하게 전환.
+    if ((saved.schemaVersion || 0) < 10 && next.home.photoFrame === 'heart') next.home.photoFrame = 'none';
 
     next.schemaVersion = SCHEMA_VERSION;
     return next;
