@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko" data-theme="lavender">
+<html lang="ko" data-theme="mono">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -18,6 +18,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <link rel="stylesheet" href="style.css" />
 <link rel="stylesheet" href="widget.css" />
+<link rel="stylesheet" href="home.css" />
 </head>
 <body class="widget-body">
 
@@ -28,8 +29,7 @@
     <h1 class="app-brand">꼬직 DESK</h1>
     <div class="app-header-actions">
       <button type="button" class="hbtn" id="fold-btn" aria-label="위젯 접기">접기</button>
-      <button type="button" class="hbtn" data-screen="theme">꾸미기</button>
-      <button type="button" class="hbtn" data-screen="settings">설정</button>
+      <button type="button" class="hbtn" id="home-edit-header" aria-label="홈 화면 편집">편집</button>
     </div>
   </header>
 
@@ -79,15 +79,31 @@
     </p>
   </section>
 
-  <!-- 기능 탭 (고정) -->
-  <nav class="app-tabs" aria-label="기능">
-    <button type="button" class="tab" data-screen="translator">회사어</button>
-    <button type="button" class="tab" data-screen="clip">복붙</button>
-    <button type="button" class="tab is-on" data-screen="calendar" aria-current="page">캘린더</button>
-  </nav>
-
   <!-- 하단 콘텐츠 (여기만 스크롤) -->
   <main class="content-panel" id="content-panel">
+
+    <section class="screen" id="screen-home">
+      <div class="home-heading"><div><p id="home-date"></p><h2 id="home-clock">00:00</h2></div><button type="button" class="home-edit" id="home-edit">편집</button></div>
+      <div id="home-grid" class="home-grid" aria-label="홈 앱 및 위젯"></div>
+      <p id="home-quote" class="home-quote" hidden></p>
+      <section class="home-editor" id="home-editor" hidden>
+        <h2>홈 꾸미기</h2>
+        <p class="sec-note">아이콘을 끌어 순서를 바꾸거나 이동 버튼을 사용하세요.</p>
+        <label>아이콘 스타일 <select id="home-icon-set" class="input"><option value="soft">그레이</option><option value="ink">블랙</option><option value="outline">아웃라인</option></select></label>
+        <label>사진 프레임 <select id="home-frame" class="input"><option value="heart">하트</option><option value="flower">꽃</option><option value="circle">원형</option><option value="polaroid">폴라로이드</option><option value="photocard">포토카드</option></select></label>
+        <div class="home-edit-row"><label class="btn btn-ghost btn-sm">사진 변경<input type="file" id="home-photo-upload" accept="image/png,image/jpeg,image/webp" hidden></label><button class="btn btn-ghost btn-sm" id="home-photo-reset">기존 최애 사용</button></div>
+        <label>배경색 <input type="color" id="home-bg"></label>
+        <div class="home-edit-row"><label class="btn btn-ghost btn-sm">배경 사진<input type="file" id="home-wall-upload" accept="image/png,image/jpeg,image/webp" hidden></label><button class="btn btn-ghost btn-sm" id="home-wall-reset">배경 사진 지우기</button></div>
+        <label>아이콘 변경 <select id="home-icon-target" class="input"></select></label>
+        <div class="home-edit-row"><label class="btn btn-ghost btn-sm">이미지 선택<input type="file" id="home-icon-upload" accept="image/png,image/jpeg,image/webp" hidden></label><button class="btn btn-ghost btn-sm" id="home-icon-reset">기본 아이콘</button></div>
+        <div class="home-edit-row"><button class="btn btn-ghost btn-sm" id="home-order-reset">배치 초기화</button><button class="btn btn-primary btn-sm" id="home-edit-done">완료</button></div>
+      </section>
+    </section>
+    <section class="screen" id="screen-work" hidden><h2 class="tool-heading">근무 관리</h2><div class="work-actions"><button class="btn btn-ghost" data-screen="calendar">연차 / 캘린더</button><button class="btn btn-ghost" data-screen="dday">D-Day 관리</button><button class="btn btn-ghost" data-screen="settings">급여 및 근무시간 설정</button></div></section>
+    <section class="screen" id="screen-memo" hidden><h2 class="tool-heading">메모장</h2><textarea id="memo-text" class="input-area" rows="14" placeholder="기억할 내용을 적어보세요" maxlength="50000"></textarea><p class="sec-note">이 기기에 자동 저장됩니다.</p></section>
+    <section class="screen" id="screen-todo" hidden><h2 class="tool-heading">할 일</h2><form id="todo-form" class="home-edit-row"><input class="input" id="todo-text" placeholder="새 할 일" maxlength="200" required><button class="btn btn-primary" type="submit">추가</button></form><ul id="todo-list" class="todo-list"></ul></section>
+    <section class="screen" id="screen-timer" hidden><h2 class="tool-heading">집중 타이머</h2><div id="timer-display" class="timer-display" role="timer">25:00</div><label class="field">시간 (분)<input class="input" type="number" id="timer-minutes" min="1" max="1440" value="25"></label><div class="home-edit-row"><button class="btn btn-primary" id="timer-start">시작</button><button class="btn btn-ghost" id="timer-reset">초기화</button></div><p id="timer-status" class="sec-note" role="status"></p></section>
+    <section class="screen" id="screen-calc" hidden><h2 class="tool-heading">계산기</h2><output id="calc-display" class="calc-display" aria-live="polite">0</output><div id="calc-keys" class="calc-keys"></div></section>
 
     <!-- ===== 회사어 ===== -->
     <section class="screen" id="screen-translator" hidden>
@@ -156,7 +172,7 @@
     </section>
 
     <!-- ===== 캘린더 ===== -->
-    <section class="screen" id="screen-calendar">
+    <section class="screen" id="screen-calendar" hidden>
       <div class="cal-top">
         <div class="cal-nav">
           <button type="button" class="icon-btn" id="cal-prev" aria-label="이전 달">
@@ -182,6 +198,28 @@
       <hr class="rule" />
       <p class="info-row" id="cal-today">-</p>
       <p class="status-text" id="cal-note">-</p>
+    </section>
+
+    <section class="screen" id="screen-dday" hidden>
+      <!-- 4. D-Day -->
+      <details class="acc" open>
+        <summary class="acc-head">D-Day</summary>
+        <div class="acc-body">
+          <ul class="dd-list" id="dd-list"></ul>
+          <form class="dd-form" id="dd-form">
+            <label class="sr-only" for="dd-title">일정 이름</label>
+            <input type="text" id="dd-title" class="input" maxlength="20" placeholder="콘서트" />
+            <div class="dd-row">
+              <label class="sr-only" for="dd-date">날짜</label>
+              <input type="date" id="dd-date" class="input" />
+              <button type="submit" class="btn btn-primary btn-sm">추가</button>
+            </div>
+            <div class="chips" role="group" aria-label="아이콘" id="chips-ddicon"></div>
+            <p class="field-error" id="dd-error" hidden></p>
+          </form>
+        </div>
+      </details>
+
     </section>
 
     <!-- ===== 꾸미기 ===== -->
@@ -285,25 +323,6 @@
             <span class="color-out" id="fav-color-out">테마 색</span>
             <button type="button" class="btn btn-ghost btn-sm" id="color-clear">테마 색으로</button>
           </div>
-        </div>
-      </details>
-
-      <!-- 4. D-Day -->
-      <details class="acc" open>
-        <summary class="acc-head">D-Day</summary>
-        <div class="acc-body">
-          <ul class="dd-list" id="dd-list"></ul>
-          <form class="dd-form" id="dd-form">
-            <label class="sr-only" for="dd-title">일정 이름</label>
-            <input type="text" id="dd-title" class="input" maxlength="20" placeholder="콘서트" />
-            <div class="dd-row">
-              <label class="sr-only" for="dd-date">날짜</label>
-              <input type="date" id="dd-date" class="input" />
-              <button type="submit" class="btn btn-primary btn-sm">추가</button>
-            </div>
-            <div class="chips" role="group" aria-label="아이콘" id="chips-ddicon"></div>
-            <p class="field-error" id="dd-error" hidden></p>
-          </form>
         </div>
       </details>
 
@@ -414,6 +433,7 @@
       <p class="privacy-note">설정과 이미지는 이 기기에만 저장돼요.</p>
     </section>
   </main>
+  <footer class="home-dock"><button type="button" data-screen="home" id="home-return" aria-label="홈 화면으로">⌂ <span>홈</span></button></footer>
 </div>
 
 <!-- 처음 쓰는 사람용 초기 설정. onboarded 가 참이면 아예 안 뜬다. -->
@@ -513,6 +533,7 @@
 <script src="js/clipboard.js"></script>
 <script src="js/calendar.js"></script>
 <script src="js/pwa.js"></script>
+<script src="js/home.js"></script>
 <script src="js/widget.js"></script>
 </body>
 </html>

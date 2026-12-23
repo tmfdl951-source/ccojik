@@ -4,7 +4,7 @@
 
   const KEY = 'ccojik-desk-v1';
 
-  const SCHEMA_VERSION = 8;
+  const SCHEMA_VERSION = 9;
 
   // 기본 캐릭터도 최애 프로필 하나로 다룬다 — 이름/한마디를 똑같이 쓸 수 있게.
   // originalImageId 가 null 이면 시간/월급일에 따라 바뀌는 기본 캐릭터 그림을 쓴다.
@@ -35,7 +35,9 @@
   const DEFAULTS = {
     schemaVersion: SCHEMA_VERSION,
     onboarded: false,
-    theme: 'lavender',
+    theme: 'mono',
+    home: { order: ['work','photo','calendar','translator','clip','dday','memo','todo','timer','calc','theme','settings'], icons: {}, iconSet: 'soft', photoFrame: 'heart', photoId: null, wallpaperId: null, background: '#f5f5f3' },
+    tools: { memo: '', todos: [], timer: { duration: 1500, remaining: 1500, deadline: null } },
     // taxMode 는 입력한 월급이 세전인지 세후인지를 기록한다 (금액 자체는 그대로 쓴다)
     salary: { monthly: 3000000, workDays: 21, payday: 25, taxMode: 'gross' },
     work: { start: '09:00', end: '18:00', lunchStart: '12:00', lunchEnd: '13:00' },
@@ -148,6 +150,20 @@
       translator: { ...base.translator, ...(saved.translator || {}) },
       clipboard: Array.isArray(saved.clipboard) ? saved.clipboard : base.clipboard,
     };
+    const h = saved.home && typeof saved.home === 'object' ? saved.home : {};
+    const order = Array.isArray(h.order) ? h.order.filter(id => base.home.order.includes(id)) : [];
+    next.home = { ...base.home, ...h, order: [...new Set([...order, ...base.home.order])],
+      icons: Object.fromEntries(Object.entries(h.icons || {}).filter(([id, value]) => base.home.order.includes(id) && typeof value === 'string')) };
+    if (!['soft','ink','outline'].includes(next.home.iconSet)) next.home.iconSet = 'soft';
+    if (!['heart','flower','circle','polaroid','photocard'].includes(next.home.photoFrame)) next.home.photoFrame = 'heart';
+    if (!/^#[0-9a-f]{6}$/i.test(next.home.background)) next.home.background = base.home.background;
+    for (const key of ['photoId','wallpaperId']) if (typeof next.home[key] !== 'string') next.home[key] = null;
+    const t = saved.tools || {};
+    next.tools = { memo: typeof t.memo === 'string' ? t.memo : '', todos: Array.isArray(t.todos) ? t.todos.filter(x => x && typeof x.id === 'string' && typeof x.text === 'string') : [],
+      timer: { ...base.tools.timer, ...(t.timer || {}) } };
+    const tm = next.tools.timer;
+    for (const key of ['duration','remaining']) if (!Number.isFinite(tm[key]) || tm[key] < 0 || tm[key] > 86400) tm[key] = base.tools.timer[key];
+    if (!Number.isFinite(tm.deadline)) tm.deadline = null;
     return migrate(next, saved);
   }
 

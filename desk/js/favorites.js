@@ -220,7 +220,7 @@
     const want = s.importSelectedId || '';
     let picked = '';
     DESK.store.update((st) => {
-      (rows || []).filter((row) => row.type !== 'backgroundRemoved').forEach((row) => {
+      (rows || []).filter((row) => row.type !== 'backgroundRemoved' && !String(row.type).startsWith('home-')).forEach((row) => {
         if (st.favorites.some((f) => f.originalImageId === row.id)) return;
         if (st.favorites.length >= MAX) return;
         const fav = DESK.store.blankFavorite({

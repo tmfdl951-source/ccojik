@@ -1,0 +1,22 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const source=fs.readFileSync(path.join(__dirname,'../../desk/js/store.js'),'utf8');
+function load(saved) {
+  const data=new Map(saved?[['ccojik-desk-v1',JSON.stringify(saved)]]:[]);
+  const window={DESK:{}};
+  vm.runInNewContext(source,{window,localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)}});
+  const store=window.DESK.store;
+  return {store,state:JSON.parse(JSON.stringify(store.load())),data};
+}
+test('v8 preserves employee data, existing theme, favorites and collapsed state',()=>{
+  const legacy={schemaVersion:8,onboarded:true,theme:'mint',salary:{monthly:4560000,taxMode:'net'},work:{start:'08:00',end:'17:00'},widgetMode:'collapsed',favorites:[{id:'fav-dog',name:'내 최애',originalImageId:'char-original',processedImageId:'char-cut',activeVersion:'processed',quotes:['hi']}],favoriteSettings:{activeFavoriteId:'fav-dog'},ddays:[{id:'d1',title:'휴가'}],leaveByYear:{2026:{total:15,entries:[]}},clipboard:[{id:'c1',text:'기존 문구'}]};
+  const {state}=load(legacy);
+  assert.equal(state.schemaVersion,9);assert.equal(state.theme,'mint');assert.equal(state.salary.monthly,4560000);assert.equal(state.work.start,'08:00');assert.equal(state.widgetMode,'collapsed');assert.equal(state.favorites[0].processedImageId,'char-cut');assert.equal(state.favorites[0].activeVersion,'processed');assert.deepEqual(state.ddays,legacy.ddays);assert.deepEqual(state.leaveByYear,legacy.leaveByYear);assert.equal(state.clipboard[0].text,'기존 문구');assert.equal(state.home.order.length,12);
+});
+test('new profile defaults to mono with 12 unique tiles',()=>{const {state}=load();assert.equal(state.theme,'mono');assert.equal(new Set(state.home.order).size,12);assert.equal(state.tools.timer.remaining,1500);});
+test('v9 order migration repairs invalid and duplicate ids, retains valid customizations',()=>{const {state}=load({schemaVersion:9,home:{order:['memo','memo','bogus'],icons:{memo:'image1'},photoFrame:'flower',wallpaperId:'image2'},tools:{memo:'memo text',todos:[{id:'t',text:'task',done:true}]}});assert.equal(state.home.order[0],'memo');assert.equal(state.home.order.length,12);assert.equal(state.home.icons.memo,'image1');assert.equal(state.home.wallpaperId,'image2');assert.equal(state.tools.memo,'memo text');assert.equal(state.tools.todos[0].done,true);});
+test('legacy v2 leave, custom character import, existing onboarding',()=>{const {state}=load({schemaVersion:2,leave:13.5,characterSettings:{type:'custom',selectedId:'old'}});assert.equal(state.onboarded,true);assert.equal(state.favoriteSettings.pendingImport,true);assert.equal(state.favoriteSettings.importSelectedId,'old');assert.equal(state.leaveByYear[String(new Date().getFullYear())].total,13.5);});
+test('saved home settings reload and reset',()=>{const {store,data}=load();store.update(s=>{s.home.photoId='photo';s.tools.memo='hello';});const saved=JSON.parse(data.get('ccojik-desk-v1'));assert.equal(load(saved).state.home.photoId,'photo');assert.equal(load(saved).state.tools.memo,'hello');assert.equal(store.reset().home.photoId,null);});

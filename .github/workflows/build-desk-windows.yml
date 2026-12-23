@@ -6,6 +6,7 @@ on:
     branches:
       - master
       - desk-windows-app
+      - desk-phone-home-test
     tags:
       - 'v*'
     paths:
@@ -17,6 +18,33 @@ permissions:
   contents: write
 
 jobs:
+  browser-regression:
+    if: github.ref == 'refs/heads/desk-phone-home-test'
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser test runner
+        run: npm install --no-save playwright@1.56.1
+      - name: Install test browser
+        run: npx playwright install chromium
+      - name: Browser regression
+        run: node tests/browser-smoke.cjs
+        env:
+          DESK_SCREENSHOT: home-preview.png
+      - name: Electron window regression
+        run: node tests/electron-smoke.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desk-home-preview
+          path: desktop/home-preview.png
+          if-no-files-found: ignore
   build-windows:
     runs-on: windows-latest
     defaults:
@@ -35,12 +63,15 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Smoke and migration tests
+        run: npm test
+
       - name: Build Windows EXE
-        if: "!startsWith(github.ref, 'refs/tags/v') && !contains(github.event.head_commit.message, '[release-desk]')"
+        if: "github.ref == 'refs/heads/desk-phone-home-test' || (!startsWith(github.ref, 'refs/tags/v') && !contains(github.event.head_commit.message, '[release-desk]'))"
         run: npm run dist
 
       - name: Ensure version tag exists
-        if: "startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release-desk]')"
+        if: "github.ref != 'refs/heads/desk-phone-home-test' && (startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release-desk]'))"
         shell: pwsh
         run: |
           $version = node -p "require('./package.json').version"
@@ -54,13 +85,13 @@ jobs:
           }
 
       - name: Publish GitHub Release
-        if: "startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release-desk]')"
+        if: "github.ref != 'refs/heads/desk-phone-home-test' && (startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release-desk]'))"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run release
 
       - name: Upload EXE artifacts
-        if: "!startsWith(github.ref, 'refs/tags/v') && !contains(github.event.head_commit.message, '[release-desk]')"
+        if: "github.ref == 'refs/heads/desk-phone-home-test' || (!startsWith(github.ref, 'refs/tags/v') && !contains(github.event.head_commit.message, '[release-desk]'))"
         uses: actions/upload-artifact@v4
         with:
           name: ccojik-desk-windows

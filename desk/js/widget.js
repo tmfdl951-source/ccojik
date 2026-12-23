@@ -7,7 +7,7 @@
   const { $, $$, el, setText, toast, toMinutes, formatDuration, formatWon } = DESK.ui;
   const FAV = DESK.favorites;
 
-  const SCREENS = ['translator', 'clip', 'calendar', 'theme', 'settings'];
+  const SCREENS = ['home','work','dday','memo','todo','timer','calc','translator', 'clip', 'calendar', 'theme', 'settings'];
   const TAX_LABEL = { gross: '세전', net: '세후' };
   const SCALES = [
     { label: '작게', value: 0.8 },
@@ -22,6 +22,8 @@
   const OK_TYPES = ['image/png', 'image/webp', 'image/jpeg'];
   const BASE_SRC = 'assets/characters/web/2x/default-idle.webp';
   const THEMES = [
+    { key: 'mono', name: 'Monochrome', colors: ['#f5f5f3', '#e5e5e3', '#62666a'] },
+    { key: 'retro98', name: 'Retro 98', colors: ['#c9c8c4', '#f0efec', '#355678'] },
     { key: 'lavender', name: 'Lavender', colors: ['#f7f3fb', '#efe7fa', '#8d77b5'] },
     { key: 'cream-pink', name: 'Cream Pink', colors: ['#fdf5f7', '#fdeaf1', '#bd7089'] },
     { key: 'mint', name: 'Mint', colors: ['#f1f8f5', '#eaf6f1', '#4f8f77'] },
@@ -30,7 +32,7 @@
     { key: 'mocha', name: 'Mocha Beige', colors: ['#f8f6f1', '#f0e9df', '#8a705a'] },
   ];
 
-  let current = 'calendar';
+  let current = 'home';
   let timer = 0;
   let home = null;                // 홈 요약 { el, stage }
   let dbOk = false;
@@ -68,6 +70,10 @@
   function show(name) {
     if (!SCREENS.includes(name)) return;
     current = name;
+    $('#app').dataset.screen = name;
+    $('#home-edit-header').hidden = name !== 'home';
+    $('#home-return').setAttribute('aria-current', name === 'home' ? 'page' : 'false');
+    DESK.home.enter(name);
     SCREENS.forEach((s) => {
       const box = $('#screen-' + s);
       if (box) box.hidden = s !== name;
@@ -83,6 +89,7 @@
 
     if (name === 'calendar') { DESK.calendar.repaint(); renderCalendarFoot(); }
     if (name === 'theme') renderDressUp();
+    if (name === 'dday') renderDDay();
     if (name === 'settings') fillSettings();
   }
 
@@ -261,6 +268,7 @@
     const d = summaryData();
     applyAccent(d.fav);
     renderInto(home, d);
+    DESK.home.tick(d, d.fav ? imageUrl(FAV.activeImageId(d.fav)) : null);
   }
 
   // ---- 캘린더 하단 ----
@@ -1083,7 +1091,9 @@
       fillSettings();
       renderSummary();
       toast(removed === null ? '초기화했어요 (이미지는 지우지 못했어요)' : '초기화했어요');
-      show('calendar');
+      DESK.home.reset();
+      show('home');
+      applyFold();
       openOnboarding();
     });
   }
@@ -1253,7 +1263,8 @@
       if (e.key === 'Escape') closeSheet();
     });
 
-    show('calendar');
+    DESK.home.init(show);
+    show('home');
     applyFold();
     renderSummary();
     renderCalendarFoot();

@@ -1,0 +1,43 @@
+// Run against desk/ served on localhost; PLAYWRIGHT_PATH can point to an installed copy.
+const { chromium }=require(process.env.PLAYWRIGHT_PATH||'playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'), path=require('node:path'), http=require('node:http'), os=require('node:os');
+const root=path.resolve(__dirname,'../../desk');
+const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.png':'image/png','.webp':'image/webp','.webmanifest':'application/manifest+json'};
+const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}fs.readFile(file,(err,body)=>{if(err){res.writeHead(404).end();return;}res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream'});res.end(body);});});
+(async()=>{
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
+ const page=await browser.newPage({viewport:{width:400,height:720},serviceWorkers:'block'}); const errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ await page.route('https://**/*',r=>r.abort());
+ const url=process.env.DESK_URL||'http://127.0.0.1:'+server.address().port+'/widget.html';
+ await page.goto(url);await page.evaluate(()=>{localStorage.setItem('ccojik-desk-v1',JSON.stringify({schemaVersion:8,onboarded:true,theme:'mono',salary:{monthly:4321000},clipboard:[{id:'test',text:'기존 복붙',category:'보고',favorite:true}],favorites:[{id:'fav-dog',name:'꼬직 기본'}]}));});await page.reload();
+ await page.waitForSelector('#home-grid .home-tile'); assert.equal(await page.locator('#home-grid .home-tile').count(),12);
+ assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('#home-grid')).gridTemplateColumns.split(' ').length),4);
+ await page.screenshot({path:process.env.DESK_SCREENSHOT||path.join(os.tmpdir(),'desk-home.png')});
+ for(const id of ['work','calendar','translator','clip','dday','theme','settings','memo','todo','timer','calc']){
+  await page.locator('.tile-'+id+' .home-app').click(); assert(await page.locator('#screen-'+id).isVisible());
+  if(id==='clip') assert(await page.getByText('기존 복붙').isVisible());
+  if(id==='memo') await page.locator('#memo-text').fill('persist me');
+  if(id==='todo'){await page.locator('#todo-text').fill('weekly report');await page.locator('#todo-form button').click();await page.locator('#todo-list input').check();}
+  if(id==='timer'){await page.locator('#timer-minutes').fill('1');await page.locator('#timer-minutes').dispatchEvent('change');await page.locator('#timer-start').click();assert.equal(await page.locator('#timer-start').textContent(),'일시정지');}
+  if(id==='calc'){for(const k of ['7','×','8','='])await page.locator('#calc-keys button').filter({hasText:new RegExp('^'+k.replace(/[.*+?^$${}()|[\]\\]/g,'\\$&')+'$')}).click();assert.equal(await page.locator('#calc-display').textContent(),'56');}
+  await page.locator('#home-return').click();
+ }
+ await page.locator('#home-edit').click();await page.locator('#home-frame').selectOption('flower');await page.locator('#home-icon-set').selectOption('ink');
+ await page.locator('.tile-memo').dragTo(page.locator('.tile-calendar'));assert.equal(await page.locator('#home-grid .home-tile').nth(2).getAttribute('data-id'),'memo');
+ // Generate a valid image via canvas (avoids relying on external assets).
+ const bytes=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=16;c.height=16;c.getContext('2d').fillRect(0,0,16,16);return c.toDataURL('image/png').split(',')[1];});
+ const file={name:'test.png',mimeType:'image/png',buffer:Buffer.from(bytes,'base64')};
+ const waitId=key=>page.waitForFunction(key=>{const h=JSON.parse(localStorage.getItem('ccojik-desk-v1')).home;return key==='icon'?h.icons.memo:h[key];},key);
+ await page.locator('#home-photo-upload').setInputFiles(file);await waitId('photoId');await page.waitForFunction(()=>document.querySelector('#home-photo-img').src.startsWith('blob:'));
+ await page.locator('#home-wall-upload').setInputFiles(file);await waitId('wallpaperId');await page.waitForFunction(()=>document.querySelector('#screen-home').style.backgroundImage.includes('blob:'));
+ await page.locator('#home-icon-target').selectOption('memo');await page.locator('#home-icon-upload').setInputFiles(file);await waitId('icon');await page.waitForSelector('.tile-memo img');
+ await page.locator('#home-edit-done').click();await page.locator('#fold-btn').click();assert(await page.locator('#app').evaluate(e=>e.classList.contains('is-collapsed')));assert(await page.locator('#summary').isVisible());assert(!(await page.locator('#content-panel').isVisible()));await page.locator('#fold-btn').click();
+ await page.reload();await page.waitForSelector('.tile-memo img');assert(await page.locator('.frame-flower').isVisible());assert.equal(await page.locator('#home-grid .home-tile').nth(2).getAttribute('data-id'),'memo');
+ await page.locator('.tile-memo .home-app').click();assert.equal(await page.locator('#memo-text').inputValue(),'persist me');await page.locator('#home-return').click();
+ await page.locator('.tile-todo .home-app').click();assert(await page.locator('#todo-list input').isChecked());await page.locator('#home-return').click();
+ await page.locator('.tile-theme .home-app').click();await page.getByRole('button',{name:'Retro 98 테마'}).click();assert.equal(await page.locator('html').getAttribute('data-theme'),'retro98');await page.locator('#home-return').click();
+ assert.deepEqual(errors,[]);console.log('PASS: launcher, 11 app routes, v8 migration, memo/todo/timer/calc, drag, 3 IndexedDB uploads, reload, fold, retro theme; no page errors');await browser.close();server.close();
+})().catch(e=>{console.error(e);process.exit(1)});
