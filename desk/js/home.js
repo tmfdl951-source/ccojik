@@ -89,6 +89,7 @@
     $('#home-icon-set').value = h.iconSet;
     $('#home-theme').value = DESK.store.get().theme;
     $('#home-frame').value = h.photoFrame;
+    $('#theme-photo-frame').value = h.photoFrame;
     $('#home-bg').value = h.background;
     syncIconControls();
     if (lastData) tick(lastData, favoriteUrl);
@@ -209,7 +210,9 @@
     $('#home-theme').onchange=e=>{DESK.store.update(s=>s.theme=e.target.value);document.documentElement.dataset.theme=e.target.value;};
     $('#home-edit-done').onclick=()=>edit(false);
     $('#home-icon-set').onchange=e=>{update(h=>h.iconSet=e.target.value);render();};
-    $('#home-frame').onchange=e=>{update(h=>h.photoFrame=e.target.value);render();};
+    const setPhotoFrame=e=>{update(h=>h.photoFrame=e.target.value);render();};
+    $('#home-frame').onchange=setPhotoFrame;
+    $('#theme-photo-frame').onchange=setPhotoFrame;
     $('#home-bg').oninput=e=>{update(h=>h.background=e.target.value);$('#screen-home').style.setProperty('--home-bg',e.target.value);};
     $('#home-order-reset').onclick=()=>{update(h=>h.order=[...DESK.store.DEFAULTS.home.order]);render();};
     for(const id of Object.keys(apps).filter(x=>x!=='work'&&x!=='photo')) { const option=el('option','',apps[id][0]);option.value=id;$('#home-icon-target').append(option); }

@@ -13,7 +13,15 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  await page.route('https://**/*',r=>r.abort());
  const url=process.env.DESK_URL||'http://127.0.0.1:'+server.address().port+'/widget.html';
  await page.goto(url);await page.evaluate(()=>{localStorage.setItem('ccojik-desk-v1',JSON.stringify({schemaVersion:8,onboarded:true,theme:'mono',salary:{monthly:4321000},clipboard:[{id:'test',text:'기존 복붙',category:'보고',favorite:true}],favorites:[{id:'fav-dog',name:'꼬직 기본'}]}));});await page.reload();
- await page.waitForSelector('#home-grid .home-tile'); assert.equal(await page.locator('#home-grid .home-tile').count(),12);
+ await page.waitForSelector('#home-grid .home-tile'); 
+ const noFrameStyle=()=>page.locator('#home-photo-img').evaluate(e=>{const s=getComputedStyle(e);return [s.backgroundColor,s.objectFit,s.clipPath]});
+ assert.deepEqual(await noFrameStyle(),['rgba(0, 0, 0, 0)','contain','none']);
+ assert(!(await page.locator('#home-photo-caption').isVisible()));
+ await page.locator('.tile-theme .home-app').click();await page.locator('#theme-photo-frame').selectOption('heart');
+ await page.locator('#home-return').click();assert(await page.locator('.frame-heart').isVisible());
+ await page.locator('.tile-theme .home-app').click();await page.locator('#theme-photo-frame').selectOption('none');
+ await page.locator('#home-return').click();assert.deepEqual(await noFrameStyle(),['rgba(0, 0, 0, 0)','contain','none']);
+ assert.equal(await page.locator('#home-grid .home-tile').count(),12);
  assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('#home-grid')).gridTemplateColumns.split(' ').length),4);
  await page.screenshot({path:process.env.DESK_SCREENSHOT||path.join(os.tmpdir(),'desk-home.png')});
  for(const id of ['work','calendar','translator','clip','dday','theme','settings','memo','todo','timer','calc']){
