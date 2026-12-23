@@ -1,6 +1,7 @@
 'use strict';
 
 const { app, BrowserWindow, ipcMain, screen, shell, dialog } = require('electron');
+const { autoUpdater } = require('electron-updater');
 const path = require('node:path');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -14,6 +15,72 @@ let win = null;
 let fullBounds = null;
 let collapsed = false;
 let server = null;
+let updateTimer = null;
+let updateDialogOpen = false;
+
+autoUpdater.autoDownload = true;
+autoUpdater.autoInstallOnAppQuit = true;
+autoUpdater.allowPrerelease = false;
+
+function checkForUpdates() {
+  if (!app.isPackaged) return Promise.resolve(null);
+  return autoUpdater.checkForUpdates().catch((err) => {
+    console.warn('[updater] update check failed:', err && err.message ? err.message : err);
+    return null;
+  });
+}
+
+function setupAutoUpdater() {
+  if (!app.isPackaged) return;
+
+  autoUpdater.on('checking-for-update', () => {
+    console.log('[updater] checking');
+  });
+
+  autoUpdater.on('update-available', (info) => {
+    console.log('[updater] update available:', info && info.version);
+  });
+
+  autoUpdater.on('update-not-available', (info) => {
+    console.log('[updater] up to date:', info && info.version);
+  });
+
+  autoUpdater.on('download-progress', (progress) => {
+    const pct = progress && Number.isFinite(progress.percent)
+      ? progress.percent.toFixed(1)
+      : '?';
+    console.log('[updater] downloading:', pct + '%');
+  });
+
+  autoUpdater.on('error', (err) => {
+    console.warn('[updater] error:', err && err.message ? err.message : err);
+  });
+
+  autoUpdater.on('update-downloaded', async (info) => {
+    if (updateDialogOpen) return;
+    updateDialogOpen = true;
+    try {
+      const result = await dialog.showMessageBox(win || undefined, {
+        type: 'info',
+        title: '꼬직 DESK 업데이트',
+        message: '새 버전 다운로드가 완료됐어요.',
+        detail: `v${info.version}으로 업데이트하려면 앱을 재시작해주세요.\n월급·연차·최애 이미지 등 사용자 설정은 그대로 유지됩니다.`,
+        buttons: ['지금 재시작', '나중에'],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true,
+      });
+      if (result.response === 0) {
+        autoUpdater.quitAndInstall(false, true);
+      }
+    } finally {
+      updateDialogOpen = false;
+    }
+  });
+
+  setTimeout(checkForUpdates, 5000);
+  updateTimer = setInterval(checkForUpdates, 6 * 60 * 60 * 1000);
+}
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -246,6 +313,7 @@ if (!gotLock) {
     try {
       await startLocalServer();
       createWindow();
+      setupAutoUpdater();
     } catch (err) {
       dialog.showErrorBox(
         '꼬직 DESK 실행 오류',
@@ -260,7 +328,11 @@ if (!gotLock) {
   });
 }
 
-app.on('before-quit', stopLocalServer);
+app.on('before-quit', () => {
+  if (updateTimer) clearInterval(updateTimer);
+  updateTimer = null;
+  stopLocalServer();
+});
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
