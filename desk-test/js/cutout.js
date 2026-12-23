@@ -40,6 +40,123 @@
 
   let segmenter = null;
   let loading = null;
+  // Generic salient-object segmentation (U²-Net small, Apache-2.0).
+  // ONNX runtime runs in the browser; only model/runtime files are downloaded.
+  const ORT_ROOT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
+  const OBJECT_MODEL = 'https://huggingface.co/nfa04/u2netp-onnx/resolve/8e72726f035efc3d1918c96b020d536f2b69ba0c/u2netp.onnx';
+  const MODEL_SHA = '309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8';
+  let objectSession = null, objectLoading = null;
+  const ENGINE_KEYS = ['auto', 'person', 'color'];
+
+  function timeout(promise, ms, message) {
+    let timer;
+    return Promise.race([promise, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), ms);
+    })]).finally(() => clearTimeout(timer));
+  }
+
+  function loadOrt() {
+    if (window.ort && window.ort.InferenceSession) return Promise.resolve(window.ort);
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      let timer;
+      const done = (err) => { clearTimeout(timer); script.onload = null; script.onerror = null;
+        if (err) { script.remove(); reject(err); } else resolve(window.ort); };
+      script.src = ORT_ROOT + 'ort.min.js'; script.async = true; script.crossOrigin = 'anonymous';
+      script.onload = () => done(window.ort && window.ort.InferenceSession ? null : new Error('추론 엔진 초기화 실패'));
+      script.onerror = () => done(new Error('추론 엔진 다운로드 실패'));
+      timer = setTimeout(() => done(new Error('추론 엔진 다운로드 시간 초과')), 15000);
+      document.head.appendChild(script);
+    });
+  }
+
+  async function fetchModel() {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 25000);
+    try {
+      const response = await fetch(OBJECT_MODEL, { signal: ctrl.signal });
+      if (!response.ok) throw new Error('사물 모델 다운로드 실패');
+      const bytes = await response.arrayBuffer();
+      if (bytes.byteLength !== 4574861) throw new Error('사물 모델 파일 크기 불일치');
+      if (globalThis.crypto && crypto.subtle) {
+        const digest = await crypto.subtle.digest('SHA-256', bytes);
+        const hex = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,'0')).join('');
+        if (hex !== MODEL_SHA) throw new Error('사물 모델 검증 실패');
+      }
+      return bytes;
+    } finally { clearTimeout(timer); }
+  }
+
+  function loadObject() {
+    if (objectSession) return Promise.resolve(objectSession);
+    if (objectLoading) return objectLoading;
+    objectLoading = Promise.all([loadOrt(), fetchModel()]).then(([ort, bytes]) => {
+      ort.env.wasm.wasmPaths = ORT_ROOT;
+      ort.env.wasm.numThreads = 1;
+      return timeout(ort.InferenceSession.create(bytes, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' }), 40000, '사물 모델 준비 시간 초과');
+    }).then(s => { objectSession = s; return s; }).finally(() => { objectLoading = null; });
+    return objectLoading;
+  }
+
+  async function objectAlpha(canvas) {
+    const s = await loadObject();
+    const n = 320, small = canvasOf(n, n);
+    const ctx = small.getContext('2d', {willReadFrequently:true});
+    ctx.drawImage(canvas, 0, 0, n, n);
+    const rgba = ctx.getImageData(0, 0, n, n).data, data = new Float32Array(n*n*3);
+    const means = [0.485,0.456,0.406], std = [0.229,0.224,0.225];
+    let max = 1;
+    for (let i=0;i<rgba.length;i+=4) max=Math.max(max,rgba[i],rgba[i+1],rgba[i+2]);
+    for(let i=0;i<n*n;i++) for(let c=0;c<3;c++) data[c*n*n+i]=(rgba[4*i+c]/max-means[c])/std[c];
+    const input = new window.ort.Tensor('float32',data,[1,3,n,n]);
+    const result = await timeout(s.run({[s.inputNames[0]]:input}), 45000, '사물 추론 시간 초과');
+    const tensor = result[s.outputNames[0]];
+    if (!tensor || !tensor.data || tensor.data.length !== n*n) throw new Error('사물 마스크 형식 오류');
+    let min=Infinity, high=-Infinity;
+    for (const v of tensor.data) { if(!Number.isFinite(v)) throw new Error('마스크 값 오류');min=Math.min(min,v);high=Math.max(high,v); }
+    if (high-min < .035) throw new Error('뚜렷한 사물을 찾지 못했어요');
+    const out=new Uint8ClampedArray(n*n);
+    for(let i=0;i<out.length;i++) out[i]=255*(tensor.data[i]-min)/(high-min);
+    return {data:out,w:n,h:n};
+  }
+
+  // Offline fallback: learn frequent edge/peripheral colours and softly remove their
+  // matching pixels, preserving distinctive central subject colours. No network.
+  function colorMask(rgba, w, h, strength='normal') {
+    const buckets=new Map();
+    const add=(r,g,b,weight)=>{const key=(r>>4)*256+(g>>4)*16+(b>>4);const a=buckets.get(key)||[0,0,0,0];a[0]+=weight;a[1]+=r*weight;a[2]+=g*weight;a[3]+=b*weight;buckets.set(key,a);};
+    for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
+      const edge=Math.min(x/(w-1||1),1-x/(w-1||1),y/(h-1||1),1-y/(h-1||1));
+      if(edge>.25)continue;
+      const i=(y*w+x)*4;
+      if(rgba[i+3]<32)continue;
+      add(rgba[i],rgba[i+1],rgba[i+2],edge<.07?3:1);
+    }
+    const palette=[...buckets.values()].sort((a,b)=>b[0]-a[0]).slice(0,14).map(a=>[a[1]/a[0],a[2]/a[0],a[3]/a[0]]);
+    if(!palette.length)throw new Error('배경색을 찾지 못했어요');
+    const threshold={soft:19,normal:32,hard:46}[strength]||32;
+    const mask=new Uint8ClampedArray(w*h);
+    for(let i=0;i<mask.length;i++){
+      const o=i*4,r=rgba[o],g=rgba[o+1],b=rgba[o+2];
+      let nearest=Infinity;
+      for(const c of palette)nearest=Math.min(nearest,Math.hypot(r-c[0],g-c[1],b-c[2]));
+      const q=Math.max(0,Math.min(1,(nearest-threshold*.55)/(threshold*.8)));
+      mask[i]=Math.round(255*q*q*(3-2*q));
+    }
+    return {data:mask,w,h};
+  }
+
+  function localAlpha(canvas, strength, quality) {
+    const s=fit(canvas.width,canvas.height,quality==='fine'?640:420), small=canvasOf(s.w,s.h);
+    const ctx=small.getContext('2d',{willReadFrequently:true});ctx.drawImage(canvas,0,0,s.w,s.h);
+    return colorMask(ctx.getImageData(0,0,s.w,s.h).data,s.w,s.h,strength);
+  }
+
+  function maskValid(mask) {
+    const ratio=keptRatio(mask);
+    return ratio>=MIN_KEPT && ratio<.985;
+  }
+
 
   /** CDN 에서 모듈과 모델을 받아야 하므로 file:// 에서는 쓸 수 없다 */
   function supported() {
@@ -425,29 +542,42 @@
    * 원본 blob -> 배경을 지운 PNG blob.
    * opts: { quality: 'fast'|'fine', strength: 'soft'|'normal'|'hard' }
    */
-  function run(blob, opts) {
-    if (!supported()) return Promise.reject(new Error('이 환경에서는 배경 제거를 쓸 수 없어요'));
-    const o = opts || {};
-    const quality = QUALITY[o.quality] ? o.quality : 'fast';
-    const s = STRENGTH[o.strength] || STRENGTH.normal;
-    const maxSide = QUALITY[quality];
-
-    return Promise.all([decode(blob, maxSide), load()]).then((pair) => {
-      const canvas = pair[0];
-      const seg = pair[1];
-      let mask = segmentAlpha(seg, canvas);
-      if (quality === 'fine') mask = refine(seg, canvas, mask, maxSide);
-
-      ramp(mask, s, floorOf(mask));
-      if (s.grow) morph(mask, Math.abs(s.grow), s.grow > 0 ? 1 : -1);
-      close(mask, 1);
-      fillHoles(mask, HOLE_FRAC);
-      dropSpecks(mask, SPECK_FRAC);
-      feather(mask, Math.max(1, Math.round(Math.max(mask.w, mask.h) / 800)));
-
-      if (keptRatio(mask) < MIN_KEPT) throw new Error('지울 배경을 찾지 못했어요');
-      return composite(canvas, mask);
-    });
+  async function run(blob, opts) {
+    if (!supported()) throw new Error('이 환경에서는 배경 제거를 쓸 수 없어요');
+    const o=opts||{}, quality=QUALITY[o.quality]?o.quality:'fast';
+    const strength=STRENGTH[o.strength]?o.strength:'normal', s=STRENGTH[strength];
+    const engine=ENGINE_KEYS.includes(o.engine)?o.engine:'auto';
+    const progress=typeof o.onProgress==='function'?o.onProgress:()=>{};
+    const result=typeof o.onResult==='function'?o.onResult:()=>{};
+    const canvas=await decode(blob,QUALITY[quality]);
+    let mask, used=engine;
+    try {
+      if(engine==='person'){
+        progress('인물 모델을 불러오는 중...');
+        const seg=await timeout(load(),25000,'인물 모델 준비 시간 초과');
+        mask=segmentAlpha(seg,canvas);
+        if(quality==='fine')mask=refine(seg,canvas,mask,QUALITY[quality]);
+      } else if(engine==='auto'){
+        progress('캐릭터·사물 모델을 준비하는 중 (첫 실행은 오래 걸릴 수 있어요)...');
+        mask=await objectAlpha(canvas);
+      } else mask=localAlpha(canvas,strength,quality);
+      if(engine!=='color')ramp(mask,s,floorOf(mask));
+      if(!maskValid(mask))throw new Error('전경과 배경을 구분하지 못했어요');
+    } catch(err) {
+      if(engine==='color')throw err;
+      progress('모델 사용 불가 · 색상 기반 제거로 다시 시도 중...');
+      used='color';
+      mask=localAlpha(canvas,strength,quality);
+      if(!maskValid(mask))throw new Error('자동으로 구분하기 어려운 이미지예요. 직접 지우기를 사용해 주세요.');
+    }
+    progress('이미지 경계를 정리하는 중...');
+    if(s.grow)morph(mask,Math.abs(s.grow),s.grow>0?1:-1);
+    close(mask,1);fillHoles(mask,HOLE_FRAC);dropSpecks(mask,SPECK_FRAC);
+    feather(mask,Math.max(1,Math.round(Math.max(mask.w,mask.h)/800)));
+    if(!maskValid(mask))throw new Error('유효한 배경 제거 결과가 없어요. 직접 지우기를 사용해 주세요.');
+    const out=await composite(canvas,mask);
+    result(used);
+    return out;
   }
 
   /** 이미 투명 배경인지 대충 본다 — 64x64 로 줄여 완전 투명 픽셀 비율만 센다. */
@@ -467,6 +597,6 @@
 
   DESK.cutout = {
     supported, run, alphaRatio,
-    ALPHA_HINT, QUALITY, QUALITY_KEYS, STRENGTH_KEYS,
+    ALPHA_HINT, QUALITY, QUALITY_KEYS, STRENGTH_KEYS, ENGINE_KEYS, colorMask,
   };
 })(window.DESK);

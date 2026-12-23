@@ -54,6 +54,7 @@
       dailyQuote: { date: '', favoriteId: '', index: 0 },
       decoration: 'none',              // none | heart | star | ribbon | ticket
       decorationLevel: 'few',          // none | few | normal
+      cutEngine: 'auto',
       cutQuality: 'fast',              // fast | fine — 배경 제거 처리 방식
       cutStrength: 'normal',           // soft | normal | hard — 배경 제거 강도
       pendingImport: false,            // 옛 업로드 이미지를 최애로 옮겨야 하는지
@@ -62,7 +63,7 @@
     ddays: [],
     // 연차: 연도별 { total, entries:[{id,date,type}] }
     leaveByYear: {},
-    translator: { relation: '상사', intent: '확인', tone: 'soft' },
+    translator: { relation: '상사', intent: '자동', tone: 'soft' },
     clipboardMonth: '',
     clipboard: [],
   };
