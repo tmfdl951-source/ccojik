@@ -497,6 +497,7 @@
 
 <!-- 부분 복구 (꾸미기에서만 열린다 — 홈 레이아웃에는 영향 없음) -->
 <div class="rt-scrim" id="rt-scrim" hidden></div>
+<div class="rt-brush-ring" id="rt-brush-ring" hidden aria-hidden="true"></div>
 <div class="rt-sheet" id="rt-sheet" role="dialog" aria-modal="true" aria-labelledby="rt-title" hidden>
   <div class="rt-head">
     <h2 class="rt-title" id="rt-title">이미지 브러시 편집</h2>
@@ -512,7 +513,11 @@
     </div>
   </div>
   <div class="rt-bar">
-    <div class="chips" role="group" aria-label="붓 굵기" id="rt-sizes"></div>
+    <div class="rt-size-control">
+      <label for="rt-size">브러시 크기</label>
+      <input id="rt-size" class="rt-size-slider" type="range" min="2" max="120" step="1" value="44" />
+      <output id="rt-size-value" for="rt-size">—</output>
+    </div>
     <button type="button" class="btn btn-ghost btn-sm" id="rt-undo">실행 취소</button>
   </div>
   <p class="sec-note rt-hint">지우개로 남은 배경을 칠하세요. 잘못 지웠다면 복구 또는 실행 취소를 사용하세요.</p>
