@@ -27,11 +27,27 @@
     render();
   }
   function syncPhoto() {
-    const img = $('#home-photo-img'); if (!img) return;
     const h = state(), src = urls.get(h.photoId) || favoriteUrl || fallback;
-    if (img.getAttribute('src') !== src) img.src = src;
-    img.alt = h.photoId ? '내 사진' : favoriteName || '꼬직 기본 이미지';
-    setText($('#home-photo-caption'), h.photoId ? 'my favorite' : favoriteName || 'my favorite');
+    const name = h.photoId ? '내 사진' : favoriteName || '꼬직 기본 이미지';
+    const caption = h.photoId ? 'my favorite' : favoriteName || 'my favorite';
+    for (const [imageId, captionId] of [['home-photo-img','home-photo-caption'],['theme-preview-img','theme-preview-caption']]) {
+      const img = $('#'+imageId);
+      if (!img) continue;
+      if (img.getAttribute('src') !== src) img.src = src;
+      img.alt = name;
+      setText($('#'+captionId), caption);
+    }
+    const preview = $('#theme-preview-frame');
+    if (preview) {
+      const cls = 'photo-frame frame-'+h.photoFrame;
+      if (preview.className !== cls) preview.className = cls;
+    }
+    const stage = $('#theme-preview-stage');
+    if (stage) {
+      stage.style.setProperty('--home-bg',h.background);
+      const bg = urls.has(h.wallpaperId) ? 'linear-gradient(#ffffff54,#ffffff54),url("'+urls.get(h.wallpaperId)+'")' : '';
+      if (stage.style.backgroundImage !== bg) stage.style.backgroundImage = bg;
+    }
   }
   function render() {
     const h = state(), grid = $('#home-grid');
@@ -213,7 +229,7 @@
     const setPhotoFrame=e=>{update(h=>h.photoFrame=e.target.value);render();};
     $('#home-frame').onchange=setPhotoFrame;
     $('#theme-photo-frame').onchange=setPhotoFrame;
-    $('#home-bg').oninput=e=>{update(h=>h.background=e.target.value);$('#screen-home').style.setProperty('--home-bg',e.target.value);};
+    $('#home-bg').oninput=e=>{update(h=>h.background=e.target.value);$('#screen-home').style.setProperty('--home-bg',e.target.value);syncPhoto();};
     $('#home-order-reset').onclick=()=>{update(h=>h.order=[...DESK.store.DEFAULTS.home.order]);render();};
     for(const id of Object.keys(apps).filter(x=>x!=='work'&&x!=='photo')) { const option=el('option','',apps[id][0]);option.value=id;$('#home-icon-target').append(option); }
     const iconKey=()=> 'icon:'+$('#home-icon-target').value;

@@ -17,8 +17,16 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  const noFrameStyle=()=>page.locator('#home-photo-img').evaluate(e=>{const s=getComputedStyle(e);return [s.backgroundColor,s.objectFit,s.clipPath]});
  assert.deepEqual(await noFrameStyle(),['rgba(0, 0, 0, 0)','contain','none']);
  assert(!(await page.locator('#home-photo-caption').isVisible()));
- await page.locator('.tile-theme .home-app').click();await page.locator('#theme-photo-frame').selectOption('heart');
- await page.locator('#home-return').click();assert(await page.locator('.frame-heart').isVisible());
+ await page.locator('.tile-theme .home-app').click();
+ assert(await page.locator('#theme-preview-stage').isVisible());
+ for(const frame of ['none','heart','flower','circle','polaroid','photocard','heart']){
+  await page.locator('#theme-photo-frame').selectOption(frame);
+  assert(await page.locator('#theme-preview-frame.frame-'+frame).isVisible());
+  assert.equal(await page.locator('#theme-preview-img').getAttribute('src'),await page.locator('#home-photo-img').getAttribute('src'));
+  const styles=await page.evaluate(()=>['theme-preview-img','home-photo-img'].map(id=>{const s=getComputedStyle(document.getElementById(id));return [s.clipPath,s.backgroundColor,s.objectFit]}));
+  assert.deepEqual(styles[0],styles[1]);
+ }
+ await page.locator('#home-return').click();assert(await page.locator('.tile-photo .frame-heart').isVisible());
  await page.locator('.tile-theme .home-app').click();await page.locator('#theme-photo-frame').selectOption('none');
  await page.locator('#home-return').click();assert.deepEqual(await noFrameStyle(),['rgba(0, 0, 0, 0)','contain','none']);
  assert.equal(await page.locator('#home-grid .home-tile').count(),12);
@@ -78,7 +86,7 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  await page.waitForSelector('.tile-memo img');
  const savedAlpha=await page.evaluate(async()=>{const row=await DESK.db.get(DESK.store.get().home.icons.memo);const b=await createImageBitmap(row.blob),c=document.createElement('canvas');c.width=b.width;c.height=b.height;const ctx=c.getContext('2d');ctx.drawImage(b,0,0);b.close();return ctx.getImageData(16,16,1,1).data[3]});assert.equal(savedAlpha,0);
  await page.locator('#home-edit-done').click();await page.locator('#fold-btn').click();assert(await page.locator('#app').evaluate(e=>e.classList.contains('is-collapsed')));assert(await page.locator('#summary').isVisible());assert(!(await page.locator('#content-panel').isVisible()));await page.locator('#fold-btn').click();
- await page.reload();await page.waitForSelector('.tile-memo img');assert(await page.locator('.frame-flower').isVisible());assert.equal(await page.locator('#home-grid .home-tile').nth(2).getAttribute('data-id'),'memo');
+ await page.reload();await page.waitForSelector('.tile-memo img');assert(await page.locator('.tile-photo .frame-flower').isVisible());assert.equal(await page.locator('#home-grid .home-tile').nth(2).getAttribute('data-id'),'memo');
  await page.locator('.tile-memo .home-app').click();assert.equal(await page.locator('#memo-text').inputValue(),'persist me');await page.locator('#home-return').click();
  await page.locator('.tile-todo .home-app').click();assert(await page.locator('#todo-list input').isChecked());await page.locator('#home-return').click();
  await page.locator('#home-edit').click();await page.locator('.tile-memo .tile-icon-reset').click();await page.waitForFunction(()=>!DESK.store.get().home.icons.memo);await page.waitForFunction(()=>!document.querySelector('.tile-memo img'));assert(!(await page.locator('.tile-memo .home-app-icon').evaluate(e=>e.classList.contains('is-custom'))));
