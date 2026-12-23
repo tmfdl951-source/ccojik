@@ -8,7 +8,7 @@
   'use strict';
 
   const WORK_MAX = 1024;      // 편집용 해상도. 위젯 캐릭터는 120px 남짓이라 충분하다.
-  const BRUSHES = [10, 24, 48];
+  const BRUSHES = [8, 20, 44, 88];
   const ZOOMS = [1, 1.5, 2, 3];
   const UNDO_MAX = 12;
 
@@ -42,15 +42,16 @@
   }
 
   /** 누끼본의 알파만 뽑아 마스크로 쓴다. 색은 base 에서 온다. */
-  function maskFrom(cutCanvas) {
+  function maskFrom(cutCanvas, baseCanvas) {
     const { width: w, height: h } = cutCanvas;
     const px = cutCanvas.getContext('2d').getImageData(0, 0, w, h).data;
+    const original = baseCanvas.getContext('2d').getImageData(0, 0, w, h).data;
     const img = new ImageData(w, h);
     const out = img.data;
     for (let i = 0; i < w * h; i += 1) {
       const o = i * 4;
       out[o] = 255; out[o + 1] = 255; out[o + 2] = 255;
-      out[o + 3] = px[o + 3];
+      out[o + 3] = original[o+3] ? Math.min(255,Math.round(px[o+3]*255/original[o+3])) : 0;
     }
     const cv = canvasOf(w, h);
     // 붓질마다 알파를 읽어 가므로 미리 읽기 전용 힌트를 준다
@@ -94,10 +95,11 @@
   }
 
   /** 붓 한 번. 복구는 알파를 더하고, 지우기는 덜어낸다. */
+  const diameter = () => Math.max(2,brush*Math.max(mask.width,mask.height)/512);
   function stamp(x, y) {
     const ctx = mask.getContext('2d');
-    const r = brush / 2;
-    const g = ctx.createRadialGradient(x, y, r * 0.55, x, y, r);
+    const r = diameter() / 2;
+    const g = ctx.createRadialGradient(x, y, r * 0.8, x, y, r);
     const on = tool === 'restore';
     g.addColorStop(0, on ? 'rgba(255,255,255,1)' : 'rgba(0,0,0,1)');
     g.addColorStop(1, on ? 'rgba(255,255,255,0)' : 'rgba(0,0,0,0)');
@@ -115,7 +117,7 @@
     const dx = x - last.x;
     const dy = y - last.y;
     const dist = Math.hypot(dx, dy);
-    const step = Math.max(1, brush / 4);
+    const step = Math.max(1, diameter() / 5);
     const n = Math.ceil(dist / step);
     for (let i = 1; i <= n; i += 1) stamp(last.x + (dx * i) / n, last.y + (dy * i) / n);
     last = { x, y };
@@ -139,6 +141,17 @@
     ui.zoomOut.textContent = '−';
     ui.zoomIn.textContent = '+';
     ui.zoomVal.textContent = Math.round(zoom * 100) + '%';
+    brushCursor();
+  }
+
+  function brushCursor() {
+    if (!view || !mask) return;
+    if (compare) { view.style.cursor = 'default'; return; }
+    const d = Math.max(4,Math.min(110, Math.round(diameter()*view.getBoundingClientRect().width/view.width)));
+    const size = d+4, cv = canvasOf(size,size), ctx = cv.getContext('2d');
+    ctx.beginPath(); ctx.arc(size/2,size/2,d/2,0,Math.PI*2);
+    ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.stroke();ctx.lineWidth=1;ctx.strokeStyle=tool==='erase'?'#c5294c':'#167d5a';ctx.stroke();
+    view.style.cursor='url('+cv.toDataURL()+') '+Math.floor(size/2)+' '+Math.floor(size/2)+', crosshair';
   }
 
   function chip(box, items, isOn, pick, label) {
@@ -158,17 +171,18 @@
     chip(ui.tools, ['restore', 'erase'],
       (t) => t === tool,
       (t) => { tool = t; syncButtons(); },
-      (t) => (t === 'restore' ? '복구' : '지우기'));
+      (t) => (t === 'restore' ? '복구' : '지우개'));
     chip(ui.sizes, BRUSHES,
       (v) => v === brush,
       (v) => { brush = v; syncButtons(); },
-      (v) => (v === BRUSHES[0] ? '얇게' : v === BRUSHES[1] ? '보통' : '굵게'));
+      (v) => (['정밀','얇게','보통','굵게'][BRUSHES.indexOf(v)]));
     ui.undo.disabled = !undo.length;
     ui.compare.setAttribute('aria-pressed', compare ? 'true' : 'false');
     ui.compare.textContent = compare ? '누끼 보기' : '원본 보기';
     ui.zoomVal.textContent = Math.round(zoom * 100) + '%';
     ui.zoomOut.disabled = zoom <= ZOOMS[0];
     ui.zoomIn.disabled = zoom >= ZOOMS[ZOOMS.length - 1];
+    brushCursor();
   }
 
   function close() {
@@ -176,7 +190,7 @@
     ui.scrim.hidden = true;
     ui.sheet.hidden = true;
     ui.stage.innerHTML = '';
-    base = null; mask = null; view = null; undo = []; last = null; onApply = null;
+    base = null; mask = null; view = null; undo = []; last = null; onApply = null; drawing = false;
   }
 
   function apply() {
@@ -237,12 +251,13 @@
       return Promise.all([loadTo(baseBlob, w, h), loadTo(cutBlob, w, h)]);
     }).then((pair) => {
       base = pair[0];
-      mask = maskFrom(pair[1]);
+      mask = maskFrom(pair[1],pair[0]);
       view = canvasOf(base.width, base.height);
       view.className = 'rt-canvas';
       undo = [];
       tool = options && options.initialTool === 'erase' ? 'erase' : 'restore';
-      brush = BRUSHES[1];
+      brush = BRUSHES[2];
+      drawing = false;
       zoom = 1;
       compare = false;
       last = null;

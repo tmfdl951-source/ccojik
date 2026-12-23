@@ -455,8 +455,10 @@
     $('#cut-run').hidden = hasCut;
     $('#cut-run').disabled = busy;
     $('#cut-done-btns').hidden = !hasCut;
+    $('#cut-edit').hidden = !hasCut;
     $('#cut-edit').disabled = busy;
-    $('#cut-manual').hidden = hasCut;
+    $('#cut-manual').hidden = false;
+    setText($('#cut-manual'), hasCut ? '남은 배경 지우기' : '직접 지우기');
     $('#cut-manual').disabled = busy;
     $('#cut-again').disabled = busy;
     $('#cut-tip').hidden = !hasCut;
@@ -582,7 +584,7 @@
       .then((rows) => {
         if (!rows[0] || !rows[1]) throw new Error('이미지를 찾지 못했어요');
         return DESK.retouch.open(rows[0].blob, rows[1].blob, (blob) => {
-          DESK.db.put(blob, { sourceImageId: srcId, name: '부분 복구', type: 'edited' })
+          DESK.db.put(blob, { sourceImageId: srcId, name: '브러시 보정', type: 'edited' })
             .then((rec) => refreshImages().then(() => rec))
             .then((rec) => {
               const stale = FAV.setEdited(favId, rec.id);
@@ -593,7 +595,7 @@
             .catch(() => toast('보정본을 저장하지 못했어요'));
         }, { initialTool:manual?'erase':'restore' });
       })
-      .catch(() => toast('부분 복구를 열지 못했어요'));
+      .catch(() => toast('브러시 편집을 열지 못했어요'));
   }
 
   /** 교체: 새 원본으로 처음부터 시작하고, 아무도 안 쓰게 된 옛 이미지는 정리한다 (PART 12) */

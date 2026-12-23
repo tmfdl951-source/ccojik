@@ -44,7 +44,7 @@
       tile.dataset.id = id;
       if (id === 'work' || id === 'photo') tile.classList.add('tile-widget');
       const b = btn('', () => {
-        if (editing) { if (id === 'photo') $('#home-photo-upload').click(); else if (id !== 'work') { $('#home-icon-target').value = id; $('#home-icon-upload').click(); } return; }
+        if (editing) { if (id === 'photo') $('#home-photo-upload').click(); else if (id !== 'work') { $('#home-icon-target').value = id; syncIconControls(); $('#home-icon-upload').click(); } return; }
         navigate(id === 'photo' ? 'theme' : id);
       }, 'home-app');
       b.setAttribute('aria-label', name);
@@ -59,7 +59,7 @@
       } else {
         const icon = el('span','home-app-icon');
         const url = urls.get(h.icons[id]);
-        if (url) { const img = el('img'); img.src = url; img.alt = ''; img.draggable = false; icon.append(img); }
+        if (url) { icon.classList.add('is-custom'); const img = el('img'); img.src = url; img.alt = ''; img.draggable = false; icon.append(img); }
         else icon.textContent = glyph;
         b.append(icon, el('span','home-app-label',name));
       }
@@ -74,6 +74,11 @@
         const prev = btn('‹', () => move(id,h.order[index-1])); prev.disabled = index === 0; prev.setAttribute('aria-label',name+' 앞으로 이동');
         const next = btn('›', () => move(id,h.order[index+1])); next.disabled = index === h.order.length-1; next.setAttribute('aria-label',name+' 뒤로 이동');
         arrows.append(prev,next); tile.append(arrows);
+        if (h.icons[id]) {
+          const reset = btn('↺', () => replaceImage('icon:'+id,null), 'tile-icon-reset');
+          reset.setAttribute('aria-label',name+' 기본 아이콘 복원');
+          reset.title = '기본 아이콘 복원'; tile.append(reset);
+        }
       }
       grid.append(tile);
     });
@@ -85,6 +90,7 @@
     $('#home-theme').value = DESK.store.get().theme;
     $('#home-frame').value = h.photoFrame;
     $('#home-bg').value = h.background;
+    syncIconControls();
     if (lastData) tick(lastData, favoriteUrl);
   }
   async function refresh() {
@@ -102,10 +108,28 @@
     if (key.startsWith('icon:')) { if (value) h.icons[key.slice(5)] = value; else delete h.icons[key.slice(5)]; }
     else h[key] = value;
   }
+  function syncIconControls() {
+    const id = $('#home-icon-target').value;
+    const custom = !!state().icons[id];
+    $('#home-icon-reset').disabled = !custom || uploading;
+    $('#home-icon-erase').disabled = !custom || uploading;
+  }
+  async function eraseIcon() {
+    const id = $('#home-icon-target').value, key = 'icon:'+id, source = state().icons[id];
+    if (!source || uploading) return;
+    try {
+      const row = await DESK.db.get(source);
+      if (!row || state().icons[id] !== source) return;
+      await DESK.retouch.open(row.blob,row.blob,blob => {
+        if (state().icons[id] !== source) { toast('이미지가 변경되어 저장하지 않았어요'); return; }
+        replaceImage(key,new File([blob],'icon-edited.png',{type:'image/png'}));
+      },{initialTool:'erase'});
+    } catch (_) { toast('아이콘 편집을 열지 못했어요'); }
+  }
   async function replaceImage(key,file) {
     if (uploading) { toast('이미지 저장 중이에요'); return; }
     if (file && (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size > 5*1024*1024)) { toast('PNG, JPG, WebP 5MB 이하만 가능해요'); return; }
-    uploading = true;
+    uploading = true; syncIconControls();
     const before = state(), old = imageId(before,key);
     try {
       if (file) { const bitmap = await createImageBitmap(file); bitmap.close(); }
@@ -118,7 +142,7 @@
       }
       await refresh(); toast('저장했어요');
     } catch (_) { toast('이미지를 저장하지 못했어요'); }
-    finally { uploading = false; }
+    finally { uploading = false; syncIconControls(); }
   }
   function edit(on) {
     editing = on; $('#home-editor').hidden = !on; $('#home-edit').textContent = on ? '완료' : '편집';
@@ -190,6 +214,8 @@
     $('#home-order-reset').onclick=()=>{update(h=>h.order=[...DESK.store.DEFAULTS.home.order]);render();};
     for(const id of Object.keys(apps).filter(x=>x!=='work'&&x!=='photo')) { const option=el('option','',apps[id][0]);option.value=id;$('#home-icon-target').append(option); }
     const iconKey=()=> 'icon:'+$('#home-icon-target').value;
+    $('#home-icon-target').onchange=syncIconControls;
+    $('#home-icon-erase').onclick=eraseIcon;
     for(const [prefix,key] of [['photo',()=> 'photoId'],['wall',()=> 'wallpaperId'],['icon',iconKey]]) {
       $('#home-'+prefix+'-upload').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)replaceImage(key(),f);};
       $('#home-'+prefix+'-reset').onclick=()=>replaceImage(key(),null);
