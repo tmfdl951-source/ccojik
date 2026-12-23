@@ -124,3 +124,5 @@ html[data-theme="retro98"] .home-grid .home-app-icon.is-custom {
 .theme-wall-color {display:flex;justify-content:space-between;align-items:center}
 .theme-wall-color input {width:34px;height:25px;padding:0;border:1px solid var(--border);background:var(--card)}
 #screen-home,.theme-preview-stage {background-repeat:no-repeat}
+
+.home-editor .home-icon-auto-toggle {display:flex;justify-content:flex-start;align-items:center;gap:7px;font-size:12px;font-weight:600}.home-icon-auto-toggle input {accent-color:var(--accent)}

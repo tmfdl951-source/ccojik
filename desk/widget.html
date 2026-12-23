@@ -96,8 +96,10 @@
         <div class="home-edit-row"><label class="btn btn-ghost btn-sm">배경 사진<input type="file" id="home-wall-upload" accept="image/png,image/jpeg,image/webp" hidden></label><button class="btn btn-ghost btn-sm" id="home-wall-reset">배경 사진 지우기</button></div>
         <label>아이콘 변경 <select id="home-icon-target" class="input"></select></label>
         <div class="home-edit-row"><label class="btn btn-ghost btn-sm">이미지 선택<input type="file" id="home-icon-upload" accept="image/png,image/jpeg,image/webp" hidden></label><button class="btn btn-ghost btn-sm" id="home-icon-reset">선택 앱 기본 복원</button></div>
-        <div class="home-edit-row"><button class="btn btn-ghost btn-sm" id="home-icon-erase" disabled>아이콘 배경 직접 지우기</button></div>
-        <p class="sec-note">투명 PNG는 배경 없이 표시돼요. 이미지 자체에 배경이 있다면 직접 지우기를 사용하세요.</p>
+        <label class="home-icon-auto-toggle"><input type="checkbox" id="home-icon-auto" checked /> 업로드 시 자동 배경 제거</label>
+        <div class="home-edit-row"><button class="btn btn-ghost btn-sm" id="home-icon-cut" disabled>선택 아이콘 자동 배경 제거</button><button class="btn btn-ghost btn-sm" id="home-icon-erase" disabled>직접 지우기</button></div>
+        <div class="home-edit-row"><button class="btn btn-ghost btn-sm" id="home-icon-original" disabled>업로드 원본 사용</button></div>
+        <p class="sec-note" id="home-icon-status" role="status" aria-live="polite">캐릭터·인물만 남기고 투명 여백을 정리해요. 원본도 보관됩니다.</p>
         <div class="home-edit-row"><button class="btn btn-ghost btn-sm" id="home-order-reset">배치 초기화</button><button class="btn btn-primary btn-sm" id="home-edit-done">완료</button></div>
       </section>
     </section>
