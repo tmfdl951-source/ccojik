@@ -23,7 +23,7 @@ autoUpdater.autoInstallOnAppQuit = true;
 autoUpdater.allowPrerelease = false;
 
 function checkForUpdates() {
-  if (!app.isPackaged) return Promise.resolve(null);
+  if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE) return Promise.resolve(null);
   return autoUpdater.checkForUpdates().catch((err) => {
     console.warn('[updater] update check failed:', err && err.message ? err.message : err);
     return null;
@@ -31,7 +31,7 @@ function checkForUpdates() {
 }
 
 function setupAutoUpdater() {
-  if (!app.isPackaged) return;
+  if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE) return;
 
   autoUpdater.on('checking-for-update', () => {
     console.log('[updater] checking');
@@ -205,6 +205,8 @@ function applyCollapsed(next) {
 
   if (next) {
     fullBounds = win.getBounds();
+    collapsed = true;
+    win.setMinimumSize(COLLAPSED.width, COLLAPSED.height);
     win.setResizable(false);
     const current = win.getBounds();
     win.setBounds(clampBounds({
@@ -215,6 +217,7 @@ function applyCollapsed(next) {
     }), true);
   } else {
     win.setResizable(true);
+    win.setMinimumSize(320, 600);
     const target = fullBounds || {
       ...win.getBounds(),
       width: FULL_DEFAULT.width,
@@ -264,6 +267,9 @@ function createWindow() {
     win = null;
   });
 
+  win.webContents.on('will-navigate', (event, url) => {
+    if (url !== localUrl()) event.preventDefault();
+  });
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:/i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
