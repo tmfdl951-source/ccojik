@@ -1,6 +1,6 @@
 {
   "name": "ccojik-desk-windows",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "description": "꼬직 DESK Windows desktop widget",
   "main": "main.js",
