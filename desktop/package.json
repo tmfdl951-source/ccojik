@@ -1,6 +1,6 @@
 {
   "name": "ccojik-desk-windows",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "꼬직 DESK Windows desktop widget",
   "main": "main.js",
@@ -8,7 +8,8 @@
     "start": "electron .",
     "dist": "electron-builder --win nsis portable --x64",
     "dist:installer": "electron-builder --win nsis --x64",
-    "dist:portable": "electron-builder --win portable --x64"
+    "dist:portable": "electron-builder --win portable --x64",
+    "release": "electron-builder --win nsis portable --x64 --publish always"
   },
   "devDependencies": {
     "electron": "45.8.2",
@@ -57,6 +58,18 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "꼬직 DESK"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "tmfdl951-source",
+        "repo": "ccojik",
+        "releaseType": "release",
+        "publishAutoUpdate": true
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "6.7.2"
   }
 }
