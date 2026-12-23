@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title>꼬직 DESK · Beta 테스트</title>
+<title>꼬직 DESK · BETA</title>
 <meta name="description" content="퇴근까지 남은 시간, 회사어 번역, 복붙 문구를 한 창에서 쓰는 데스크톱 위젯." />
 <link rel="stylesheet" as="style" crossorigin
   href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
@@ -83,11 +83,16 @@
 
     <section class="screen" id="screen-home">
       <div class="home-heading"><div><p id="home-date"></p><h2 id="home-clock">00:00</h2></div><button type="button" class="home-edit" id="home-edit">편집</button></div>
+      <section id="home-layout-controls" class="home-layout-controls" hidden aria-label="홈 배치 편집">
+        <div class="layout-line"><label for="home-layout-target">선택</label><select id="home-layout-target" class="input"></select><select id="home-layout-size" class="input" aria-label="크기"></select></div>
+        <div class="layout-line"><button id="home-layout-dock" type="button">독에 추가</button><button id="home-layout-upload" type="button">이미지 변경</button><button id="home-layout-left" type="button" aria-label="왼쪽 이동">←</button><button id="home-layout-right" type="button" aria-label="오른쪽 이동">→</button><button id="home-layout-up" type="button" aria-label="위로 이동">↑</button><button id="home-layout-down" type="button" aria-label="아래로 이동">↓</button></div>
+        <p id="home-layout-hint" class="layout-hint">앱을 끌거나 빈 칸을 눌러 원하는 위치에 놓으세요.</p>
+      </section>
       <div id="home-grid" class="home-grid" aria-label="홈 앱 및 위젯"></div>
       <p id="home-quote" class="home-quote" hidden></p>
       <section class="home-editor" id="home-editor" hidden>
         <h2>홈 꾸미기</h2>
-        <p class="sec-note">아이콘을 끌어 순서를 바꾸거나 이동 버튼을 사용하세요.</p>
+        <p class="sec-note">배경, 프레임, 아이콘 이미지를 꾸며보세요.</p>
         <label>테마 <select id="home-theme" class="input"><option value="mono">Monochrome</option><option value="retro98">Retro 98</option><option value="lavender">Lavender</option><option value="cream-pink">Cream Pink</option><option value="mint">Mint</option><option value="butter">Butter Yellow</option><option value="sky">Sky Blue</option><option value="mocha">Mocha Beige</option></select></label>
         <label>아이콘 스타일 <select id="home-icon-set" class="input"><option value="soft">그레이</option><option value="ink">블랙</option><option value="outline">아웃라인</option></select></label>
         <label>사진 프레임 <select id="home-frame" class="input"><option value="none">프레임 없음 (기본)</option><option value="heart">하트</option><option value="flower">꽃</option><option value="circle">원형</option><option value="polaroid">폴라로이드</option><option value="photocard">포토카드</option></select></label>
@@ -468,7 +473,7 @@
       <p class="privacy-note">설정과 이미지는 이 기기에만 저장돼요.</p>
     </section>
   </main>
-  <footer class="home-dock"><button type="button" data-screen="home" id="home-return" aria-label="홈 화면으로">⌂ <span>홈</span></button></footer>
+  <footer class="home-dock"><div id="home-dock-apps" class="dock-apps" aria-label="즐겨찾기 앱 독"></div><button type="button" data-screen="home" id="home-return" aria-label="홈 화면으로">⌂ <span>홈</span></button></footer>
 </div>
 
 <!-- 처음 쓰는 사람용 초기 설정. onboarded 가 참이면 아예 안 뜬다. -->

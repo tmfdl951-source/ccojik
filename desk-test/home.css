@@ -126,3 +126,59 @@ html[data-theme="retro98"] .home-grid .home-app-icon.is-custom {
 #screen-home,.theme-preview-stage {background-repeat:no-repeat}
 
 .home-editor .home-icon-auto-toggle {display:flex;justify-content:flex-start;align-items:center;gap:7px;font-size:12px;font-weight:600}.home-icon-auto-toggle input {accent-color:var(--accent)}
+
+/* Home studio: free 4-column canvas and an always-visible favorite dock. */
+.app {position:relative}
+#screen-home {padding:20px 17px 104px}
+.home-heading {margin-bottom:19px}
+.home-heading h2 {font-weight:780;letter-spacing:-.065em}
+.home-grid {grid-auto-rows:70px;gap:10px 8px;align-content:start}
+.home-app {gap:4px}
+.home-app-icon {width:calc(48px * var(--icon-scale,1));height:calc(48px * var(--icon-scale,1));font-size:calc(29px * var(--icon-scale,1));border-radius:15px}
+.tile-work .home-app {border:1px solid #ffffffb0;background:#ffffffe8;border-radius:20px;box-shadow:0 4px 14px #0000000a}
+.tile-widget[data-size="compact"] .work-link {display:none}
+.tile-widget[data-size="compact"] .tile-work .home-app,.tile-work[data-size="compact"] .home-app {padding:7px 10px;gap:1px}
+.tile-work[data-size="compact"] .work-kicker {font-size:10px}
+.tile-work[data-size="compact"] .work-time {font-size:18px}
+.tile-work[data-size="compact"] .work-money {font-size:11px}
+.tile-work[data-size="wide"] .work-time,.tile-work[data-size="large"] .work-time {font-size:34px}
+.tile-photo .frame-none {overflow:visible}
+.tile-photo .photo-frame:not(.frame-none) {border-radius:17px}
+.home-layout-controls {display:grid;gap:7px;padding:10px;margin:0 0 12px;background:#fffffff0;border:1px solid #ddd;border-radius:14px;color:#303236}
+.layout-line {display:flex;gap:5px;align-items:center}
+.layout-line label {font-size:11px;white-space:nowrap}
+.layout-line .input {min-width:0;flex:1;font-size:11px;padding:6px}
+.layout-line button {background:#eeefee;border:1px solid #dedede;border-radius:8px;min-height:28px;padding:4px 7px;font-size:11px;white-space:nowrap}
+.layout-line button:disabled {opacity:.34}
+.layout-hint {font-size:10px;color:#666;line-height:1.4}
+.home-grid.editing .home-tile {outline:1px dashed #777a;border-radius:14px}
+.home-grid.editing .home-tile.selected,.dock-apps.editing .dock-app.selected {outline:2px solid #607a91;outline-offset:1px;background:#c7daeb33}
+.home-grid.editing .home-app {padding-bottom:0}
+.home-grid.editing .tile-work .home-app {padding-bottom:13px}
+.home-grid.editing .tile-work[data-size="compact"] .home-app {padding-bottom:7px}
+.home-grid.editing .home-app-icon {width:calc(48px * var(--icon-scale,1));height:calc(48px * var(--icon-scale,1));font-size:calc(29px * var(--icon-scale,1));border-radius:15px}
+.home-grid.editing .home-app-label {font-size:11px}
+.home-grid.editing .home-app-icon.is-custom {border-radius:0}
+.home-slot {border:1px dashed #7777;border-radius:13px;background:#ffffff48;color:#777;font-size:19px}
+.home-slot:hover {background:#fff9;border-color:#555}
+.dock-apps {display:none}
+.app[data-screen="home"] .home-dock {position:absolute;z-index:3;bottom:0;left:0;right:0;height:90px;background:transparent;border:0;padding:8px 13px 13px;pointer-events:none}
+.app[data-screen="home"] #home-return {display:none}
+.app[data-screen="home"] .dock-apps {pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:4px;width:100%;height:100%;padding:5px 7px;background:#f3f3f0bf;border:1px solid #ffffffb0;border-radius:25px;backdrop-filter:blur(18px);box-shadow:0 4px 18px #00000012}
+.home-dock .dock-app {display:flex;flex:1;max-width:80px;min-width:0;height:100%;padding:0 2px;flex-direction:column;justify-content:center;gap:3px;background:transparent;border-radius:13px;color:#303236}
+.home-dock .dock-app .home-app-icon {width:calc(40px * var(--icon-scale,1));height:calc(40px * var(--icon-scale,1));font-size:calc(24px * var(--icon-scale,1));border-radius:13px}
+.home-dock .dock-app .home-app-label {font-size:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.dock-apps[data-icons="ink"] .home-app-icon {background:#303236}
+.dock-apps[data-icons="outline"] .home-app-icon {background:#fafafa;color:#555;border:1.5px solid #999}
+.dock-apps .home-app-icon.is-custom {background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none;overflow:visible}
+.home-dock .dock-add {display:grid;place-items:center;width:42px;height:42px;padding:0;border:1px dashed #7779;background:#ffffff50;color:#666;border-radius:13px}
+.dock-add:disabled {opacity:.35}
+.home-dock .dock-empty {font-size:12px;padding:10px 15px;background:#ffffff50}
+.dock-apps.editing {outline:1px dashed #888}
+html[data-theme="retro98"] .app[data-screen="home"] .dock-apps {border-radius:2px;background:#d5d4c9ed;border:2px outset #fff;backdrop-filter:none}
+@media(max-width:345px) {
+  #screen-home {padding:17px 11px 100px}
+  .home-grid {gap:8px 5px;grid-auto-rows:65px}
+  .home-app-icon,.home-grid.editing .home-app-icon {width:calc(43px * var(--icon-scale,1));height:calc(43px * var(--icon-scale,1));font-size:calc(26px * var(--icon-scale,1))}
+  .layout-line button {padding:4px 5px;font-size:10px}
+}

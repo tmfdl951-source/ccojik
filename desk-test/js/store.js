@@ -4,7 +4,7 @@
 
   const KEY = 'ccojik-web-preview-v1';
 
-  const SCHEMA_VERSION = 10;
+  const SCHEMA_VERSION = 11;
 
   // 기본 캐릭터도 최애 프로필 하나로 다룬다 — 이름/한마디를 똑같이 쓸 수 있게.
   // originalImageId 가 null 이면 시간/월급일에 따라 바뀌는 기본 캐릭터 그림을 쓴다.
@@ -36,7 +36,7 @@
     schemaVersion: SCHEMA_VERSION,
     onboarded: false,
     theme: 'mono',
-    home: { order: ['work','photo','calendar','translator','clip','dday','memo','todo','timer','calc','theme','settings'], icons: {}, iconOriginals: {}, iconAuto: true, iconSet: 'soft', photoFrame: 'none', photoId: null, wallpaperId: null, background: '#f5f5f3', wallpaperFit: 'cover', wallpaperVeil: 0 },
+    home: { order: ['work','photo','calendar','translator','clip','dday','memo','todo','timer','calc','theme','settings'], dock: ['calendar','memo','settings'], positions: {}, sizes: {}, iconScales: {}, icons: {}, iconOriginals: {}, iconAuto: true, iconSet: 'soft', photoFrame: 'none', photoId: null, wallpaperId: null, background: '#f5f5f3', wallpaperFit: 'cover', wallpaperVeil: 0 },
     tools: { memo: '', todos: [], timer: { duration: 1500, remaining: 1500, deadline: null } },
     // taxMode 는 입력한 월급이 세전인지 세후인지를 기록한다 (금액 자체는 그대로 쓴다)
     salary: { monthly: 3000000, workDays: 21, payday: 25, taxMode: 'gross' },
@@ -157,6 +157,11 @@
       icons: Object.fromEntries(Object.entries(h.icons || {}).filter(([id, value]) => base.home.order.includes(id) && typeof value === 'string')) };
     next.home.iconOriginals = Object.fromEntries(Object.entries(h.iconOriginals || {}).filter(([id,value]) => next.home.icons[id] && typeof value === 'string'));
     next.home.iconAuto = h.iconAuto !== false;
+    next.home.dock = [...new Set((Array.isArray(h.dock) ? h.dock : base.home.dock).filter(id => base.home.order.includes(id) && !isWidget(id)))].slice(0,4);
+    next.home.positions = Object.fromEntries(Object.entries(h.positions || {}).filter(([id,p]) => base.home.order.includes(id) && p && Number.isInteger(p.col) && p.col>=1 && p.col<=4 && Number.isInteger(p.row) && p.row>=1 && p.row<=30));
+    next.home.sizes = Object.fromEntries(Object.entries(h.sizes || {}).filter(([id,v]) => isWidget(id) && Object.hasOwn(WIDGET_SIZES,v)));
+    next.home.iconScales = Object.fromEntries(Object.entries(h.iconScales || {}).filter(([id,v]) => base.home.order.includes(id) && !isWidget(id) && [0.75,1,1.15].includes(v)));
+
     if (!['soft','ink','outline'].includes(next.home.iconSet)) next.home.iconSet = 'soft';
     if (!['none','heart','flower','circle','polaroid','photocard'].includes(next.home.photoFrame)) next.home.photoFrame = 'none';
     if (!/^#[0-9a-f]{6}$/i.test(next.home.background)) next.home.background = base.home.background;
@@ -176,6 +181,35 @@
   /** v1 -> v2 -> v3 -> v4 -> v5. 기존 설정은 보존하고 모양만 바꾼다.
      v3 -> v4(원본/누끼 분리)와 v4 -> v5(프레임 값 버리기)는
      merge() 의 normalizeFavorite 가 맡는다. */
+  // Four-column launcher: explicit grid coordinates, stable first-fit fallback.
+  const WIDGET_SIZES = { square:[2,2], wide:[4,2], large:[4,3], compact:[2,1] };
+  const isWidget = id => id === 'work' || id === 'photo';
+  function dimensions(h,id) { return isWidget(id) ? WIDGET_SIZES[h.sizes[id]] || WIDGET_SIZES.square : [1,1]; }
+  function layoutPlan(h) {
+    const ids = h.order.filter(id => !h.dock.includes(id)), result = {}, used = new Set();
+    const fits = (c,r,w,hh) => Number.isInteger(c) && Number.isInteger(r) && c>=1 && r>=1 && c+w<=5 && r+hh<=31 &&
+      Array.from({length:hh},(_,y)=>Array.from({length:w},(_,x)=>!used.has((r+y)+':'+(c+x)))).every(a=>a.every(Boolean));
+    function put(id,c,r) {
+      const [w,hh]=dimensions(h,id); if(!fits(c,r,w,hh)) return false;
+      result[id]={col:c,row:r,w,h:hh}; for(let y=0;y<hh;y++)for(let x=0;x<w;x++)used.add((r+y)+':'+(c+x));
+      return true;
+    }
+    for(const id of ids) { const p=h.positions[id]; if(p)put(id,p.col,p.row); }
+    for(const id of ids) if(!result[id]) { outer: for(let r=1;r<=30;r++)for(let c=1;c<=4;c++)if(put(id,c,r))break outer; }
+    return result;
+  }
+  function placeTile(h,id,col,row) {
+    if(!h.order.includes(id))return false;
+    const [w,hh]=dimensions(h,id);
+    if(!Number.isInteger(col)||!Number.isInteger(row)||col<1||row<1||col+w>5||row+hh>31)return false;
+    const plan=layoutPlan(h), positions={};
+    for(const [other,p] of Object.entries(plan)) {
+      if(other!==id && !(col<p.col+p.w && col+w>p.col && row<p.row+p.h && row+hh>p.row)) positions[other]={col:p.col,row:p.row};
+    }
+    h.dock=h.dock.filter(x=>x!==id); h.positions={...positions,[id]:{col,row}};
+    h.positions=Object.fromEntries(Object.entries(layoutPlan(h)).map(([key,p])=>[key,{col:p.col,row:p.row}]));
+    return true;
+  }
   function migrate(next, saved) {
     // 남은 연차 숫자만 있던 시절 -> 올해 총 연차로 옮긴다 (사용 내역은 없음)
     if (typeof saved.leave === 'number' && !saved.leaveByYear) {
@@ -281,6 +315,6 @@
 
   DESK.store = {
     load, save, get, update, reset, makeId, monthKey,
-    DEFAULTS, BASE_ID, blankFavorite,
+    DEFAULTS, BASE_ID, blankFavorite, layoutPlan, placeTile, dimensions, isWidget,
   };
 })(window.DESK);
