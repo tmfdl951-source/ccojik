@@ -1,6 +1,6 @@
 {
   "name": "ccojik-desk-windows",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "꼬직 DESK Windows desktop widget",
   "main": "main.js",
@@ -9,7 +9,7 @@
     "dist": "electron-builder --win nsis portable --x64 --publish never",
     "dist:installer": "electron-builder --win nsis --x64 --publish never",
     "dist:portable": "electron-builder --win portable --x64 --publish never",
-    "release": "electron-builder --win nsis portable --x64 --publish always"
+    "release": "electron-builder --win nsis --x64 --publish always"
   },
   "devDependencies": {
     "electron": "45.8.2",
