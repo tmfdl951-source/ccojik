@@ -244,6 +244,15 @@
             <span>홈 사진 프레임</span>
             <select id="theme-photo-frame" class="input"><option value="none">프레임 없음 (기본)</option><option value="heart">하트</option><option value="flower">꽃</option><option value="circle">원형</option><option value="polaroid">폴라로이드</option><option value="photocard">포토카드</option></select>
           </label>
+          <div class="theme-preview-panel">
+            <p class="theme-preview-title">홈 화면 미리보기</p>
+            <div class="theme-preview-stage" id="theme-preview-stage">
+              <div class="photo-frame frame-none" id="theme-preview-frame">
+                <img id="theme-preview-img" alt="홈 사진 프레임 미리보기" draggable="false" />
+                <span class="photo-caption" id="theme-preview-caption"></span>
+              </div>
+            </div>
+          </div>
 
           <!-- 현재 이미지 + 배경 제거. 이미지가 없는 최애(기본 꼬직)에서는 통째로 숨긴다 -->
           <div class="img-tools" id="img-tools" hidden>
