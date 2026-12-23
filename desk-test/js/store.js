@@ -1,0 +1,276 @@
+/* 앱 상태 + localStorage 저장 */
+(function (DESK) {
+  'use strict';
+
+  const KEY = 'ccojik-web-preview-v1';
+
+  const SCHEMA_VERSION = 9;
+
+  // 기본 캐릭터도 최애 프로필 하나로 다룬다 — 이름/한마디를 똑같이 쓸 수 있게.
+  // originalImageId 가 null 이면 시간/월급일에 따라 바뀌는 기본 캐릭터 그림을 쓴다.
+  // 값은 'fav-dog' 그대로 둔다 — 이미 저장된 activeFavoriteId 가 이 문자열이라
+  // 바꾸면 쓰던 사람의 기본 캐릭터 선택이 끊긴다.
+  const BASE_ID = 'fav-dog';
+  const BASE_NAME = '꼬직 기본';
+  const OLD_BASE_NAME = '꼬직';
+
+  function blankFavorite(extra) {
+    return {
+      id: 'fav-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      name: '',
+      // 올린 원본과 배경을 지운 결과를 따로 들고 있는다 — 언제든 되돌릴 수 있게
+      originalImageId: null,
+      processedImageId: null,   // 자동 배경 제거 결과
+      editedImageId: null,      // 부분 복구로 손본 결과
+      activeVersion: 'original',  // original | processed | edited
+      accentColor: '',          // 비어 있으면 테마 색을 쓴다
+      showName: true,
+      quotes: [],
+      quoteMode: 'daily',       // first | launch | daily
+      createdAt: Date.now(),
+      ...(extra || {}),
+    };
+  }
+
+  const DEFAULTS = {
+    schemaVersion: SCHEMA_VERSION,
+    onboarded: false,
+    theme: 'mono',
+    home: { order: ['work','photo','calendar','translator','clip','dday','memo','todo','timer','calc','theme','settings'], icons: {}, iconSet: 'soft', photoFrame: 'heart', photoId: null, wallpaperId: null, background: '#f5f5f3' },
+    tools: { memo: '', todos: [], timer: { duration: 1500, remaining: 1500, deadline: null } },
+    // taxMode 는 입력한 월급이 세전인지 세후인지를 기록한다 (금액 자체는 그대로 쓴다)
+    salary: { monthly: 3000000, workDays: 21, payday: 25, taxMode: 'gross' },
+    work: { start: '09:00', end: '18:00', lunchStart: '12:00', lunchEnd: '13:00' },
+    // 접기 상태는 기억한다. 처음 쓰는 사람은 펼친 화면으로 시작.
+    widgetMode: 'full',              // full | collapsed
+    // 캐릭터 표시 여부 + 크기/위치. 위치는 최애가 바뀌어도 그대로 쓴다(PART 40)
+    characterSettings: { type: 'favorite', scale: 1, offsetX: 0, offsetY: 0 },
+    // 최애 프로필. [0] 은 항상 기본 캐릭터
+    favorites: [blankFavorite({ id: BASE_ID, name: BASE_NAME, createdAt: 0 })],
+    favoriteSettings: {
+      activeFavoriteId: BASE_ID,
+      rotationMode: 'fixed',           // fixed | launch | daily
+      daily: { date: '', favoriteId: '' },
+      dailyQuote: { date: '', favoriteId: '', index: 0 },
+      decoration: 'none',              // none | heart | star | ribbon | ticket
+      decorationLevel: 'few',          // none | few | normal
+      cutQuality: 'fast',              // fast | fine — 배경 제거 처리 방식
+      cutStrength: 'normal',           // soft | normal | hard — 배경 제거 강도
+      pendingImport: false,            // 옛 업로드 이미지를 최애로 옮겨야 하는지
+    },
+    // D-Day: { id, title, date, icon, showOnHome }
+    ddays: [],
+    // 연차: 연도별 { total, entries:[{id,date,type}] }
+    leaveByYear: {},
+    translator: { relation: '상사', intent: '확인', tone: 'soft' },
+    clipboardMonth: '',
+    clipboard: [],
+  };
+
+  const SEED_CLIPS = [
+    { text: '확인 부탁드립니다.', category: '보고', favorite: true },
+    { text: '말씀주신 건 반영해서 다시 공유드리겠습니다.', category: '보고', favorite: false },
+    { text: '내용 확인 후 회신드리겠습니다.', category: '메일', favorite: false },
+    { text: '지금 자리 비웠습니다. 확인하고 바로 연락드릴게요.', category: '메신저', favorite: false },
+    { text: '해당 일정은 참석이 어려울 것 같습니다.', category: '일정', favorite: false },
+  ];
+
+  /** 저장본의 최애 하나를 지금 모양으로 맞춘다 (빠진 칸 채우기 + v3 imageId 옮기기) */
+  function normalizeFavorite(fav) {
+    const out = { ...blankFavorite({ id: fav.id, createdAt: fav.createdAt }), ...fav };
+    // v6 까지 기본 캐릭터 이름은 '꼬직' 이었다. 직접 고쳐 둔 이름은 그대로 둔다.
+    if (out.id === BASE_ID && out.name === OLD_BASE_NAME) out.name = BASE_NAME;
+    // v3 까지는 이미지가 한 장뿐이었다 — 그 한 장이 원본이 된다
+    if (out.imageId && !out.originalImageId) out.originalImageId = out.imageId;
+    delete out.imageId;
+    if (!out.processedImageId) out.processedImageId = null;
+    if (!out.editedImageId) out.editedImageId = null;
+    // 가리키는 이미지가 없으면 원본으로 되돌린다
+    if (out.activeVersion === 'edited' && !out.editedImageId) {
+      out.activeVersion = out.processedImageId ? 'processed' : 'original';
+    }
+    if (out.activeVersion === 'processed' && !out.processedImageId) out.activeVersion = 'original';
+    if (['original', 'processed', 'edited'].indexOf(out.activeVersion) === -1) {
+      out.activeVersion = 'original';
+    }
+    // v4 까지 있던 프레임(포토카드/폴라로이드/아크릴) 값은 더 이상 쓰지 않는다.
+    // 저장본에 남아 있어도 조용히 버린다 — 읽다가 깨지지 않게.
+    ['frameType', 'frameVariant', 'polaroidCaption', 'polaroidRotation', 'acrylicBase']
+      .forEach((k) => { delete out[k]; });
+    return out;
+  }
+
+  function monthKey(date) {
+    const d = date || new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+
+  function makeId() {
+    return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  function seedClipboard() {
+    const now = Date.now();
+    return SEED_CLIPS.map((item, i) => ({
+      id: makeId(),
+      text: item.text,
+      category: item.category,
+      favorite: item.favorite,
+      useCount: 0,
+      createdAt: now + i,
+    }));
+  }
+
+  // 저장된 값이 일부만 있어도 기본값과 합쳐 쓴다
+  function merge(saved) {
+    const base = JSON.parse(JSON.stringify(DEFAULTS));
+    if (!saved || typeof saved !== 'object') return base;
+    const next = {
+      ...base,
+      ...saved,
+      salary: { ...base.salary, ...(saved.salary || {}) },
+      work: { ...base.work, ...(saved.work || {}) },
+      characterSettings: { ...base.characterSettings, ...(saved.characterSettings || {}) },
+      // 저장본이 깨져 있어도(빈 칸, 잘린 객체) 화면이 죽지 않게 걸러낸다
+      favorites: Array.isArray(saved.favorites)
+        ? saved.favorites.filter((f) => f && typeof f === 'object' && f.id).map(normalizeFavorite)
+        : base.favorites,
+      favoriteSettings: {
+        ...base.favoriteSettings,
+        ...(saved.favoriteSettings || {}),
+        daily: { ...base.favoriteSettings.daily, ...((saved.favoriteSettings || {}).daily || {}) },
+        dailyQuote: {
+          ...base.favoriteSettings.dailyQuote,
+          ...((saved.favoriteSettings || {}).dailyQuote || {}),
+        },
+      },
+      ddays: Array.isArray(saved.ddays) ? saved.ddays : base.ddays,
+      leaveByYear: saved.leaveByYear && typeof saved.leaveByYear === 'object'
+        ? saved.leaveByYear : base.leaveByYear,
+      translator: { ...base.translator, ...(saved.translator || {}) },
+      clipboard: Array.isArray(saved.clipboard) ? saved.clipboard : base.clipboard,
+    };
+    const h = saved.home && typeof saved.home === 'object' ? saved.home : {};
+    const order = Array.isArray(h.order) ? h.order.filter(id => base.home.order.includes(id)) : [];
+    next.home = { ...base.home, ...h, order: [...new Set([...order, ...base.home.order])],
+      icons: Object.fromEntries(Object.entries(h.icons || {}).filter(([id, value]) => base.home.order.includes(id) && typeof value === 'string')) };
+    if (!['soft','ink','outline'].includes(next.home.iconSet)) next.home.iconSet = 'soft';
+    if (!['heart','flower','circle','polaroid','photocard'].includes(next.home.photoFrame)) next.home.photoFrame = 'heart';
+    if (!/^#[0-9a-f]{6}$/i.test(next.home.background)) next.home.background = base.home.background;
+    for (const key of ['photoId','wallpaperId']) if (typeof next.home[key] !== 'string') next.home[key] = null;
+    const t = saved.tools || {};
+    next.tools = { memo: typeof t.memo === 'string' ? t.memo : '', todos: Array.isArray(t.todos) ? t.todos.filter(x => x && typeof x.id === 'string' && typeof x.text === 'string') : [],
+      timer: { ...base.tools.timer, ...(t.timer || {}) } };
+    const tm = next.tools.timer;
+    for (const key of ['duration','remaining']) if (!Number.isFinite(tm[key]) || tm[key] < 0 || tm[key] > 86400) tm[key] = base.tools.timer[key];
+    if (!Number.isFinite(tm.deadline)) tm.deadline = null;
+    return migrate(next, saved);
+  }
+
+  /** v1 -> v2 -> v3 -> v4 -> v5. 기존 설정은 보존하고 모양만 바꾼다.
+     v3 -> v4(원본/누끼 분리)와 v4 -> v5(프레임 값 버리기)는
+     merge() 의 normalizeFavorite 가 맡는다. */
+  function migrate(next, saved) {
+    // 남은 연차 숫자만 있던 시절 -> 올해 총 연차로 옮긴다 (사용 내역은 없음)
+    if (typeof saved.leave === 'number' && !saved.leaveByYear) {
+      next.leaveByYear[String(new Date().getFullYear())] = {
+        total: saved.leave,
+        entries: [],
+      };
+    }
+    delete next.leave;
+
+    // character: 'cat' 같은 문자열만 있던 시절 -> characterSettings 로
+    if (typeof saved.character === 'string' && !saved.characterSettings) {
+      next.characterSettings = {
+        type: 'default', selectedId: saved.character, scale: 1, offsetX: 0, offsetY: 0,
+      };
+    }
+    delete next.character;
+
+    // v2 -> v3: 캐릭터 한 개 -> 최애 프로필. 올린 이미지는 하나도 지우지 않는다.
+    if (!Array.isArray(saved.favorites)) {
+      const cs = next.characterSettings;
+      next.favorites = [blankFavorite({ id: BASE_ID, name: BASE_NAME, createdAt: 0 })];
+      if (cs.type === 'none') {
+        next.characterSettings.type = 'none';
+      } else if (cs.type === 'custom' && cs.selectedId) {
+        // 이미지는 IndexedDB 에 있다 — 프로필은 목록을 읽은 뒤 만든다
+        next.favoriteSettings.pendingImport = true;
+        next.favoriteSettings.activeFavoriteId = '';
+        next.characterSettings.type = 'favorite';
+      } else {
+        next.favoriteSettings.activeFavoriteId = BASE_ID;
+        next.characterSettings.type = 'favorite';
+      }
+      // 옛 업로드가 더 있을 수 있으니 목록을 한 번 훑게 한다
+      next.favoriteSettings.pendingImport = true;
+      next.favoriteSettings.importSelectedId = cs.selectedId || '';
+    }
+    delete next.characterSettings.selectedId;
+
+    // v8 에서 처음 설정 화면이 생겼다. 이미 쓰고 있던 사람에게 다시 묻지 않는다.
+    if (saved && (saved.schemaVersion || 0) < 8) next.onboarded = true;
+
+    next.schemaVersion = SCHEMA_VERSION;
+    return next;
+  }
+
+  let state = null;
+
+  function load() {
+    let saved = null;
+    try {
+      saved = JSON.parse(localStorage.getItem(KEY));
+    } catch (err) {
+      saved = null;
+    }
+    const wasVersion = saved && saved.schemaVersion;
+    state = merge(saved);
+
+    if (!saved) state.clipboard = seedClipboard();
+    // 모양이 바뀌었으면 정리된 상태를 바로 써둔다 — 옛 키가 저장본에 남지 않게
+    else if (wasVersion !== SCHEMA_VERSION) save();
+
+    // 달이 바뀌면 사용 횟수를 리셋한다 ("이번 달 N회")
+    const nowKey = monthKey();
+    if (state.clipboardMonth !== nowKey) {
+      state.clipboardMonth = nowKey;
+      state.clipboard.forEach((item) => { item.useCount = 0; });
+      if (saved) save();
+    }
+    return state;
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+    } catch (err) {
+      /* 용량 초과·프라이빗 모드 등: 저장만 건너뛴다 */
+    }
+  }
+
+  function get() {
+    return state || load();
+  }
+
+  function update(fn) {
+    fn(get());
+    save();
+  }
+
+  function reset() {
+    try {
+      localStorage.removeItem(KEY);
+    } catch (err) { /* noop */ }
+    state = merge(null);
+    state.clipboard = seedClipboard();
+    state.clipboardMonth = monthKey();
+    return state;
+  }
+
+  DESK.store = {
+    load, save, get, update, reset, makeId, monthKey,
+    DEFAULTS, BASE_ID, blankFavorite,
+  };
+})(window.DESK);

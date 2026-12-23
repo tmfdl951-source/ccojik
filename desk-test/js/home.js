@@ -1,0 +1,207 @@
+/* Phone-style launcher. Images stay in the existing IndexedDB; only their IDs are stored. */
+(function (DESK) {
+  'use strict';
+  const { $, el, toast, setText } = DESK.ui;
+  const apps = {
+    work: ['근무 현황','◷'], photo: ['최애 사진','♡'], calendar: ['캘린더','▦'],
+    translator: ['회사어','✉'], clip: ['복붙','▤'], dday: ['D-Day','♡'],
+    memo: ['메모장','≡'], todo: ['할 일','✓'], timer: ['타이머','◴'],
+    calc: ['계산기','±'], theme: ['꾸미기','✿'], settings: ['설정','⚙']
+  };
+  const state = () => DESK.store.get().home;
+  const tools = () => DESK.store.get().tools;
+  const update = fn => DESK.store.update(s => fn(s.home, s.tools));
+  const urls = new Map();
+  let navigate, editing = false, dragged = null, favoriteUrl = '', favoriteName = '', generation = 0, uploading = false;
+  const fallback = 'assets/characters/web/2x/default-idle.webp';
+  function btn(text, action, cls = '') {
+    const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', action); return b;
+  }
+  function move(id, target) {
+    if (id === target) return;
+    update(h => {
+      const from = h.order.indexOf(id), to = h.order.indexOf(target);
+      if (from < 0 || to < 0) return;
+      h.order.splice(from, 1); h.order.splice(to, 0, id);
+    });
+    render();
+  }
+  function syncPhoto() {
+    const img = $('#home-photo-img'); if (!img) return;
+    const h = state(), src = urls.get(h.photoId) || favoriteUrl || fallback;
+    if (img.getAttribute('src') !== src) img.src = src;
+    img.alt = h.photoId ? '내 사진' : favoriteName || '꼬직 기본 이미지';
+    setText($('#home-photo-caption'), h.photoId ? 'my favorite' : favoriteName || 'my favorite');
+  }
+  function render() {
+    const h = state(), grid = $('#home-grid');
+    grid.dataset.icons = h.iconSet;
+    grid.classList.toggle('editing', editing);
+    grid.replaceChildren();
+    h.order.forEach((id, index) => {
+      const [name, glyph] = apps[id];
+      const tile = el('div', 'home-tile tile-' + id);
+      tile.dataset.id = id;
+      if (id === 'work' || id === 'photo') tile.classList.add('tile-widget');
+      const b = btn('', () => {
+        if (editing) { if (id === 'photo') $('#home-photo-upload').click(); else if (id !== 'work') { $('#home-icon-target').value = id; $('#home-icon-upload').click(); } return; }
+        navigate(id === 'photo' ? 'theme' : id);
+      }, 'home-app');
+      b.setAttribute('aria-label', name);
+      if (id === 'work') {
+        b.append(el('span','work-kicker','퇴근까지'), el('strong','work-time','—'), el('span','work-money','₩ —'), el('span','work-link','근무 현황 ↗'));
+        b.firstChild.id = 'home-work-label'; b.children[1].id = 'home-work-time'; b.children[2].id = 'home-work-money'; b.children[3].id = 'home-work-link';
+      } else if (id === 'photo') {
+        const frame = el('div','photo-frame frame-' + h.photoFrame);
+        const img = el('img'); img.id = 'home-photo-img'; img.draggable = false;
+        const caption = el('span','photo-caption'); caption.id = 'home-photo-caption';
+        frame.append(img, caption); b.append(frame);
+      } else {
+        const icon = el('span','home-app-icon');
+        const url = urls.get(h.icons[id]);
+        if (url) { const img = el('img'); img.src = url; img.alt = ''; img.draggable = false; icon.append(img); }
+        else icon.textContent = glyph;
+        b.append(icon, el('span','home-app-label',name));
+      }
+      tile.append(b);
+      if (editing) {
+        tile.draggable = true;
+        tile.addEventListener('dragstart', e => { dragged = id; e.dataTransfer.setData('text/plain',id); e.dataTransfer.effectAllowed = 'move'; tile.classList.add('dragging'); });
+        tile.addEventListener('dragend', () => { dragged = null; tile.classList.remove('dragging'); });
+        tile.addEventListener('dragover', e => { if (dragged) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; } });
+        tile.addEventListener('drop', e => { if (dragged) { e.preventDefault(); const from = dragged; dragged = null; move(from,id); } });
+        const arrows = el('div','tile-arrows');
+        const prev = btn('‹', () => move(id,h.order[index-1])); prev.disabled = index === 0; prev.setAttribute('aria-label',name+' 앞으로 이동');
+        const next = btn('›', () => move(id,h.order[index+1])); next.disabled = index === h.order.length-1; next.setAttribute('aria-label',name+' 뒤로 이동');
+        arrows.append(prev,next); tile.append(arrows);
+      }
+      grid.append(tile);
+    });
+    syncPhoto();
+    const panel = $('#screen-home');
+    panel.style.setProperty('--home-bg', h.background);
+    panel.style.backgroundImage = urls.has(h.wallpaperId) ? 'linear-gradient(#ffffff54,#ffffff54),url("' + urls.get(h.wallpaperId) + '")' : '';
+    $('#home-icon-set').value = h.iconSet;
+    $('#home-theme').value = DESK.store.get().theme;
+    $('#home-frame').value = h.photoFrame;
+    $('#home-bg').value = h.background;
+    if (lastData) tick(lastData, favoriteUrl);
+  }
+  async function refresh() {
+    const token = ++generation, h = state();
+    const ids = new Set([h.photoId,h.wallpaperId,...Object.values(h.icons)].filter(Boolean));
+    for (const [id,url] of urls) if (!ids.has(id)) { URL.revokeObjectURL(url); urls.delete(id); }
+    await Promise.all([...ids].map(async id => {
+      if (urls.has(id)) return;
+      try { const record = await DESK.db.get(id); if (record && token === generation) urls.set(id,URL.createObjectURL(record.blob)); } catch (_) {}
+    }));
+    if (token === generation) render();
+  }
+  function imageId(h,key) { return key.startsWith('icon:') ? h.icons[key.slice(5)] : h[key]; }
+  function assign(h,key,value) {
+    if (key.startsWith('icon:')) { if (value) h.icons[key.slice(5)] = value; else delete h.icons[key.slice(5)]; }
+    else h[key] = value;
+  }
+  async function replaceImage(key,file) {
+    if (uploading) { toast('이미지 저장 중이에요'); return; }
+    if (file && (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size > 5*1024*1024)) { toast('PNG, JPG, WebP 5MB 이하만 가능해요'); return; }
+    uploading = true;
+    const before = state(), old = imageId(before,key);
+    try {
+      if (file) { const bitmap = await createImageBitmap(file); bitmap.close(); }
+      const record = file ? await DESK.db.put(file,{type:'home-image',name:file.name}) : null;
+      if (state() !== before) { if (record) await DESK.db.remove(record.id); return; }
+      update(h => assign(h,key,record ? record.id : null));
+      const h = state();
+      if (old && ![h.photoId,h.wallpaperId,...Object.values(h.icons)].includes(old)) {
+        const row = await DESK.db.get(old); if (row && row.type === 'home-image') await DESK.db.remove(old);
+      }
+      await refresh(); toast('저장했어요');
+    } catch (_) { toast('이미지를 저장하지 못했어요'); }
+    finally { uploading = false; }
+  }
+  function edit(on) {
+    editing = on; $('#home-editor').hidden = !on; $('#home-edit').textContent = on ? '완료' : '편집';
+    render();
+  }
+  function renderTodos() {
+    const list = $('#todo-list'); list.replaceChildren();
+    for (const item of tools().todos) {
+      const row = el('li', 'todo-row'); const label = el('label'); const check = el('input'); check.type = 'checkbox'; check.checked = !!item.done;
+      check.addEventListener('change', () => { update((h,t) => { const found = t.todos.find(x=>x.id===item.id); if(found) found.done=check.checked; }); renderTodos(); });
+      label.append(check,el('span',item.done?'done':'',item.text));
+      const del = btn('×', () => { update((h,t) => { t.todos=t.todos.filter(x=>x.id!==item.id); }); renderTodos(); }); del.setAttribute('aria-label',item.text+' 삭제');
+      row.append(label,del); list.append(row);
+    }
+    if (!list.children.length) list.append(el('li','sec-note','아직 할 일이 없어요.'));
+  }
+  function seconds(t) { return t.deadline ? Math.max(0,Math.ceil((t.deadline-Date.now())/1000)) : t.remaining; }
+  function timerTick() {
+    let t = tools().timer, left = seconds(t);
+    if (t.deadline && left===0) { update((h,x)=>{x.timer.deadline=null;x.timer.remaining=0;}); t=tools().timer; toast('타이머 종료!'); }
+    setText($('#timer-display'),String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0'));
+    setText($('#timer-start'),t.deadline?'일시정지':left===0?'다시 시작':'시작');
+    $('#timer-minutes').disabled = !!t.deadline;
+    setText($('#timer-status'),left===0?'시간이 끝났어요.':t.deadline?'집중 중':'');
+  }
+  let calc = '0', acc = null, op = null, fresh = true;
+  function calculator(key) {
+    const result = (a,b,o) => o==='+'?a+b:o==='−'?a-b:o==='×'?a*b:a/b;
+    if (key==='C') { calc='0'; acc=null; op=null; fresh=true; }
+    else if (key==='⌫') { calc=fresh?'0':calc.slice(0,-1)||'0'; }
+    else if (key==='±') { calc=String(-Number(calc)); }
+    else if ('+−×÷='.includes(key)) {
+      if (op && !fresh) { const n=result(acc,Number(calc),op); calc=Number.isFinite(n)?String(Number(n.toPrecision(12))):'오류'; }
+      if (key==='=' || calc==='오류') { acc=null; op=null; } else { acc=Number(calc); op=key; }
+      fresh=true;
+    } else if (/^[0-9.]$/.test(key)) {
+      if (fresh || calc==='오류') { calc=key==='.'?'0.':key; fresh=false; }
+      else if (calc.length<15 && !(key==='.' && calc.includes('.'))) calc=calc==='0'&&key!=='.'?key:calc+key;
+    }
+    setText($('#calc-display'),calc);
+  }
+  let lastData = null;
+  function tick(d,url) {
+    lastData=d; favoriteUrl=url||''; favoriteName=d.fav&&d.fav.name||'';
+    const date=new Date();
+    setText($('#home-clock'),date.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false}));
+    setText($('#home-date'),date.toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'}));
+    setText($('#home-work-label'),d.label); setText($('#home-work-time'),d.time); setText($('#home-work-money'),'₩ '+d.amount);
+    const next=d.dday;
+    setText($('#home-work-link'),next ? next.item.title+' '+DESK.dday.label(next.days) : '근무 현황 ↗');
+    const quote=$('#home-quote'); quote.hidden=!d.isQuote; setText(quote,d.isQuote?d.status:'');
+    syncPhoto(); timerTick();
+  }
+  function enter(name) {
+    if (name!=='home' && editing) edit(false);
+    if (name==='home') render();
+    if (name==='memo') $('#memo-text').value=tools().memo;
+    if (name==='todo') renderTodos();
+    if (name==='timer') { $('#timer-minutes').value=tools().timer.duration/60; timerTick(); }
+  }
+  function init(show) {
+    navigate=show;
+    $('#home-edit').onclick=()=>edit(!editing);
+    $('#home-theme').onchange=e=>{DESK.store.update(s=>s.theme=e.target.value);document.documentElement.dataset.theme=e.target.value;};
+    $('#home-edit-done').onclick=()=>edit(false);
+    $('#home-icon-set').onchange=e=>{update(h=>h.iconSet=e.target.value);render();};
+    $('#home-frame').onchange=e=>{update(h=>h.photoFrame=e.target.value);render();};
+    $('#home-bg').oninput=e=>{update(h=>h.background=e.target.value);$('#screen-home').style.setProperty('--home-bg',e.target.value);};
+    $('#home-order-reset').onclick=()=>{update(h=>h.order=[...DESK.store.DEFAULTS.home.order]);render();};
+    for(const id of Object.keys(apps).filter(x=>x!=='work'&&x!=='photo')) { const option=el('option','',apps[id][0]);option.value=id;$('#home-icon-target').append(option); }
+    const iconKey=()=> 'icon:'+$('#home-icon-target').value;
+    for(const [prefix,key] of [['photo',()=> 'photoId'],['wall',()=> 'wallpaperId'],['icon',iconKey]]) {
+      $('#home-'+prefix+'-upload').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)replaceImage(key(),f);};
+      $('#home-'+prefix+'-reset').onclick=()=>replaceImage(key(),null);
+    }
+    $('#memo-text').oninput=e=>update((h,t)=>t.memo=e.target.value);
+    $('#todo-form').onsubmit=e=>{e.preventDefault();const input=$('#todo-text'),text=input.value.trim();if(!text)return;update((h,t)=>t.todos.push({id:DESK.store.makeId(),text,done:false}));input.value='';renderTodos();};
+    $('#timer-minutes').onchange=e=>{const v=Number(e.target.value);if(!Number.isFinite(v)||v<1||v>1440){e.target.value=tools().timer.duration/60;return;}update((h,t)=>{t.timer.duration=Math.round(v*60);t.timer.remaining=t.timer.duration;t.timer.deadline=null;});timerTick();};
+    $('#timer-start').onclick=()=>{update((h,t)=>{const x=t.timer;if(x.deadline){x.remaining=seconds(x);x.deadline=null;}else{x.remaining=x.remaining||x.duration;x.deadline=Date.now()+x.remaining*1000;}});timerTick();};
+    $('#timer-reset').onclick=()=>{update((h,t)=>{t.timer.remaining=t.timer.duration;t.timer.deadline=null;});timerTick();};
+    for(const key of ['C','⌫','±','÷','7','8','9','×','4','5','6','−','1','2','3','+','0','.','=']) $('#calc-keys').append(btn(key,()=>calculator(key),'calc-key'));
+    refresh();
+  }
+  function reset() { editing=false; $('#home-editor').hidden=true; $('#home-edit').textContent='편집'; calc='0';acc=null;op=null;fresh=true;setText($('#calc-display'),'0');refresh(); }
+  DESK.home={init,enter,tick,reset};
+})(window.DESK);
