@@ -36,7 +36,7 @@
     schemaVersion: SCHEMA_VERSION,
     onboarded: false,
     theme: 'mono',
-    home: { order: ['work','photo','calendar','translator','clip','dday','memo','todo','timer','calc','theme','settings'], icons: {}, iconSet: 'soft', photoFrame: 'none', photoId: null, wallpaperId: null, background: '#f5f5f3', wallpaperFit: 'cover', wallpaperVeil: 0 },
+    home: { order: ['work','photo','calendar','translator','clip','dday','memo','todo','timer','calc','theme','settings'], icons: {}, iconOriginals: {}, iconAuto: true, iconSet: 'soft', photoFrame: 'none', photoId: null, wallpaperId: null, background: '#f5f5f3', wallpaperFit: 'cover', wallpaperVeil: 0 },
     tools: { memo: '', todos: [], timer: { duration: 1500, remaining: 1500, deadline: null } },
     // taxMode 는 입력한 월급이 세전인지 세후인지를 기록한다 (금액 자체는 그대로 쓴다)
     salary: { monthly: 3000000, workDays: 21, payday: 25, taxMode: 'gross' },
@@ -155,6 +155,8 @@
     const order = Array.isArray(h.order) ? h.order.filter(id => base.home.order.includes(id)) : [];
     next.home = { ...base.home, ...h, order: [...new Set([...order, ...base.home.order])],
       icons: Object.fromEntries(Object.entries(h.icons || {}).filter(([id, value]) => base.home.order.includes(id) && typeof value === 'string')) };
+    next.home.iconOriginals = Object.fromEntries(Object.entries(h.iconOriginals || {}).filter(([id,value]) => next.home.icons[id] && typeof value === 'string'));
+    next.home.iconAuto = h.iconAuto !== false;
     if (!['soft','ink','outline'].includes(next.home.iconSet)) next.home.iconSet = 'soft';
     if (!['none','heart','flower','circle','polaroid','photocard'].includes(next.home.photoFrame)) next.home.photoFrame = 'none';
     if (!/^#[0-9a-f]{6}$/i.test(next.home.background)) next.home.background = base.home.background;

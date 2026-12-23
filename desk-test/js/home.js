@@ -135,11 +135,96 @@
     if (key.startsWith('icon:')) { if (value) h.icons[key.slice(5)] = value; else delete h.icons[key.slice(5)]; }
     else h[key] = value;
   }
+  function usedImageIds(h) {
+    return [h.photoId,h.wallpaperId,...Object.values(h.icons),...Object.values(h.iconOriginals)];
+  }
+  async function dropUnused(ids) {
+    for (const id of new Set(ids.filter(Boolean))) {
+      if (usedImageIds(state()).includes(id)) continue;
+      try { const row=await DESK.db.get(id); if(row && row.type==='home-image') await DESK.db.remove(id); } catch (_) {}
+    }
+  }
   function syncIconControls() {
-    const id = $('#home-icon-target').value;
-    const custom = !!state().icons[id];
+    const id = $('#home-icon-target').value, h=state();
+    const custom = !!h.icons[id];
     $('#home-icon-reset').disabled = !custom || uploading;
     $('#home-icon-erase').disabled = !custom || uploading;
+    $('#home-icon-cut').disabled = !custom || uploading;
+    $('#home-icon-original').disabled = !h.iconOriginals[id] || h.iconOriginals[id]===h.icons[id] || uploading;
+    $('#home-icon-auto').checked=h.iconAuto;
+    $('#home-icon-auto').disabled=uploading;
+  }
+  function iconStatus(message) { setText($('#home-icon-status'),message); }
+  // Crop only the visible alpha bounds, with a little breathing room. Never stretch the subject.
+  async function trimIcon(blob) {
+    const bmp=await createImageBitmap(blob);
+    const scale=Math.min(1,1024/Math.max(bmp.width,bmp.height));
+    const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*scale));c.height=Math.max(1,Math.round(bmp.height*scale));
+    const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(bmp,0,0,c.width,c.height);bmp.close();
+    const data=ctx.getImageData(0,0,c.width,c.height).data;
+    let x0=c.width,y0=c.height,x1=-1,y1=-1;
+    for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){
+      if(data[(y*c.width+x)*4+3]>24){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
+    }
+    if(x1<x0||y1<y0)throw new Error('표시할 이미지가 없어요');
+    const w=x1-x0+1,h=y1-y0+1, max=Math.max(w,h), pad=Math.max(2,Math.round(max*.04)), k=Math.min(1,512/(max+pad*2));
+    const out=document.createElement('canvas');out.width=Math.max(1,Math.round((w+pad*2)*k));out.height=Math.max(1,Math.round((h+pad*2)*k));
+    out.getContext('2d').drawImage(c,x0,y0,w,h,pad*k,pad*k,w*k,h*k);
+    return new Promise((resolve,reject)=>out.toBlob(b=>b?resolve(b):reject(new Error('아이콘 변환 실패')),'image/png'));
+  }
+  async function autoIcon(blob) {
+    if(await DESK.cutout.alphaRatio(blob)>.02) {
+      iconStatus('투명 배경의 여백을 정리하는 중...');
+      return trimIcon(blob);
+    }
+    const cut=await DESK.cutout.run(blob,{engine:'auto',quality:'fast',strength:'normal',onProgress:iconStatus});
+    return trimIcon(cut);
+  }
+  async function updateIcon(id,file=null) {
+    if(uploading){toast('이미지 저장 중이에요');return;}
+    if(file&&(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>5*1024*1024)){toast('PNG, JPG, WebP 5MB 이하만 가능해요');return;}
+    const before=state(), old=before.icons[id], oldOriginal=before.iconOriginals[id];
+    if(!file&&!old)return;
+    uploading=true;syncIconControls();
+    const created=[];
+    try {
+      let originalId=oldOriginal||old, blob=file, processed=null, failed=false;
+      if(file) {
+        const bitmap=await createImageBitmap(file);bitmap.close();
+        const row=await DESK.db.put(file,{type:'home-image',name:file.name});
+        originalId=row.id;created.push(row.id);
+      } else {
+        const row=await DESK.db.get(originalId);if(!row)throw Error('원본을 찾지 못했어요');blob=row.blob;
+      }
+      if(!file||before.iconAuto){
+        iconStatus('아이콘 배경 자동 제거 중...');toast('아이콘을 만드는 중이에요');
+        try{processed=await autoIcon(blob);}catch(_){failed=true;}
+      }
+      if(failed&&!file){iconStatus('자동 분리가 어려워 기존 아이콘을 유지했어요. 직접 지우기를 사용해 주세요.');toast('자동 분리가 어려워 기존 아이콘을 유지했어요');return;}
+      let resultId=originalId;
+      if(processed){
+        const row=await DESK.db.put(processed,{type:'home-image',name:'자동 배경 제거 아이콘',sourceImageId:originalId});
+        resultId=row.id;created.push(row.id);
+      }
+      if(state()!==before){await dropUnused(created);return;}
+      update(h=>{h.icons[id]=resultId;h.iconOriginals[id]=originalId;});
+      await dropUnused([old,oldOriginal]);await refresh();
+      const message=failed?'자동 분리가 어려워 원본을 저장했어요. 직접 지우기를 사용해 주세요.':processed?'배경 제거 · 투명 여백 정리 완료':'원본 아이콘 저장 완료';
+      iconStatus(message);toast(message);
+    } catch (_) {await dropUnused(created);iconStatus('아이콘을 저장하지 못했어요. 다시 시도해 주세요.');toast('아이콘을 저장하지 못했어요');}
+    finally{uploading=false;syncIconControls();}
+  }
+  async function restoreIconOriginal() {
+    if(uploading)return;
+    const id=$('#home-icon-target').value,h=state(),original=h.iconOriginals[id],old=h.icons[id];
+    if(!original||original===old)return;
+    uploading=true;syncIconControls();
+    try{
+      if(!await DESK.db.get(original))throw Error();
+      update(s=>s.icons[id]=original);
+      await dropUnused([old]);await refresh();iconStatus('업로드한 원본 아이콘으로 돌아왔어요');toast('원본으로 복원했어요');
+    }catch(_){toast('원본 아이콘을 찾지 못했어요');}
+    finally{uploading=false;syncIconControls();}
   }
   async function eraseIcon() {
     const id = $('#home-icon-target').value, key = 'icon:'+id, source = state().icons[id];
@@ -157,22 +242,23 @@
     if (uploading) { toast('이미지 저장 중이에요'); return; }
     if (file && (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size > 5*1024*1024)) { toast('PNG, JPG, WebP 5MB 이하만 가능해요'); return; }
     uploading = true; syncIconControls();
-    const before = state(), old = imageId(before,key);
+    const before = state(), old = imageId(before,key), iconId=key.startsWith('icon:')?key.slice(5):null, oldOriginal=iconId?before.iconOriginals[iconId]:null;
     try {
       if (file) { const bitmap = await createImageBitmap(file); bitmap.close(); }
       const record = file ? await DESK.db.put(file,{type:'home-image',name:file.name}) : null;
       if (state() !== before) { if (record) await DESK.db.remove(record.id); return; }
       update(h => {
         assign(h,key,record ? record.id : null);
+        if(iconId){
+          if(!record) delete h.iconOriginals[iconId];
+          else if(old&&!h.iconOriginals[iconId])h.iconOriginals[iconId]=old;
+        }
         if (resetWallpaper && key==='wallpaperId') {
           const d=DESK.store.DEFAULTS.home;
           h.background=d.background;h.wallpaperFit=d.wallpaperFit;h.wallpaperVeil=d.wallpaperVeil;
         }
       });
-      const h = state();
-      if (old && ![h.photoId,h.wallpaperId,...Object.values(h.icons)].includes(old)) {
-        const row = await DESK.db.get(old); if (row && row.type === 'home-image') await DESK.db.remove(old);
-      }
+      await dropUnused([old,oldOriginal]);
       await refresh(); toast('저장했어요');
     } catch (_) { toast('이미지를 저장하지 못했어요'); }
     finally { uploading = false; syncIconControls(); }
@@ -257,8 +343,11 @@
     const iconKey=()=> 'icon:'+$('#home-icon-target').value;
     $('#home-icon-target').onchange=syncIconControls;
     $('#home-icon-erase').onclick=eraseIcon;
+    $('#home-icon-cut').onclick=()=>updateIcon($('#home-icon-target').value);
+    $('#home-icon-original').onclick=restoreIconOriginal;
+    $('#home-icon-auto').onchange=e=>{update(h=>h.iconAuto=e.target.checked);};
     for(const [prefix,key] of [['photo',()=> 'photoId'],['wall',()=> 'wallpaperId'],['icon',iconKey]]) {
-      $('#home-'+prefix+'-upload').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)replaceImage(key(),f);};
+      $('#home-'+prefix+'-upload').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f){if(prefix==='icon')updateIcon($('#home-icon-target').value,f);else replaceImage(key(),f);}};
       $('#home-'+prefix+'-reset').onclick=()=>replaceImage(key(),null);
     }
     $('#memo-text').oninput=e=>update((h,t)=>t.memo=e.target.value);
