@@ -92,7 +92,18 @@
       .then((rows) => (rows || []).sort((a, b) => a.createdAt - b.createdAt));
   }
 
+  // Bundled defaults use immutable local bytes, even offline/file://.
+  // They are separate from personal IndexedDB records and never deleted by user resets.
   function get(id) {
+    const assets=window.DESK_PRESET_IMAGES;
+    if(assets && Object.prototype.hasOwnProperty.call(assets,id)) {
+      try {
+        const data=assets[id], comma=data.indexOf(','), mime=data.slice(5,data.indexOf(';'));
+        const bytes=atob(data.slice(comma+1)), buffer=new Uint8Array(bytes.length);
+        for(let i=0;i<bytes.length;i++)buffer[i]=bytes.charCodeAt(i);
+        return Promise.resolve({id,name:'기본 꾸미기 이미지',mimeType:mime,blob:new Blob([buffer],{type:mime}),type:'preset-image',sourceImageId:null,createdAt:0});
+      } catch(err) { return Promise.reject(err); }
+    }
     return request('readonly', (store) => store.get(id));
   }
 
