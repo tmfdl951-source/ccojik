@@ -315,7 +315,19 @@
     const before = state(), old = imageId(before,key), iconId=key.startsWith('icon:')?key.slice(5):null, oldOriginal=iconId?before.iconOriginals[iconId]:null;
     try {
       if (file) { const bitmap = await createImageBitmap(file); bitmap.close(); }
-      const record = file ? await DESK.db.put(file,{type:'home-image',name:file.name}) : null;
+      let photoBlob = file;
+      if (file && key === 'photoId' && DESK.cutout?.supported()) {
+        try {
+          toast('홈 사진 배경을 제거하는 중이에요');
+          if (await DESK.cutout.alphaRatio(file) < DESK.cutout.ALPHA_HINT) {
+            photoBlob = await DESK.cutout.run(file, {engine:'auto',quality:'fine',strength:'normal'});
+          }
+        } catch (error) {
+          toast('자동 배경 제거에 실패해 원본 사진을 저장합니다');
+          photoBlob = file;
+        }
+      }
+      const record = file ? await DESK.db.put(photoBlob,{type:'home-image',name:file.name}) : null;
       if (state() !== before) { if (record) await DESK.db.remove(record.id); return; }
       update(h => {
         assign(h,key,record ? record.id : null);
