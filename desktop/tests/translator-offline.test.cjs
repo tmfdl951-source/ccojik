@@ -10,7 +10,8 @@ test('delivery request produces three distinct workplace tones',()=>{
  const input='클린본 언제주시나요?';
  const results=['soft','base','firm'].map(t=>convert(input,t).recommended);
  assert.equal(new Set(results).size,3);
- assert.match(results[0],/번거로우시겠지만/);
+ assert.match(results[0],/혹시/);
+ assert.match(desk.translator.translateOfficeText({text:input,tone:"soft",relation:"상사",intent:"자동"}).recommended,/번거로우시겠지만/);
  assert.match(results[0],/클린본 영상 파일/);
 });
 test('review request is phrased differently by tone',()=>{
@@ -51,4 +52,32 @@ test('unknown fragments are explicitly marked instead of presenting unchanged te
  assert.equal(r.changed,false);assert.match(r.comment,/문장으로 입력/);
  const q=convert('이 금액이 차이 나는 이유가 뭐예요?','firm');
  assert(q.changed);assert.notEqual(q.recommended,q.source);assert.match(q.recommended,/금액/);
+});
+
+test('recipient and tone independently change recommended and brief workplace messages',()=>{
+ const recipients=['상사','동료','후배','거래처'];
+ const tones=['soft','base','firm'];
+ const samples=[
+ ['클린본 언제까지 받을 수 있나요','요청'],
+ ['오늘 라이브쿠지 소재 언제나와요?','재촉'],
+ ['계약서 확인해주세요','요청'],
+ ['오늘 3시까지 50만원 입금 확인해줘','요청'],
+ ['자료 보내줘','요청'],
+ ['이 건 진행 상황 어떻게 됐나요','확인'],
+ ['비용이 얼마인가요?','확인'],
+ ['자료 부탁드립니다','요청'],
+ ['보고서 작업 완료했어','보고'],
+ ['회신 늦어서 미안해','사과'],
+ ['이번에는 진행이 어려워요','거절']
+ ];
+ for(const [text,intent] of samples){
+  const matrix=tones.map(tone=>recipients.map(relation=>desk.translator.translateOfficeText({text,tone,relation,intent})));
+  for(const row of matrix)for(const field of ['recommended','short']){
+   assert.equal(new Set(row.map(r=>r[field])).size,4,text+' '+field+' '+JSON.stringify(row));
+   for(const r of row){assert(r.changed,text);assert.notEqual(r[field],text);if(text.includes('50만원')){assert.match(r[field],/50만원/);assert.match(r[field],/오늘 3시까지/);}}
+  }
+  for(let i=0;i<recipients.length;i++)assert.equal(new Set(matrix.map(row=>row[i].recommended)).size,3,text+' '+recipients[i]);
+ }
+ const phrases=recipients.map(relation=>desk.translator.translateOfficeText({text:samples[0][0],relation,tone:'soft',intent:'요청'}).recommended);
+ [/번거로우시겠지만/,/혹시/,/확인해 줄/,/안내해 주시면/].forEach((pattern,i)=>assert.match(phrases[i],pattern));
 });

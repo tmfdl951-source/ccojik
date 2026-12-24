@@ -142,7 +142,7 @@ jobs:
             if ($draft -ne 'true') { throw 'Release already published; refusing to overwrite it' }
             gh release upload $tag @files --repo $env:GITHUB_REPOSITORY --clobber
           } else {
-            gh release create $tag @files --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title "꼬직 DESK $version" --notes "v1.1.4: 기본 글꼴 강원교육모두 Bold 적용 및 전체 글씨 가독성 개선, 홈 시계·근무 현황·앱·독 글씨 크기 복원, 회사어 변환의 일정 질문·재촉·말투별 결과 처리 강화 및 실제 사용자 문장 회귀 테스트. 기존 사용자 설정 유지. 설치형 Setup EXE 자동 업데이트 지원."
+            gh release create $tag @files --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title "꼬직 DESK $version" --notes "v1.1.5: 회사어 변환기 대상별 문장 생성 강화(상사·동료·후배·거래처), 추천·짧게 및 3가지 말투 독립 적용, 대상 변경 시 선택한 말투 유지, 실제 업무 문장 조합 회귀 테스트. v1.1.4 글꼴 및 기존 사용자 설정 유지. 무료 오프라인 변환."
           }
           if ($LASTEXITCODE -ne 0) { throw 'Release assets upload failed' }
           gh release edit $tag --repo $env:GITHUB_REPOSITORY --draft=false --latest

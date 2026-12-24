@@ -82,9 +82,127 @@
     if (!out) return {text:raw.trim(),matched:false};
     return {text:out.replace(/\s{2,}/g,' ').trim(),matched:true};
   }
+  // Address and tone are independent axes. The same parsed meaning is rendered
+  // with a relationship-specific speech level, vocabulary and response request.
+  function renderInquiry({clause,question,brief,intent,relation,tone}) {
+    const c=clause.trim(),q=question||c+' 알려주실 수 있을까요?';
+    const named=brief?brief.trim()+' ':c+' ';
+    // Follow-up asks for a timely response without fabricating a missed deadline.
+    const prompt=intent==='재촉'?'확인되는 대로 ':'';
+    const matrix={
+      상사:{
+        soft:{recommended:'번거로우시겠지만, '+q,short:c+' 여쭤봐도 될까요?'},
+        base:{recommended:c+' 확인해 주시면 감사하겠습니다.',short:named+'확인 부탁드립니다.'},
+        firm:{recommended:c+' 명확히 확인 부탁드립니다.',short:named+'정확한 확인 부탁드립니다.'}
+      },
+      동료:{
+        soft:{recommended:'혹시 '+q,short:c+' 공유해 주실 수 있을까요?'},
+        base:{recommended:c+' 공유 부탁드려요.',short:named+'공유 부탁드려요.'},
+        firm:{recommended:c+' 확인 후 '+prompt+'공유해 주세요.',short:named+'공유해 주세요.'}
+      },
+      후배:{
+        soft:{recommended:c+' 한번 확인해 줄 수 있을까요?',short:c+' 확인해 줄래요?'},
+        base:{recommended:c+' 확인해서 알려 주세요.',short:named+'알려 주세요.'},
+        firm:{recommended:c+' 확인 후 '+prompt+'알려 주시기 바랍니다.',short:named+'확인 후 알려 주세요.'}
+      },
+      거래처:{
+        soft:{recommended:'안녕하세요. '+c+' 안내해 주시면 감사하겠습니다.',short:named+'안내 부탁드려도 될까요?'},
+        base:{recommended:c+' 회신 부탁드립니다.',short:named+'회신 부탁드립니다.'},
+        firm:{recommended:c+' 확인 후 '+prompt+'회신해 주시기 바랍니다.',short:named+'회신 요청드립니다.'}
+      }
+    };
+    return matrix[relation][tone];
+  }
+
+  function renderAction({stem,brief,intent,relation,tone}) {
+    const v=stem.trim(),b=brief?brief.trim():null;
+    // The chosen "follow up" intent may add urgency, but must not override an actual deadline.
+    const urgent=intent==='재촉'&&!/(?:까지|오늘|내일|금일|익일|오전|오후|빠르게|\d+시|\d+일)/.test(v);
+    const action=urgent?'가능한 한 빠르게 '+v:v;
+    const short=(suffix,stemSuffix)=>b?(urgent?'가능한 한 빠르게 ':'')+b+(/^해\s/.test(suffix)?'':' ')+suffix:action+' '+stemSuffix;
+    const matrix={
+      상사:{
+        soft:{recommended:'번거로우시겠지만, '+action+' 주실 수 있을까요?',short:short('부탁드려도 될까요?','주실 수 있을까요?')},
+        base:{recommended:action+' 주시면 감사하겠습니다.',short:short('부탁드립니다.','주시면 감사하겠습니다.')},
+        firm:{recommended:action+' 주시기를 부탁드립니다.',short:short('부탁드리겠습니다.','주시기를 부탁드립니다.')}
+      },
+      동료:{
+        soft:{recommended:'혹시 '+action+' 주실 수 있을까요?',short:short('가능하실까요?','주시겠어요?')},
+        base:{recommended:action+' 주시면 고맙겠습니다.',short:short('부탁드려요.','주세요.')},
+        firm:{recommended:action+' 주세요.',short:short('부탁합니다.','주세요.')}
+      },
+      후배:{
+        soft:{recommended:action+' 줄 수 있을까요?',short:short('해 줄래요?','줄래요?')},
+        base:{recommended:action+' 주세요.',short:short('해 주세요.','주세요.')},
+        firm:{recommended:action+' 주시기 바랍니다.',short:short('해 주시기 바랍니다.','주시기 바랍니다.')}
+      },
+      거래처:{
+        soft:{recommended:'안녕하세요. '+action+' 주시면 감사하겠습니다.',short:short('가능 여부 확인 부탁드립니다.','주시면 감사하겠습니다.')},
+        base:{recommended:action+' 주시기를 부탁드립니다.',short:short('요청드립니다.','주시기를 부탁드립니다.')},
+        firm:{recommended:action+' 주시기를 요청드립니다.',short:short('요청드리겠습니다.','주시기를 요청드립니다.')}
+      }
+    };
+    // If a short imperative already contains the action verb, preserve that exact verb.
+    return matrix[relation][tone];
+  }
+
+  function renderNounRequest(noun,relation,tone) {
+    const forms={
+      상사:{soft:['번거로우시겠지만, ',' 부탁드려도 될까요?'],base:['',' 부탁드리겠습니다.'],firm:['',' 요청드리오니 확인 부탁드립니다.']},
+      동료:{soft:['혹시 ',' 부탁해도 될까요?'],base:['',' 부탁드려요.'],firm:['',' 부탁합니다.']},
+      후배:{soft:['',' 부탁해도 괜찮을까요?'],base:['',' 부탁해요.'],firm:['',' 부탁드리니 확인해 주세요.']},
+      거래처:{soft:['안녕하세요. ',' 부탁드리겠습니다.'],base:['',' 요청드립니다.'],firm:['',' 정식으로 요청드립니다.']}
+    };
+    const [prefix,suffix]=forms[relation][tone];
+    return {recommended:prefix+noun+suffix,short:noun+suffix};
+  }
+
+  // Reports, apologies and refusals retain facts/commitments and their original subject.
+  // They are not turned into requests simply because another intent was selected.
+  function renderStatement(text,relation,tone) {
+    const apology=/죄송합니다\.$/.test(text),refusal=/어렵습니다\.$|어려울 것 같습니다\.$/.test(text);
+    let recommended=text,short=text;
+    if(apology){
+      const stem=text.replace(/죄송합니다\.$/,'');
+      if(relation==='상사'){
+        recommended=tone==='soft'?stem+'진심으로 죄송합니다.':tone==='base'?text:stem+'사과드립니다.';
+      }else if(relation==='동료'){
+        recommended=stem+(tone==='soft'?'정말 미안합니다.':tone==='base'?'미안한 마음입니다.':'미안합니다.');
+        short=stem+'미안합니다.';
+      }else if(relation==='후배'){
+        recommended=stem+(tone==='soft'?'미안해요.':tone==='base'?'미안합니다.':'사과합니다.');
+        short=stem+'미안해요.';
+      }else{
+        recommended=stem+(tone==='soft'?'깊이 사과드립니다.':tone==='base'?'사과의 말씀을 드립니다.':'정중히 사과드립니다.');
+        short=stem+'사과드립니다.';
+      }
+    }else if(refusal){
+      const stem=text.replace(/(?:진행하기 어려울 것 같습니다|진행이 어렵습니다)\.$/,'');
+      const forms={
+        상사:{soft:['진행하기 어려울 것 같습니다.','진행하기 어려울 것 같습니다.'],base:['진행이 어려운 상황입니다.','진행이 어렵겠습니다.'],firm:['진행이 어렵습니다.','진행이 어렵습니다.']},
+        동료:{soft:['진행하기는 어려울 것 같아요.','진행하기 어려워요.'],base:['진행이 어려울 것 같아요.','진행이 어려워요.'],firm:['진행하기 어렵습니다.','진행하기 어렵습니다.']},
+        후배:{soft:['진행은 어려울 것 같아요.','진행은 어려워요.'],base:['진행이 어려운 부분이 있습니다.','진행이 어려운 상황이에요.'],firm:['진행은 어렵습니다.','진행은 어렵습니다.']},
+        거래처:{soft:['진행하기 어려운 점 너른 양해 부탁드립니다.','진행이 어려울 것 같습니다.'],base:['진행이 어려운 점 양해 부탁드립니다.','진행이 어려운 점 양해 바랍니다.'],firm:['진행이 어려운 점 안내드립니다.','진행이 어렵다는 점 안내드립니다.']}
+      };
+      const pair=forms[relation][tone];
+      // The old refusal rule always emits one of these two exact endings.
+      if(stem!==text){recommended=stem+pair[0];short=stem+pair[1];}
+    }else{
+      const casual=text.replace(/했습니다\.$/,'했어요.').replace(/보냈습니다\.$/,'보냈어요.').replace(/진행 중입니다\.$/,'진행 중이에요.');
+      const forms={
+        상사:{soft:[text,text],base:['보고드립니다. '+text,'보고드립니다. '+text],firm:[text+' 이상 보고드립니다.',text+' 이상입니다.']},
+        동료:{soft:[casual+' 내용 공유드려요.',casual],base:['업무 내용 공유드립니다. '+text,'공유드립니다. '+text],firm:['진행 내용 공유드립니다. '+text,'내용 공유합니다. '+text]},
+        후배:{soft:['참고로 '+casual,'참고로 '+casual],base:['참고로 '+text,'참고해 주세요. '+text],firm:['업무 현황을 공유합니다. '+text,'업무 현황: '+text]},
+        거래처:{soft:['안녕하세요. '+text,'안녕하세요. '+text],base:['안내드립니다. '+text,'안내드립니다. '+text],firm:[text+' 관련 내용 안내드립니다.',text+' 안내드립니다.']}
+      };
+      [recommended,short]=forms[relation][tone];
+    }
+    return {recommended,short};
+  }
+
   // Parse flexible Korean timing phrases, including omitted spaces and polite variants.
   // Timing and subject stay intact; no dates, amounts, or commitments are inferred.
-  function timingRewrite(raw, tone, relation) {
+  function timingRewrite(raw, tone, relation, intent) {
     const match=raw.match(/^(.*?)\s*(언제\s*(?:까지|쯤|정도)?|몇\s*시\s*(?:까지|쯤)?)\s*(.*)$/);
     if(!match)return null;
     let item=match[1].trim().replace(/(?:은|는|을|를)$/,'').trim();
@@ -96,11 +214,7 @@
     if(/^(?:인가요|이에요|예요|인지|입니까|일까요|인가|예정인가요)$/.test(tail)){
       const name=item?item+' ':'';
       const clause=name+(marker.includes('까지')?'언제까지':marker.startsWith('몇시')?'몇 시':'언제')+'인지';
-      return {
-        soft:{recommended:'번거로우시겠지만, '+clause+' 알려주실 수 있을까요?',short:clause+' 확인해 주실 수 있을까요?'},
-        base:{recommended:clause+' 확인 부탁드립니다.',short:clause+' 공유 부탁드립니다.'},
-        firm:{recommended:clause+' 확인하여 회신해 주시기 바랍니다.',short:clause+' 회신 부탁드립니다.'}
-      }[tone];
+      return renderInquiry({clause,relation,tone,intent});
     }
     // Delivery, production readiness and publication are different intents.
     if(/^(?:받|주|보내|전달|공유|회신|답변|발송|도착|수령)/.test(tail)){
@@ -129,16 +243,12 @@
     const question=action==='가능할지'?name+when+' 가능할까요?':action.endsWith('있')?name+when+' '+action+'을까요?':name+when+' '+action.slice(0,-1)+'일까요?';
     const naturalQuestion=action.endsWith('이')?name+when+' '+action.slice(0,-1)+'일까요?':question;
     const deadline=marker.includes('까지')?name+when+' '+(action.endsWith('있')?action+'는지':action.endsWith('이')?action.slice(0,-1)+'인지':'가능한지'):indirect;
-    return {
-      soft:{recommended:'번거로우시겠지만, '+naturalQuestion,short:deadline+' 알려주실 수 있을까요?'},
-      base:{recommended:deadline+' 알려주시면 감사하겠습니다.',short:name+timeLabel+' 공유 부탁드립니다.'},
-      firm:{recommended:deadline+' 확인 후 회신해 주시기 바랍니다.',short:name+timeLabel+' 회신 부탁드립니다.'}
-    }[tone];
+    return renderInquiry({clause:deadline,question:naturalQuestion,brief:name+timeLabel,relation,tone,intent});
   }
 
   // Open-ended question endings become an indirect question before applying tone.
   // The complete source clause is retained instead of guessing the subject.
-  function inquiryRewrite(raw,tone,relation) {
+  function inquiryRewrite(raw,tone,relation,intent) {
     const rules=[
       [/된\s*거(?:에요|예요|야|죠)$|된\s*건가요$/,'된 건지'],[/하는\s*거(?:에요|예요|야)$|하는\s*건가요$/,'하는 건지'],[/인가요$|인\s*건가요$/,'인지'],[/일까요$/,'일지'],
       [/있나요$|있어요$|있습니까$/,'있는지'],[/없나요$|없어요$|없습니까$/,'없는지'],
@@ -157,18 +267,13 @@
     if(!hit)return null;
     const clause=raw.replace(hit[0],hit[1]).replace(/^왜\s+/,'어떤 사유로 ');
     if(!clause.trim())return null;
-    const prefix=relation==='상사'||relation==='거래처'?'번거로우시겠지만, ':'혹시 ';
-    return {
-      soft:{recommended:prefix+clause+' 알려주실 수 있을까요?',short:clause+' 확인해 주실 수 있을까요?'},
-      base:{recommended:clause+' 확인 부탁드립니다.',short:clause+' 확인 부탁드립니다.'},
-      firm:{recommended:clause+' 확인하여 회신해 주시기 바랍니다.',short:clause+' 회신 부탁드립니다.'}
-    }[tone];
+    return renderInquiry({clause,relation,tone,intent});
   }
 
   // Offline patterns: no network, no invented commitments or dates.
   function contextualRewrite(source, tone, relation, intent) {
     const raw=clean(source).replace(/[.!?。！？]+$/,'').trim();
-    const timing=timingRewrite(raw,tone,relation);if(timing)return timing;
+    const timing=timingRewrite(raw,tone,relation,intent);if(timing)return timing;
     const subject=value=>value.trim().replace(/(?:은|는|을|를)$/,'').trim()
       .replace(/클린본(?!\s*(?:영상|파일))/g,'클린본 영상 파일');
     const topic=s=>{const c=s.charCodeAt(s.length-1);return s+((c>=0xac00&&c<=0xd7a3&&(c-0xac00)%28!==0)?'은':'는');};
@@ -180,31 +285,18 @@
       kind=/언제/.test(raw)?'completion':'status';item=subject(m[1]);
     }else if((m=raw.match(/^(.*?)\s*(확인|검토|수정|반영|정리|작성|처리|공유|전달|보내|회신|답변|알려|다시\s*해)\s*(?:해\s*)?(?:주(?:세요|실\s*수\s*있(?:나요|을까요)|실까요|시겠어요|시기\s*바랍니다)|줘(?:요)?|줄래(?:요)?|줄\s*수\s*있어(?:요)?|부탁(?:해(?:요)?|드립니다)?)$/))) {
       kind='action';item=subject(m[1]);verb=({보내:'전달',알려:'안내','다시 해':'재작업'})[m[2]]||m[2];
-    }else return /[?？]$/.test(source)||/(?:인가요|나요|까요|있어요|없어요|어때요|가능해요|돼요|나와요)$/.test(raw)?inquiryRewrite(raw,tone,relation):null;
+    }else return /[?？]$/.test(source)||/(?:인가요|나요|까요|있어요|없어요|어때요|가능해요|돼요|나와요)$/.test(raw)?inquiryRewrite(raw,tone,relation,intent):null;
     if(kind==='delivery'){
-      return {
-        soft:{recommended:'번거로우시겠지만, '+item+' 언제쯤 받아볼 수 있을까요?',short:item+' 전달 가능 일정을 알려주실 수 있을까요?'},
-        base:{recommended:topic(item)+' 언제쯤 전달 가능하신지 확인 부탁드립니다.',short:item+' 전달 예정일 공유 부탁드립니다.'},
-        firm:{recommended:item+' 전달 가능 일정을 확인하시어 회신해 주시기 바랍니다.',short:item+' 전달 예정일 회신 부탁드립니다.'}
-      }[tone];
+      const clause=topic(item)+' 언제쯤 전달 가능하신지';
+      return renderInquiry({clause,question:item+' 언제쯤 받아볼 수 있을까요?',brief:item+' 전달 가능 일정',relation,tone,intent});
     }
     if(kind==='status'||kind==='completion'){
       const what=kind==='completion'?'완료 가능 일정':'현재 진행 상황';
       const target=ending(item)+what;
-      return {
-        soft:{recommended:'혹시 '+target+'을 공유해 주실 수 있을까요?',short:target+' 공유 가능하실까요?'},
-        base:{recommended:target+'을 확인 부탁드립니다.',short:target+' 공유 부탁드립니다.'},
-        firm:{recommended:target+'을 확인하여 회신해 주시기 바랍니다.',short:target+' 회신 부탁드립니다.'}
-      }[tone];
+      return renderAction({stem:target+'을 공유해',brief:target+' 공유',relation,tone,intent});
     }
     const target=ending(item)+verb;
-    const deadline=/(?:까지|오늘|내일|오전|오후|금일|익일|\d{1,2}시|빠르게)/.test(item);
-    const prefix=deadline?'':relation==='상사'||relation==='거래처'?'번거로우시겠지만, ':'가능하실 때 ';
-    return {
-      soft:{recommended:prefix+target+'해'+' 주실 수 있을까요?',short:target+' 부탁드려도 될까요?'},
-      base:{recommended:target+' 부탁드립니다.',short:target+'해 주세요.'},
-      firm:{recommended:target+'해 주시기 바랍니다.',short:target+'해 주세요.'}
-    }[tone];
+    return renderAction({stem:target+'해',brief:target,relation,tone,intent});
   }
 
   function translateOfficeText({ text, relation, intent, tone }) {
@@ -220,27 +312,25 @@
       if((!p.matched||p.text.replace(/[.!?。！？]+$/,'')===x.trim().replace(/[.!?。！？]+$/,''))&&(/[?？]$/.test(x.trim())||/(?:언제|어떻게|왜|어디|무엇|뭐|몇|얼마).*(?:요|까|야|지|나|어)$/.test(x.trim()))){
         const raw=clean(x).replace(/[?？]+$/,'').trim();
         const direct='“'+raw+'”';
-        const framed={
-          soft:{recommended:'번거로우시겠지만, '+direct+'에 대해 답변해 주실 수 있을까요?',short:direct+' 관련 확인 부탁드려도 될까요?'},
-          base:{recommended:direct+'에 대한 확인 및 답변 부탁드립니다.',short:direct+' 관련 답변 부탁드립니다.'},
-          firm:{recommended:direct+'에 대해 확인 후 회신해 주시기 바랍니다.',short:direct+' 관련 회신 부탁드립니다.'}
-        }[t];
+        const framed=renderAction({stem:direct+'에 대해 답변해',brief:direct+' 관련 답변',relation:r,tone:t,intent:i});
         return {...framed,matched:false,framed:true};
       }
-      let recommended=p.text;
-      if(p.matched&&t==='soft'&&['요청','확인','재촉'].includes(i)&&/[?？]$/.test(p.text)){
-        if(r==='상사'||r==='거래처')recommended='번거로우시겠지만, '+p.text;
-        else if(!/가능한 한 빠르게|까지|오늘|내일/.test(p.text))recommended='혹시 '+p.text;
-      }else if(p.matched&&['요청','확인','재촉'].includes(i)&&/(?:주세요|부탁드립니다|주시기 바랍니다)\.$/.test(p.text)){
-        if(t==='firm')recommended=p.text.replace(/부탁드립니다\.$/,'해 주시기 바랍니다.').replace(/주세요\.$/,'주시기 바랍니다.');
-        if(t==='soft')recommended=p.text.replace(/부탁드립니다\.$/,'부탁드려도 될까요?').replace(/주세요\.$/,'주실 수 있을까요?');
+      if(p.matched){
+        const imperative=p.text.match(/^(.*?)(?:\s*주실 수 있을까요\?|\s*주시기 바랍니다\.|\s*주세요\.|\s*부탁드려도 될까요\?|\s*부탁드립니다\.)$/);
+        if(imperative&&imperative[1]){
+          let stem=imperative[1].trim();
+          if(/(?:확인|검토|요청|공유|전달|회신|답변|수정|처리|안내|정리|작성)$/.test(stem))stem+='해';
+          else if(/부탁/.test(p.text)&&!/(?:해|보내|알려|봐|말해|주)$/.test(stem))return {...renderNounRequest(stem,r,t),matched:true};
+          return {...renderAction({stem,relation:r,tone:t,intent:i}),matched:true};
+        }
+        if(!/[?？]$/.test(p.text)&&p.text.replace(/[.!?。！？]+$/,'')!==x.trim().replace(/[.!?。！？]+$/,''))return {...renderStatement(p.text,r,t),matched:true};
       }
-      return {recommended,short:p.text,matched:p.matched};
+      return {recommended:p.text,short:p.text,matched:p.matched};
     });
     const short=pieces.map(x=>x.short).join(' '),recommended=pieces.map(x=>x.recommended).join(' ');
     const all=pieces.length>0&&pieces.every(x=>x.matched);
     const changed=recommended.replace(/[.!?。！？\s]+$/,'')!==source.replace(/[.!?。！？\s]+$/,'');
-    return {recommended,short,source,intent:i,changed,comment:!changed?'원문의 의미를 확실히 판단하지 못했어요. 업무 대상과 요청 내용을 문장으로 입력해 주세요.':all?'업무 상황과 말투에 맞춰 원문의 일정·내용을 유지했어요.':'일부 문장은 의미 보존을 위해 원문을 포함했어요. 발송 전에 확인해 주세요.'};
+    return {recommended,short,source,intent:i,changed,comment:!changed?'원문의 의미를 확실히 판단하지 못했어요. 업무 대상과 요청 내용을 문장으로 입력해 주세요.':all?'선택한 대상·상황·말투에 맞춰 원문의 일정·내용을 유지했어요.':'일부 문장은 의미 보존을 위해 원문을 포함했어요. 발송 전에 확인해 주세요.'};
   }
 
   // ---- UI ----
@@ -270,7 +360,7 @@
     paintChips($('#chips-relation'), RELATIONS, tr.relation, (key) => {
       DESK.store.update((s) => {
         s.translator.relation = key;
-        s.translator.tone = DEFAULT_TONE[key]; // 대상에 맞는 기본 말투 자동 선택
+        // 대상과 말투는 독립적인 설정이다. 기존 말투 선택을 유지한다.
       });
       paintAllChips();if(current)run(onlyShort);
     });

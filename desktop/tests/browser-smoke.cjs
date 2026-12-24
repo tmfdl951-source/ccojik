@@ -76,6 +76,21 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
      await page.locator('[data-refine=soft]').click();assert.equal(await page.locator('#tr-results .result-text').first().innerText(),outputs[0]);
      await page.locator('[data-refine=firm]').click();assert.equal(await page.locator('#tr-results .result-text').first().innerText(),outputs[2]);
    }
+   await page.locator('#chips-intent').getByRole('button',{name:'요청',exact:true}).click();
+   await page.locator('#tr-input').fill('클린본 언제까지 받을 수 있나요');await page.locator('#tr-run').click();
+   for(const label of ['부드럽게','기본','단호하게']){
+    const tone=page.locator('#chips-tone').getByRole('button',{name:label,exact:true});
+    await tone.click();
+    const outputs=[];
+    for(const recipient of ['상사','동료','후배','거래처']){
+     await page.locator('#chips-relation').getByRole('button',{name:recipient,exact:true}).click();
+     assert.equal(await tone.getAttribute('aria-pressed'),'true');
+     const texts=await page.locator('#tr-results .result-text').allTextContents();
+     assert.equal(texts.length,2);for(const t of texts){assert.match(t,/클린본/);assert.notEqual(t,'클린본 언제까지 받을 수 있나요');}
+     outputs.push(texts);
+    }
+    for(let i=0;i<2;i++)assert.equal(new Set(outputs.map(r=>r[i])).size,4,label+' '+JSON.stringify(outputs));
+   }
    assert(Number.parseFloat(await page.locator('#tr-results .result-text').first().evaluate(e=>getComputedStyle(e).fontSize))>=16);
 
   }
