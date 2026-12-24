@@ -301,6 +301,16 @@
       translator: { ...base.translator, ...(saved.translator || {}) },
       clipboard: Array.isArray(saved.clipboard) ? saved.clipboard : base.clipboard,
     };
+    const validTime=x=>typeof x==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(x);
+    const finiteNumber=(v,lo,hi,fallback)=>typeof v==='number'&&Number.isFinite(v)?Math.min(hi,Math.max(lo,Math.round(v))):fallback;
+    next.salary.monthly=finiteNumber(next.salary.monthly,0,Number.MAX_SAFE_INTEGER,base.salary.monthly);
+    next.salary.workDays=finiteNumber(next.salary.workDays,1,31,base.salary.workDays);
+    next.salary.payday=finiteNumber(next.salary.payday,1,31,base.salary.payday);
+    if(!['gross','net'].includes(next.salary.taxMode))next.salary.taxMode=base.salary.taxMode;
+    for(const k of ['start','end','lunchStart','lunchEnd'])if(!validTime(next.work[k]))next.work[k]=base.work[k];
+    if(next.work.end<=next.work.start){next.work.start=base.work.start;next.work.end=base.work.end;}
+    if(next.work.lunchEnd<next.work.lunchStart){next.work.lunchStart='00:00';next.work.lunchEnd='00:00';}
+    if(!['full','collapsed'].includes(next.widgetMode))next.widgetMode='full';
     const t = saved.tools || {};
     const shortcuts = normalizeShortcuts(Array.isArray(t.shortcuts) ? t.shortcuts : base.tools.shortcuts);
     if ((saved.schemaVersion || 0) < 13 && shortcuts.length < 30 && !shortcuts.some(x=>x.url.replace(/\/$/,'')===CCOJIK_LINK.url.replace(/\/$/,'') || x.id===CCOJIK_LINK.id)) shortcuts.push({...CCOJIK_LINK});
@@ -328,7 +338,7 @@
     next.tools = { memo: typeof t.memo === 'string' ? t.memo : '', todos: Array.isArray(t.todos) ? t.todos.filter(x => x && typeof x.id === 'string' && typeof x.text === 'string') : [],
       timer: { ...base.tools.timer, ...(t.timer || {}) }, shortcuts, lunch: {menus,last:menus.includes(t.lunch?.last)?t.lunch.last:''} };
     const tm = next.tools.timer;
-    for (const key of ['duration','remaining']) if (!Number.isFinite(tm[key]) || tm[key] < 0 || tm[key] > 86400) tm[key] = base.tools.timer[key];
+    for (const key of ['duration','remaining']) if (!Number.isFinite(tm[key]) || tm[key] < (key==='duration'?60:0) || tm[key] > 86400) tm[key] = base.tools.timer[key]; else tm[key]=Math.round(tm[key]);
     if (!Number.isFinite(tm.deadline)) tm.deadline = null;
     return migrate(next, saved);
   }

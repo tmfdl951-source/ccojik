@@ -33,7 +33,7 @@
     const ls = toMinutes(work.lunchStart);
     const le = toMinutes(work.lunchEnd);
     const lunch = Math.max(0, Math.min(end, le) - Math.max(start, ls));
-    return Math.max(1, span - lunch);
+    return Math.max(0, span - lunch);
   }
 
   function paydayInfo(now, payday) {
@@ -61,15 +61,17 @@
     const nowMin = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
 
     const daily = dailyWorkMinutes(work);
-    const perMinute = daily > 0 ? state.salary.monthly / (state.salary.workDays * daily) : 0;
+    const wage = Number(state.salary.monthly), days = Number(state.salary.workDays);
+    const perMinute = daily > 0 && Number.isFinite(wage) && wage >= 0 && Number.isFinite(days) && days > 0 ? wage / (days * daily) : 0;
 
     const day = now.getDay();
     const weekend = day === 0 || day === 6;
 
     // 점심을 뺀 실제 근무 경과 분
-    let worked = Math.min(Math.max(nowMin - start, 0), end - start);
+    let worked = Math.min(Math.max(nowMin - start, 0), Math.max(0, end - start));
     if (le > ls) {
-      const lunchDone = Math.min(Math.max(nowMin - ls, 0), le - ls);
+      // Only subtract the elapsed portion of lunch that overlaps THIS work shift.
+      const lunchDone = Math.max(0, Math.min(nowMin, end, le) - Math.max(start, ls));
       worked = Math.max(0, worked - lunchDone);
     }
     worked = Math.min(worked, daily);

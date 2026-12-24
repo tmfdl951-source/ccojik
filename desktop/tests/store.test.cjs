@@ -70,3 +70,9 @@ test('all creator image ids resolve to bundled original image bytes offline',asy
   assert.equal(Buffer.from(await row.blob.arrayBuffer()).toString('base64'),window.DESK_PRESET_IMAGES[id].split(',')[1]);
  }
 });
+test('invalid salary, shift and timer values cannot leak Infinity or invalid dates',()=>{
+ const s=load({schemaVersion:13,salary:{monthly:-100,workDays:0,payday:99},work:{start:'25:00',end:'05:00',lunchStart:'15:00',lunchEnd:'12:00'},tools:{timer:{duration:0,remaining:2.5,deadline:'invalid'}}}).state;
+ assert.equal(s.salary.monthly,0);assert.equal(s.salary.workDays,1);assert.equal(s.salary.payday,31);
+ assert.deepEqual(s.work,{start:'09:00',end:'18:00',lunchStart:'00:00',lunchEnd:'00:00'});
+ assert.equal(s.tools.timer.duration,1500);assert.equal(s.tools.timer.remaining,3);assert.equal(s.tools.timer.deadline,null);
+});
