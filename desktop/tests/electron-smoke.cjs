@@ -17,9 +17,26 @@ const path=require('node:path');
   await page.locator('#home-dock-apps [data-id=memo]').click();await wait(s=>s.bounds.height>=600&&s.min[1]===600);
   await page.locator('#home-return').click();await wait(s=>s.bounds.height===full.bounds.height&&s.min[1]===400);
   await page.locator('#fold-btn').click();
-  await wait(s=>s.bounds.width===270&&s.bounds.height===340&&!s.resize);
-  await page.locator('#fold-btn').click();
-  await wait(s=>s.bounds.width===full.bounds.width&&s.bounds.height===full.bounds.height&&s.resize&&s.min[0]===320);
+  await wait(s=>s.bounds.width===270&&s.bounds.height===285&&!s.resize);
+  await page.waitForFunction(()=>{
+    const app=document.querySelector('#app');
+    return app.classList.contains('is-collapsed') && getComputedStyle(app).backgroundColor==='rgba(0, 0, 0, 0)' &&
+      getComputedStyle(document.querySelector('.app-header')).display==='none' &&
+      getComputedStyle(document.querySelector('.char-name')).display==='none' &&
+      getComputedStyle(document.querySelector('.deco-layer')).display==='none' &&
+      getComputedStyle(document.querySelector('#summary')).backgroundImage==='none';
+  });
+  // Verify a genuine transparent capture, not a solid-colour imitation.
+  const pixels=await electron.evaluate(async({BrowserWindow})=>{
+    const w=BrowserWindow.getAllWindows()[0];const img=await w.capturePage();const b=img.toBitmap();
+    return {alpha:b[3],width:img.getSize().width,shadow:w.hasShadow()};
+  });
+  assert.equal(pixels.alpha,0,'folded corner must be transparent');assert(pixels.width>0);assert.equal(pixels.shadow,false);
+  assert(await page.locator('.mini-bubble').isVisible());assert(await page.locator('.character-box').isVisible());
+  assert(!(await page.locator('#fold-btn').isVisible()));
+  await page.locator('.mini-bubble').click();
+  await wait(s=>s.bounds.width===full.bounds.width&&s.bounds.height===full.bounds.height&&!s.resize&&s.min[0]===320);
+  assert(await page.locator('.desk-resize').isVisible());
   await page.locator('#desktop-pin-btn').click();await wait(s=>s.pin!==full.pin);
   await page.locator('#desktop-pin-btn').click();await wait(s=>s.pin===full.pin);
   await page.getByRole('button',{name:'최소화',exact:true}).click();await wait(s=>s.minimized);
@@ -32,11 +49,11 @@ const path=require('node:path');
   await page.waitForFunction(()=>document.querySelector('#summary .char-layer.is-on .char-base')?.src.startsWith('blob:'));
   const src=await page.locator('#summary .char-layer.is-on .char-base').getAttribute('src');
   await page.locator('#home-return').click();
-  await page.locator('#fold-btn').click();await wait(s=>s.bounds.width===270&&s.bounds.height===340);
+  await page.locator('#fold-btn').click();await wait(s=>s.bounds.width===270&&s.bounds.height===285);
   assert.equal(await page.locator('#summary .char-layer.is-on .char-base').getAttribute('src'),src);
   await page.waitForFunction(()=>{const i=document.querySelector('#summary .char-layer.is-on .char-base');return i?.complete&&i.naturalWidth===30;});
   await page.reload();await page.waitForFunction(()=>document.querySelector('#app').classList.contains('is-collapsed')&&document.querySelector('#summary .char-layer.is-on .char-base')?.naturalWidth===30);
-  await page.locator('#fold-btn').click();assert(await page.locator('#screen-home').isVisible());
+  await page.locator('.mini-bubble').click();assert(await page.locator('#screen-home').isVisible());
   console.log('PASS Electron window controls, first-run images and custom favourite persistence'+(packaged?' (packaged)':''));
  } finally {await electron.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

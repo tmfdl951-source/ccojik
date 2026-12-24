@@ -1,13 +1,13 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, screen, shell, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, shell, dialog, Menu } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('node:path');
 const fs = require('node:fs');
 const http = require('node:http');
 
 const FULL_DEFAULT = { width: 400, height: 720 };
-const COLLAPSED = { width: 270, height: 340 };
+const COLLAPSED = { width: 270, height: 285 };
 const LOCAL_HOST = '127.0.0.1';
 const LOCAL_PORT = 43119;
 
@@ -19,6 +19,7 @@ let regularHeight = FULL_DEFAULT.height;
 let server = null;
 let updateTimer = null;
 let updateDialogOpen = false;
+let gesture = null;
 
 autoUpdater.autoDownload = true;
 autoUpdater.autoInstallOnAppQuit = true;
@@ -209,7 +210,6 @@ function applyCollapsed(next) {
     fullBounds = win.getBounds();
     collapsed = true;
     win.setMinimumSize(COLLAPSED.width, COLLAPSED.height);
-    win.setResizable(false);
     const current = win.getBounds();
     win.setBounds(clampBounds({
       x: current.x,
@@ -218,9 +218,8 @@ function applyCollapsed(next) {
       height: COLLAPSED.height,
     }), true);
   } else {
-    win.setResizable(true);
     win.setMinimumSize(320, homeCompact ? 400 : 600);
-    const target = fullBounds || {
+    const target = fullBounds ? {...fullBounds,x:win.getBounds().x,y:win.getBounds().y} : {
       ...win.getBounds(),
       width: FULL_DEFAULT.width,
       height: FULL_DEFAULT.height,
@@ -229,6 +228,8 @@ function applyCollapsed(next) {
   }
 
   collapsed = next;
+  gesture = null;
+  win.setIgnoreMouseEvents(false);
 }
 
 // The renderer reports its natural home height, not a viewport-dependent value.
@@ -259,8 +260,11 @@ function createWindow() {
     maxWidth: 700,
     maxHeight: 1000,
     frame: false,
-    transparent: false,
-    backgroundColor: '#f7f3fb',
+    transparent: true,
+    backgroundColor: '#00000000',
+    hasShadow: false,
+    thickFrame: false,
+    resizable: false, // keep alpha compositing reliable; full mode uses a custom resize handle
     show: false,
     autoHideMenuBar: true,
     webPreferences: {
@@ -288,6 +292,7 @@ function createWindow() {
     win = null;
   });
 
+  win.webContents.on('did-start-navigation', () => { gesture = null; win?.setIgnoreMouseEvents(false); });
   win.webContents.on('will-navigate', (event, url) => {
     if (url !== localUrl()) event.preventDefault();
   });
@@ -301,8 +306,40 @@ ipcMain.on('desk:home-height', (event, height) => {
   if (win && event.sender === win.webContents) applyHomeHeight(height);
 });
 
-ipcMain.on('desk:set-collapsed', (_event, value) => {
-  applyCollapsed(value);
+ipcMain.on('desk:set-collapsed', (event, value) => {
+  if (win && event.sender === win.webContents) applyCollapsed(value);
+});
+
+ipcMain.on('desk:window-gesture', (event, payload) => {
+  if (!win || event.sender !== win.webContents || !payload) return;
+  const {action, kind, dx, dy} = payload;
+  if (action === 'start') {
+    if ((kind === 'move' && collapsed) || (kind === 'resize' && !collapsed)) gesture = {kind,bounds:win.getBounds()};
+    return;
+  }
+  if (action === 'end') { gesture = null; return; }
+  if (action !== 'move' || !gesture || gesture.kind !== kind || !Number.isFinite(dx) || !Number.isFinite(dy)) return;
+  const b = gesture.bounds;
+  if (kind === 'move' && collapsed) {
+    win.setBounds(clampBounds({...b,x:Math.round(b.x+dx),y:Math.round(b.y+dy)}));
+  } else if (kind === 'resize' && !collapsed) {
+    win.setBounds(clampBounds({...b,width:Math.max(320,Math.min(700,Math.round(b.width+dx))),height:Math.max(homeCompact?400:600,Math.min(1000,Math.round(b.height+dy)))}));
+  }
+});
+
+ipcMain.on('desk:mini-pass-through', (event, ignore) => {
+  if (win && event.sender === win.webContents && collapsed && !gesture) win.setIgnoreMouseEvents(!!ignore,{forward:true});
+});
+
+ipcMain.on('desk:mini-menu', event => {
+  if (!win || event.sender !== win.webContents || !collapsed) return;
+  win.setIgnoreMouseEvents(false);
+  Menu.buildFromTemplate([
+    {label:'펼치기',click:()=>win?.webContents.send('desk:expand-mini')},
+    {label:'항상 위에 고정',type:'checkbox',checked:win.isAlwaysOnTop(),click:item=>win?.setAlwaysOnTop(item.checked,'floating')},
+    {label:'최소화',click:()=>win?.minimize()},
+    {label:'닫기',click:()=>win?.close()}
+  ]).popup({window:win});
 });
 
 ipcMain.handle('desk:window-action', (_event, action) => {

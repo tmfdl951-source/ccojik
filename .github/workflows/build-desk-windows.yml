@@ -130,7 +130,7 @@ jobs:
             if ($draft -ne 'true') { throw 'Release already published; refusing to overwrite it' }
             gh release upload $tag @files --repo $env:GITHUB_REPOSITORY --clobber
           } else {
-            gh release create $tag @files --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title "꼬직 DESK $version" --notes "폰꾸미기 정식 버전: 홈·접기 최애 이미지 독립 설정, 사용자 이미지와 아이콘, 하단 독, 업무 도구, 기존 데이터 마이그레이션. 자동 업데이트는 설치형 Setup EXE에서 지원합니다."
+            gh release create $tag @files --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title "꼬직 DESK $version" --notes "접기 모드 개선: Windows 투명 배경, 캐릭터와 말풍선만 표시, 클릭으로 펼치기 및 캐릭터 드래그 이동. 기존 꾸미기와 업무 데이터 유지. 자동 업데이트는 설치형 Setup EXE에서 지원합니다."
           }
           if ($LASTEXITCODE -ne 0) { throw 'Release assets upload failed' }
           gh release edit $tag --repo $env:GITHUB_REPOSITORY --draft=false --latest
