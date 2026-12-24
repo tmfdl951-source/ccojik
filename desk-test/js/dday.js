@@ -20,8 +20,9 @@
 
   function parse(dateKey) {
     const [y, m, d] = String(dateKey || '').split('-').map(Number);
-    if (!y || !m || !d) return null;
-    return new Date(y, m - 1, d);
+    if (!Number.isInteger(y)||!Number.isInteger(m)||!Number.isInteger(d)||y<100||m<1||m>12||d<1||d>31) return null;
+    const target=new Date(y,m-1,d);
+    return target.getFullYear()===y&&target.getMonth()===m-1&&target.getDate()===d?target:null;
   }
 
   /** 오늘부터 며칠 남았는지 (오늘=0, 지난 날은 음수) */
@@ -40,7 +41,7 @@
 
   function add(title, dateKey, icon) {
     const all = list();
-    if (all.length >= MAX) return null;
+    if (all.length >= MAX || !parse(dateKey) || !String(title||'').trim()) return null;
     const item = {
       id: 'dd-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
       title: String(title || '').slice(0, TITLE_LEN),

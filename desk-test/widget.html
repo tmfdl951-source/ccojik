@@ -462,7 +462,7 @@
       <form id="settings-form" class="form">
         <label class="field">
           <span>월급 (원)</span>
-          <input type="number" name="monthly" class="input" min="0" step="10000" required />
+          <input type="number" name="monthly" class="input" min="0" max="9007199254740991" step="1" required />
         </label>
         <div class="field">
           <span>입력한 금액 기준</span>
@@ -485,7 +485,7 @@
           <input type="number" name="leaveTotal" class="input" min="0" step="0.5"
                  placeholder="미설정 — 숫자를 넣으면 그때 저장돼요" />
         </label>
-        <p class="field-error" id="settings-error" hidden>출퇴근 시간을 확인해주세요</p>
+        <p class="field-error" id="settings-error" hidden>출퇴근·점심시간을 확인해주세요 (점심시간은 실근무시간 전체를 덮을 수 없어요)</p>
         <div class="form-actions">
           <button type="button" class="btn btn-ghost btn-sm" id="reset-btn">초기화</button>
           <button type="submit" class="btn btn-primary btn-sm">저장</button>
@@ -521,7 +521,7 @@
     <div class="field-grid">
       <label class="field">
         <span>월급 (원)</span>
-        <input type="number" name="monthly" class="input" min="0" step="10000" required />
+        <input type="number" name="monthly" class="input" min="0" max="9007199254740991" step="1" required />
       </label>
       <div class="field">
         <span class="field-label">세전 / 세후</span>
@@ -537,7 +537,7 @@
       <input type="number" name="leaveTotal" class="input" min="0" step="0.5" placeholder="나중에 넣어도 돼요" />
     </label>
 
-    <p class="field-error" id="onb-error" hidden>출퇴근 시간을 확인해주세요</p>
+    <p class="field-error" id="onb-error" hidden>출퇴근·점심시간을 확인해주세요 (점심시간은 실근무시간 전체를 덮을 수 없어요)</p>
     <button type="submit" class="btn btn-primary onb-go">시작하기</button>
   </form>
 </div>

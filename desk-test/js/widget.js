@@ -1054,7 +1054,8 @@
     const ls = f.lunchStart.value;
     const le = f.lunchEnd.value;
     if (!start || !end || toMinutes(end) <= toMinutes(start) ||
-        (ls && le && toMinutes(le) < toMinutes(ls))) {
+        ((!!ls !== !!le) || (ls && le && (toMinutes(le) < toMinutes(ls) ||
+          Math.min(toMinutes(end),toMinutes(le))-Math.max(toMinutes(start),toMinutes(ls)) >= toMinutes(end)-toMinutes(start))))) {
       $('#settings-error').hidden = false;
       return;
     }

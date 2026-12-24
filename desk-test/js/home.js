@@ -449,7 +449,7 @@
   function calculator(key) {
     const result = (a,b,o) => o==='+'?a+b:o==='−'?a-b:o==='×'?a*b:a/b;
     if (key==='C') { calc='0'; acc=null; op=null; fresh=true; }
-    else if (key==='⌫') { calc=fresh?'0':calc.slice(0,-1)||'0'; }
+    else if (key==='⌫') { calc=fresh?'0':calc.slice(0,-1)||'0';if(calc==='-')calc='0'; }
     else if (key==='±') { calc=String(-Number(calc)); }
     else if ('+−×÷='.includes(key)) {
       if (op && !fresh) { const n=result(acc,Number(calc),op); calc=Number.isFinite(n)?String(Number(n.toPrecision(12))):'오류'; }
