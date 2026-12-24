@@ -1,3 +1,9 @@
+@font-face { font-family:"KGE-Hyunok"; src:url("assets/fonts/hyeonok.woff2") format("woff2"); font-display:swap; }
+@font-face { font-family:"KGE-ModuBold"; src:url("assets/fonts/modu-bold.woff2") format("woff2"); font-display:swap; }
+@font-face { font-family:"KGE-ModuLight"; src:url("assets/fonts/modu-light.woff2") format("woff2"); font-display:swap; }
+@font-face { font-family:"KGE-Saeum"; src:url("assets/fonts/saeum.woff2") format("woff2"); font-display:swap; }
+@font-face { font-family:"KGE-Tteunteun"; src:url("assets/fonts/tteunteun.woff2") format("woff2"); font-display:swap; }
+:root { --desk-font: "KGE-Hyunok", "Malgun Gothic", sans-serif; }
 /* =========================================================
    꼬직 DESK — 디자인 토큰
    테마는 html[data-theme] 에서 아래 토큰만 갈아끼운다.
@@ -66,8 +72,7 @@ html[data-theme="mocha"] {
 html, body { min-height: 100%; }
 
 body {
-  font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
+  font-family: var(--desk-font);
   color: var(--text);
   background: var(--bg);
   font-size: 15px;
@@ -357,3 +362,5 @@ button.cal-cell:hover { background: var(--card-soft); }
     transition-duration: 0.01ms !important;
   }
 }
+
+button, input, select, textarea { font-family: inherit; }
