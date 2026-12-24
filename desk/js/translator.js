@@ -82,12 +82,26 @@
     if (!out) return {text:raw.trim(),matched:false};
     return {text:out.replace(/\s{2,}/g,' ').trim(),matched:true};
   }
+  function contextualRewrite(source, tone) {
+    const raw=source.replace(/[.!?。！？]+$/,'').trim();
+    const m=raw.match(/^(.+?)\\s*언제\\s*(?:주(?:시나요|실\\s*수\\s*있나요|세요|실까요)|보내(?:주시나요|주실까요|세요)|받을\\s*수\\s*있을까요|가능할까요)\\s*$/);
+    if (!m) return null;
+    let subject=m[1].trim().replace(/(?:은|는|을|를)$/, '').trim();
+    if (!subject) return null;
+    if (/클린본/.test(subject) && !/(?:파일|영상)/.test(subject)) subject=subject.replace(/클린본/, '클린본 영상 파일');
+    if (tone==='soft') return '번거로우시겠지만, '+subject+'은 언제쯤 받아볼 수 있을까요?';
+    if (tone==='firm') return subject+' 전달 예정일을 확인해 주시기 바랍니다.';
+    return subject+' 전달 가능 일정 확인 부탁드립니다.';
+  }
+
   function translateOfficeText({ text, relation, intent, tone }) {
     const source=String(text||'').trim();
     const r=RELATIONS.includes(relation)?relation:'동료';
     const t=TONES.some(x=>x.key===tone)?tone:DEFAULT_TONE[r];
     const i=INTENTS.includes(intent)&&intent!=='자동'?intent:detect(source);
     const sentences=source.split(/(?<=[!?。！？])\s*|(?<=\.)\s+|\n+/);
+    const contextual=contextualRewrite(source,t);
+    if (contextual) return {recommended:contextual,short:contextual,source,intent:i,comment:'요청 대상과 의미를 유지하며 업무용 표현으로 다듬었어요.'};
     const pieces=sentences.filter(x=>x.trim()).map(x=>transform(x,t,r,i));
     const short=pieces.map(x=>x.text).join(' ');
     let recommended=short;
