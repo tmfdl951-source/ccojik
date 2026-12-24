@@ -16,7 +16,7 @@ test('v8 preserves employee data, existing theme, favorites and collapsed state'
   const {state}=load(legacy);
   assert.equal(state.schemaVersion,13);assert.equal(state.theme,'mint');assert.equal(state.salary.monthly,4560000);assert.equal(state.work.start,'08:00');assert.equal(state.widgetMode,'collapsed');assert.equal(state.favorites[0].processedImageId,'char-cut');assert.equal(state.favorites[0].activeVersion,'processed');assert.deepEqual(state.ddays,legacy.ddays);assert.deepEqual(state.leaveByYear,legacy.leaveByYear);assert.equal(state.clipboard[0].text,'기존 문구');assert.equal(state.home.order.length,14);
 });
-test('new profile defaults to mono with 14 unique tiles',()=>{const {state}=load();assert.equal(state.theme,'mono');assert.equal(state.home.photoFrame,'none');assert.equal(new Set(state.home.order).size,14);assert.equal(state.tools.timer.remaining,1500);});
+test('new profile defaults to creator appearance with 14 unique tiles',()=>{const {state}=load();assert.equal(state.theme,'mocha');assert.equal(state.home.photoFrame,'none');assert.equal(new Set(state.home.order).size,14);assert.equal(state.tools.timer.remaining,1500);});
 test('v9 order migration repairs invalid and duplicate ids, retains valid customizations',()=>{const {state}=load({schemaVersion:9,home:{order:['memo','memo','bogus'],icons:{memo:'image1'},photoFrame:'flower',wallpaperId:'image2'},tools:{memo:'memo text',todos:[{id:'t',text:'task',done:true}]}});assert.equal(state.home.order[0],'memo');assert.equal(state.home.order.length,14);assert.equal(state.home.icons.memo,'image1');assert.equal(state.home.wallpaperId,'image2');assert.equal(state.tools.memo,'memo text');assert.equal(state.tools.todos[0].done,true);});
 test('legacy v2 leave, custom character import, existing onboarding',()=>{const {state}=load({schemaVersion:2,leave:13.5,characterSettings:{type:'custom',selectedId:'old'}});assert.equal(state.onboarded,true);assert.equal(state.favoriteSettings.pendingImport,true);assert.equal(state.favoriteSettings.importSelectedId,'old');assert.equal(state.leaveByYear[String(new Date().getFullYear())].total,13.5);});
 test('saved home settings reload and reset',()=>{const {store,data}=load();store.update(s=>{s.home.photoId='photo';s.tools.memo='hello';});const saved=JSON.parse(data.get('ccojik-desk-v1'));assert.equal(load(saved).state.home.photoId,'photo');assert.equal(load(saved).state.tools.memo,'hello');assert.equal(store.reset().home.photoId,null);});
@@ -42,3 +42,31 @@ test('v12 adds both apps without discarding custom positions and validates short
 });
 
 test('v13 default shortcut is editable and removable; existing shortcut does not duplicate',()=>{const fresh=load().state;assert.deepEqual(fresh.tools.shortcuts,[{id:'link-ccojik',name:'꼬직',url:'https://www.instagram.com/ccojik.dh/',pinned:false}]);assert.deepEqual(fresh.home.dock,['calendar','memo','settings','timer']);const migrated=load({schemaVersion:12,tools:{shortcuts:[{id:'link-custom',name:'내 꼬직',url:'https://www.instagram.com/ccojik.dh/',pinned:true}]}}).state;assert.equal(migrated.tools.shortcuts.length,1);assert.equal(migrated.tools.shortcuts[0].name,'내 꼬직');assert.equal(load({schemaVersion:13,tools:{shortcuts:[]}}).state.tools.shortcuts.length,0);});
+
+test('first-run creator preset is complete and old profiles are never overwritten',()=>{
+ const fresh=load().state;
+ assert.equal(fresh.home.wallpaperId,'preset-v1-wallpaper');
+ assert.equal(Object.keys(fresh.home.icons).length,12);
+ assert.equal(fresh.home.icons.calendar,fresh.home.icons.timer);
+ assert.deepEqual(fresh.home.dock,['calendar','memo','settings','timer']);
+ assert.equal(fresh.favorites[0].accentColor,'#d0e6f2');
+ assert.equal(fresh.favoriteSettings.decoration,'heart');
+ assert.equal(fresh.tools.memo,'');
+ assert.equal(fresh.ddays.length,0);
+ const existing=load({schemaVersion:13,onboarded:true,theme:'mono',home:{wallpaperId:null,icons:{memo:'user-icon'},dock:['memo'],photoFrame:'heart'},tools:{memo:'private',shortcuts:[]},favoriteSettings:{decoration:'star'}}).state;
+ assert.equal(existing.theme,'mono');assert.equal(existing.home.wallpaperId,null);assert.deepEqual(existing.home.icons,{memo:'user-icon'});
+ assert.deepEqual(existing.home.dock,['memo']);assert.equal(existing.home.photoFrame,'heart');assert.equal(existing.tools.memo,'private');assert.equal(existing.favoriteSettings.decoration,'star');assert.equal(existing.tools.shortcuts.length,0);
+});
+test('all creator image ids resolve to bundled original image bytes offline',async()=>{
+ const window={DESK:{}}, context={window,URL,Blob,Uint8Array,atob,localStorage:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}};
+ for(let i=1;i<=5;i++) vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../desk/js/preset-images-'+i+'.js'),'utf8'),context);
+ vm.runInNewContext(source,context);
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../desk/js/db.js'),'utf8'),context);
+ const s=window.DESK.store.load();
+ for(const id of new Set([s.home.wallpaperId,...Object.values(s.home.icons)])){
+  const row=await window.DESK.db.get(id);
+  assert.equal(row.type,'preset-image');
+  assert(row.blob.size>0);
+  assert.equal(Buffer.from(await row.blob.arrayBuffer()).toString('base64'),window.DESK_PRESET_IMAGES[id].split(',')[1]);
+ }
+});

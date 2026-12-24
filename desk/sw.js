@@ -2,7 +2,7 @@
    사용자 데이터(localStorage · IndexedDB)는 여기서 손대지 않는다. */
 
 // 새로 배포할 때 이 숫자만 올리면 옛 캐시가 지워진다
-const CACHE_NAME = 'ccojik-desk-v14';
+const CACHE_NAME = 'ccojik-desk-v15';
 
 // 설치할 때 미리 받아두는 앱 껍데기. 경로는 sw.js 위치 기준.
 const SHELL = [
@@ -16,6 +16,11 @@ const SHELL = [
   'js/home.js',
   'js/ui.js',
   'js/store.js',
+  'js/preset-images-1.js',
+  'js/preset-images-2.js',
+  'js/preset-images-3.js',
+  'js/preset-images-4.js',
+  'js/preset-images-5.js',
   'js/db.js',
   'js/leave.js',
   'js/favorites.js',

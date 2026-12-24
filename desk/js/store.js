@@ -33,6 +33,124 @@
     };
   }
 
+  // Creator-selected first-run appearance. Existing stored settings are never overwritten.
+  const FIRST_RUN_APPEARANCE = {
+  "theme": "mocha",
+  "home": {
+    "order": [
+      "work",
+      "translator",
+      "photo",
+      "calendar",
+      "clip",
+      "dday",
+      "memo",
+      "todo",
+      "timer",
+      "calc",
+      "theme",
+      "settings",
+      "shortcuts",
+      "lunch"
+    ],
+    "dock": [
+      "calendar",
+      "memo",
+      "settings",
+      "timer"
+    ],
+    "positions": {
+      "work": {
+        "col": 1,
+        "row": 1
+      },
+      "translator": {
+        "col": 2,
+        "row": 3
+      },
+      "photo": {
+        "col": 3,
+        "row": 3
+      },
+      "clip": {
+        "col": 1,
+        "row": 3
+      },
+      "dday": {
+        "col": 2,
+        "row": 4
+      },
+      "todo": {
+        "col": 3,
+        "row": 2
+      },
+      "calc": {
+        "col": 1,
+        "row": 4
+      },
+      "theme": {
+        "col": 4,
+        "row": 2
+      },
+      "shortcuts": {
+        "col": 3,
+        "row": 1
+      },
+      "lunch": {
+        "col": 4,
+        "row": 1
+      }
+    },
+    "sizes": {
+      "photo": "square"
+    },
+    "iconScales": {
+      "todo": 1.15,
+      "dday": 1.15,
+      "calc": 1
+    },
+    "icons": {
+      "calendar": "preset-v1-calendar",
+      "clip": "preset-v1-clip",
+      "dday": "preset-v1-dday",
+      "timer": "preset-v1-calendar",
+      "calc": "preset-v1-calc",
+      "todo": "preset-v1-todo",
+      "memo": "preset-v1-memo",
+      "theme": "preset-v1-theme",
+      "settings": "preset-v1-settings",
+      "translator": "preset-v1-translator",
+      "shortcuts": "preset-v1-shortcuts",
+      "lunch": "preset-v1-lunch"
+    },
+    "iconOriginals": {},
+    "iconAuto": true,
+    "iconSet": "soft",
+    "photoFrame": "none",
+    "photoId": null,
+    "wallpaperId": "preset-v1-wallpaper",
+    "background": "#f5f5f3",
+    "wallpaperFit": "cover",
+    "wallpaperVeil": 0
+  },
+  "characterSettings": {
+    "type": "favorite",
+    "scale": 1,
+    "offsetX": 0,
+    "offsetY": 0
+  },
+  "favorite": {
+    "name": "꼬직 기본",
+    "showName": true,
+    "accentColor": "#d0e6f2",
+    "imageId": null
+  },
+  "favoriteSettings": {
+    "decoration": "heart",
+    "decorationLevel": "few"
+  }
+};
+
   const DEFAULTS = {
     schemaVersion: SCHEMA_VERSION,
     onboarded: false,
@@ -145,7 +263,19 @@
   }
   function merge(saved) {
     const base = JSON.parse(JSON.stringify(DEFAULTS));
-    if (!saved || typeof saved !== 'object') return base;
+    if (!saved || typeof saved !== 'object') {
+      const preset=JSON.parse(JSON.stringify(FIRST_RUN_APPEARANCE));
+      base.theme=preset.theme;
+      base.home=preset.home;
+      base.characterSettings={...base.characterSettings,...preset.characterSettings};
+      base.favoriteSettings={...base.favoriteSettings,...preset.favoriteSettings};
+      if(preset.favorite){
+        const {imageId,...appearance}=preset.favorite;
+        Object.assign(base.favorites[0],appearance);
+        if(imageId)base.favorites[0].originalImageId=imageId;
+      }
+      return base;
+    }
     const next = {
       ...base,
       ...saved,
