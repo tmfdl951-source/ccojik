@@ -376,15 +376,20 @@
   let rotation=0,spinTimer=null;
   function renderLunch() {
     const {menus,last}=tools().lunch,wheel=$('#lunch-wheel'),list=$('#lunch-list');
-    wheel.replaceChildren();wheel.style.transform='rotate('+rotation+'deg)';
-    const n=menus.length, step=360/Math.max(1,n);wheel.dataset.many=String(n>12);
+    const n=menus.length, step=360/Math.max(1,n);
+    if(spinTimer===null&&menus.includes(last)) {
+      const target=(360-(menus.indexOf(last)+.5)*step)%360;
+      const delta=(target-rotation%360+540)%360-180;
+      if(Math.abs(delta)>.001)rotation+=delta;
+    }
+    wheel.replaceChildren();wheel.style.transform='rotate('+rotation+'deg)';wheel.dataset.many=String(n>12);
     wheel.style.background=n?'conic-gradient('+menus.map((x,i)=>wheelColors[i%wheelColors.length]+' '+(i*step)+'deg '+((i+1)*step)+'deg').join(',')+')':'#e5e5e2';
     menus.forEach((name,i)=>{
       const label=el('span','wheel-label',name.length>8?name.slice(0,7)+'…':name);
       label.style.transform='translate(-50%,-50%) rotate('+((i+.5)*step)+'deg) translateY(-83px) rotate('+(-(i+.5)*step)+'deg)';
       label.title=name;wheel.append(label);
     });
-    setText($('#lunch-result'),last||'오늘 뭐 먹지?');
+    setText($('#lunch-result'),spinTimer!==null?'고르는 중…':last||'오늘 뭐 먹지?');
     $('#lunch-spin').disabled=!n||spinTimer!==null;
     $('#lunch-add').disabled=n>=24||spinTimer!==null;
     $('#lunch-reset').disabled=spinTimer!==null;
