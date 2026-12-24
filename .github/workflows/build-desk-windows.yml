@@ -142,7 +142,7 @@ jobs:
             if ($draft -ne 'true') { throw 'Release already published; refusing to overwrite it' }
             gh release upload $tag @files --repo $env:GITHUB_REPOSITORY --clobber
           } else {
-            gh release create $tag @files --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title "꼬직 DESK $version" --notes "v1.1.5: 회사어 변환기 대상별 문장 생성 강화(상사·동료·후배·거래처), 추천·짧게 및 3가지 말투 독립 적용, 대상 변경 시 선택한 말투 유지, 실제 업무 문장 조합 회귀 테스트. v1.1.4 글꼴 및 기존 사용자 설정 유지. 무료 오프라인 변환."
+            gh release create $tag @files --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title "꼬직 DESK $version" --notes "v1.1.6: 홈 사진 프레임 전체 무문구, 달력·계산기 창 높이에 맞춤, 대한민국 공휴일·명절·대체공휴일(2024~2027 확정 자료), 창 위치 잠금·접기 유지 및 재실행 시 잠금 복원. 기존 글꼴과 사용자 데이터 유지."
           }
           if ($LASTEXITCODE -ne 0) { throw 'Release assets upload failed' }
           gh release edit $tag --repo $env:GITHUB_REPOSITORY --draft=false --latest

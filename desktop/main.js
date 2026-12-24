@@ -23,6 +23,8 @@ let server = null;
 let updateTimer = null;
 let updateDialogOpen = false;
 let gesture = null;
+let pinAnchor = null;
+let correctingPin = false;
 
 autoUpdater.autoDownload = true;
 autoUpdater.autoInstallOnAppQuit = true;
@@ -204,6 +206,43 @@ function clampBounds(bounds) {
   return { x, y, width, height };
 }
 
+// The pin locks the top-left desktop position as well as retaining always-on-top.
+// Persist only the window lock separately from renderer/user data.
+const pinPath=()=>path.join(app.getPath('userData'),'window-pin.json');
+function loadPin(){
+  try {
+    const p=JSON.parse(fs.readFileSync(pinPath(),'utf8'));
+    if(p.pinned&&Number.isInteger(p.x)&&Number.isInteger(p.y)){
+      const area=screen.getDisplayNearestPoint({x:p.x,y:p.y}).workArea;
+      if(p.x>=area.x&&p.y>=area.y&&p.x<area.x+area.width&&p.y<area.y+area.height)return {x:p.x,y:p.y};
+      const safe=clampBounds({...FULL_DEFAULT,x:p.x,y:p.y});
+      return {x:safe.x,y:safe.y};
+    }
+  }catch(_){}
+  return null;
+}
+function persistPin(){
+  try{fs.writeFileSync(pinPath(),JSON.stringify(pinAnchor?{pinned:true,...pinAnchor}:{pinned:false}));}
+  catch(err){console.warn('[pin] unable to save window lock:',err.message);}
+}
+function windowState(){return {pinned:!!pinAnchor,collapsed};}
+function setPinned(next,restore=false){
+  if(!win||win.isDestroyed())return;
+  const b=win.getBounds();
+  pinAnchor=next?(restore&&pinAnchor?pinAnchor:{x:b.x,y:b.y}):null;
+  gesture=null;
+  win.setAlwaysOnTop(!!pinAnchor,'floating');
+  win.setMovable(!pinAnchor);
+  if(pinAnchor&&(b.x!==pinAnchor.x||b.y!==pinAnchor.y))win.setPosition(pinAnchor.x,pinAnchor.y);
+  persistPin();
+  win.webContents.send('desk:window-state',windowState());
+}
+function positionedBounds(bounds){
+  if(!pinAnchor)return clampBounds(bounds);
+  // App-controlled folding, resizing and home height may change size, never the anchor.
+  const area=screen.getDisplayNearestPoint(pinAnchor).workArea;
+  return {...bounds,...pinAnchor,width:Math.min(bounds.width,area.width),height:Math.min(bounds.height,area.height)};
+}
 function applyCollapsed(next) {
   if (!win || win.isDestroyed()) return;
   next = !!next;
@@ -215,7 +254,7 @@ function applyCollapsed(next) {
     win.setMinimumSize(COLLAPSED.width, COLLAPSED.height);
     win.setResizable(false);
     const current = win.getBounds();
-    win.setBounds(clampBounds({
+    win.setBounds(positionedBounds({
       x: current.x,
       y: current.y,
       width: COLLAPSED.width,
@@ -229,7 +268,7 @@ function applyCollapsed(next) {
       width: FULL_DEFAULT.width,
       height: FULL_DEFAULT.height,
     };
-    win.setBounds(clampBounds(target), true);
+    win.setBounds(positionedBounds(target), true);
   }
 
   collapsed = next;
@@ -245,7 +284,7 @@ function applyHomeHeight(value) {
     if (!homeCompact) return;
     homeCompact = false;
     win.setMinimumSize(320,600);
-    win.setBounds(clampBounds({...bounds,height:Math.max(600,regularHeight)}));
+    win.setBounds(positionedBounds({...bounds,height:Math.max(600,regularHeight)}));
     return;
   }
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return;
@@ -253,11 +292,13 @@ function applyHomeHeight(value) {
   homeCompact = true;
   win.setMinimumSize(320,400);
   const height = Math.min(regularHeight,Math.max(400,Math.ceil(value)));
-  if (Math.abs(bounds.height-height)>1) win.setBounds(clampBounds({...bounds,height}));
+  if (Math.abs(bounds.height-height)>1) win.setBounds(positionedBounds({...bounds,height}));
 }
 
 function createWindow() {
+  pinAnchor=loadPin();
   win = new BrowserWindow({
+    ...(pinAnchor||{}),
     width: FULL_DEFAULT.width,
     height: FULL_DEFAULT.height,
     icon: iconPath(),
@@ -282,6 +323,7 @@ function createWindow() {
   });
 
   if (process.platform === 'win32' && app.isPackaged) win.setAppDetails({appId:APP_ID,appIconPath:process.execPath,appIconIndex:0});
+  if(pinAnchor)setPinned(true,true);
   win.loadURL(localUrl());
 
   win.once('ready-to-show', () => {
@@ -292,7 +334,13 @@ function createWindow() {
     if (!collapsed && win && !win.isDestroyed()) fullBounds = win.getBounds();
   });
   win.on('move', () => {
-    if (!collapsed && win && !win.isDestroyed()) fullBounds = win.getBounds();
+    if(!win||win.isDestroyed())return;
+    const b=win.getBounds();
+    if(pinAnchor&&(b.x!==pinAnchor.x||b.y!==pinAnchor.y)){
+      if(!correctingPin){correctingPin=true;win.setBounds({...b,...pinAnchor});setImmediate(()=>{correctingPin=false;});}
+      return;
+    }
+    if(!collapsed)fullBounds=b;
   });
   win.on('closed', () => {
     win = null;
@@ -319,6 +367,7 @@ ipcMain.on('desk:set-collapsed', (event, value) => {
 ipcMain.on('desk:window-gesture', (event, payload) => {
   if (!win || event.sender !== win.webContents || !payload) return;
   const {action, kind, dx, dy} = payload;
+  if(kind==='move'&&pinAnchor){gesture=null;return;}
   if (action === 'start') {
     if ((kind === 'move' && collapsed) || (kind === 'resize' && !collapsed)) gesture = {kind,bounds:win.getBounds()};
     return;
@@ -327,9 +376,9 @@ ipcMain.on('desk:window-gesture', (event, payload) => {
   if (action !== 'move' || !gesture || gesture.kind !== kind || !Number.isFinite(dx) || !Number.isFinite(dy)) return;
   const b = gesture.bounds;
   if (kind === 'move' && collapsed) {
-    win.setBounds(clampBounds({...b,x:Math.round(b.x+dx),y:Math.round(b.y+dy)}));
+    win.setBounds(positionedBounds({...b,x:Math.round(b.x+dx),y:Math.round(b.y+dy)}));
   } else if (kind === 'resize' && !collapsed) {
-    win.setBounds(clampBounds({...b,width:Math.max(320,Math.min(700,Math.round(b.width+dx))),height:Math.max(homeCompact?400:600,Math.min(1000,Math.round(b.height+dy)))}));
+    win.setBounds(positionedBounds({...b,width:Math.max(320,Math.min(700,Math.round(b.width+dx))),height:Math.max(homeCompact?400:600,Math.min(1000,Math.round(b.height+dy)))}));
   }
 });
 
@@ -342,7 +391,7 @@ ipcMain.on('desk:mini-menu', event => {
   win.setIgnoreMouseEvents(false);
   Menu.buildFromTemplate([
     {label:'펼치기',click:()=>win?.webContents.send('desk:expand-mini')},
-    {label:'항상 위에 고정',type:'checkbox',checked:win.isAlwaysOnTop(),click:item=>win?.setAlwaysOnTop(item.checked,'floating')},
+    {label:'위치 고정 (항상 위)',type:'checkbox',checked:!!pinAnchor,click:item=>setPinned(item.checked)},
     {label:'최소화',click:()=>win?.minimize()},
     {label:'닫기',click:()=>win?.close()}
   ]).popup({window:win});
@@ -360,17 +409,13 @@ ipcMain.handle('desk:window-action', (_event, action) => {
     return { ok: true };
   }
   if (action === 'toggle-pin') {
-    const next = !win.isAlwaysOnTop();
-    win.setAlwaysOnTop(next, 'floating');
-    return { ok: true, pinned: next };
+    setPinned(!pinAnchor);
+    return { ok: true, ...windowState() };
   }
   return { ok: false };
 });
 
-ipcMain.handle('desk:get-window-state', () => ({
-  pinned: !!(win && !win.isDestroyed() && win.isAlwaysOnTop()),
-  collapsed,
-}));
+ipcMain.handle('desk:get-window-state', windowState);
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {

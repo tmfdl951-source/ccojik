@@ -34,11 +34,13 @@
 
     const grid = $('#cal-grid');
     grid.innerHTML = '';
-    DAY_NAMES.forEach((name) => grid.appendChild(el('div', 'cal-head', name)));
+    DAY_NAMES.forEach((name,i) => grid.appendChild(el('div', 'cal-head'+(i===0?' is-sun':i===6?' is-sat':''), name)));
 
     const first = new Date(y, m, 1).getDay();
     const lastDate = new Date(y, m + 1, 0).getDate();
     const payday = Math.min(state.salary.payday, lastDate);
+    grid.style.setProperty('--cal-weeks',String(Math.ceil((first+lastDate)/7)));
+    $('#cal-holiday-note').hidden=DESK.holidays.isConfirmed(y);
 
     for (let i = 0; i < first; i += 1) {
       grid.appendChild(el('div', 'cal-cell is-empty', ''));
@@ -50,11 +52,13 @@
       const weekday = date.getDay();
       const entry = DESK.leave.get(dateKey);
 
+      const holidays=DESK.holidays.onDate(dateKey);
       const ddays = DESK.dday ? DESK.dday.onDate(dateKey) : [];
 
       let cls = 'cal-cell';
       if (weekday === 0) cls += ' is-sun';
       if (weekday === 6) cls += ' is-sat';
+      if (holidays.some(h=>h.holiday)) cls += ' is-holiday';
       if (d === payday) cls += ' is-payday';
       // D-Day 는 작은 점만 — 연차 라벨을 밀어내지 않는다 (PART 32)
       if (ddays.length) cls += ' is-dday';
@@ -67,10 +71,16 @@
       cell.type = 'button';
       cell.dataset.date = dateKey;
       cell.appendChild(el('span', 'cal-num', String(d)));
+      if (holidays.length) {
+        const holiday=el('span','cal-holiday',holidays.map(h=>h.short).join(' · '));
+        cell.appendChild(holiday);
+        cell.title=holidays.map(h=>h.name).join(' / ');
+      }
       if (entry) cell.appendChild(el('span', 'cal-leave', DESK.leave.TYPES[entry.type].short));
       if (isToday) cell.setAttribute('aria-current', 'date');
 
       const bits = [m + 1 + '월 ' + d + '일'];
+      holidays.forEach(h=>bits.push(h.name));
       if (entry) bits.push(DESK.leave.TYPES[entry.type].label);
       if (d === payday) bits.push('월급일');
       ddays.forEach((item) => bits.push(item.title));

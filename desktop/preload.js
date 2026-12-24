@@ -27,13 +27,22 @@ function makeButton(text, label, onClick) {
 window.addEventListener('DOMContentLoaded', async () => {
   document.documentElement.classList.add('is-desktop-app');
 
+  let pinned=false;
   const actions = document.querySelector('.app-header-actions');
   if (actions) {
-    const pin = makeButton('고정', '항상 위에 고정', async () => {
+    const pin = makeButton('고정', '위치 고정 (항상 위)', async () => {
       const result = await ipcRenderer.invoke('desk:window-action', 'toggle-pin');
-      pin.classList.toggle('is-on', !!(result && result.pinned));
-      pin.textContent = result && result.pinned ? '고정됨' : '고정';
+      syncPin(result);
     });
+    function syncPin(state){
+      pinned=!!state?.pinned;
+      document.documentElement.classList.toggle('desk-position-locked',pinned);
+      pin.classList.toggle('is-on',pinned);
+      pin.textContent=pinned?'고정됨':'고정';
+      pin.setAttribute('aria-pressed',String(pinned));
+      pin.title=pinned?'위치 잠금 해제':'현재 위치 잠금 및 항상 위에 표시';
+    }
+    ipcRenderer.on('desk:window-state',(_event,state)=>syncPin(state));
     pin.id = 'desktop-pin-btn';
 
     const minimize = makeButton('—', '최소화', () => {
@@ -47,8 +56,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     actions.append(pin, minimize, close);
 
     const state = await ipcRenderer.invoke('desk:get-window-state');
-    pin.classList.toggle('is-on', !!(state && state.pinned));
-    pin.textContent = state && state.pinned ? '고정됨' : '고정';
+    syncPin(state);
   }
 
   const app = document.getElementById('app');
@@ -81,7 +89,9 @@ window.addEventListener('DOMContentLoaded', async () => {
     '.is-desktop-app .app.is-collapsed .character-box:active{cursor:grabbing;}',
     '.is-desktop-app .app.is-collapsed .character-box img{pointer-events:none;}',
     '.is-desktop-app .desk-resize{position:fixed;right:0;bottom:0;width:12px;height:12px;z-index:9999;cursor:nwse-resize;-webkit-app-region:no-drag;touch-action:none;}',
-    '.is-desktop-app .app.is-collapsed .desk-resize{display:none;}'
+    '.is-desktop-app .app.is-collapsed .desk-resize{display:none;}',
+    '.desk-position-locked .app-header{-webkit-app-region:no-drag!important;}',
+    '.desk-position-locked .app.is-collapsed .character-box,.desk-position-locked .app.is-collapsed .character-box:active{cursor:pointer!important;}'
   ].join('');
   document.head.appendChild(style);
 
@@ -111,7 +121,7 @@ window.addEventListener('DOMContentLoaded', async () => {
       const move=ev=>{
         const dx=ev.screenX-x,dy=ev.screenY-y;
         if(Math.abs(dx)+Math.abs(dy)>4)moved=true;
-        if(moved)ipcRenderer.send('desk:window-gesture',{action:'move',kind,dx,dy});
+        if(moved&&!(kind==='move'&&pinned))ipcRenderer.send('desk:window-gesture',{action:'move',kind,dx,dy});
       };
       const finish=ev=>{
         target.removeEventListener('pointermove',move);target.removeEventListener('pointerup',finish);target.removeEventListener('pointercancel',finish);

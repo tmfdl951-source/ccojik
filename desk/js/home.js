@@ -75,13 +75,11 @@
   function syncPhoto() {
     const h = state(), src = urls.get(h.photoId) || fallback;
     const name = h.photoId ? '내 사진' : '꼬직 기본 이미지';
-    const caption = 'my favorite';
-    for (const [imageId, captionId] of [['home-photo-img','home-photo-caption'],['theme-preview-img','theme-preview-caption']]) {
+    for (const imageId of ['home-photo-img','theme-preview-img']) {
       const img = $('#'+imageId);
       if (!img) continue;
       if (img.getAttribute('src') !== src) img.src = src;
       img.alt = name;
-      setText($('#'+captionId), caption);
     }
     setText($('#theme-photo-status'), h.photoId ? '내 사진' : '꼬직 기본');
     const preview = $('#theme-preview-frame');
@@ -135,8 +133,7 @@
       } else if (id === 'photo') {
         const frame = el('div','photo-frame frame-' + h.photoFrame);
         const img = el('img'); img.id = 'home-photo-img'; img.draggable = false;
-        const caption = el('span','photo-caption'); caption.id = 'home-photo-caption';
-        frame.append(img, caption); b.append(frame);
+        frame.append(img); b.append(frame);
       } else {
         const icon = el('span','home-app-icon');
         const url = urls.get(h.icons[id]);

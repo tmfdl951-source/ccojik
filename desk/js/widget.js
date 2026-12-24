@@ -295,8 +295,9 @@
     const [, m, d] = dateKey.split('-').map(Number);
     const entry = DESK.leave.get(dateKey);
     setText($('#leave-sheet-title'), m + '월 ' + d + '일');
+    const holidayNames=DESK.holidays.onDate(dateKey).map(h=>h.name).join(' · ');
     setText($('#leave-sheet-sub'),
-      entry ? '현재 ' + DESK.leave.TYPES[entry.type].label + ' · 바꾸거나 삭제할 수 있어요' : '휴가 등록');
+      [holidayNames,entry ? '현재 ' + DESK.leave.TYPES[entry.type].label + ' · 바꾸거나 삭제할 수 있어요' : '휴가 등록'].filter(Boolean).join(' · '));
     $$('#leave-sheet .sheet-btn').forEach((b) => {
       b.classList.toggle('is-on', !!entry && entry.type === b.dataset.leave);
     });

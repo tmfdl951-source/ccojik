@@ -43,6 +43,8 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  for(const frame of ['none','heart','flower','circle','polaroid','photocard','heart']){
   await page.locator('#theme-photo-frame').selectOption(frame);
   assert(await page.locator('#theme-preview-frame.frame-'+frame).isVisible());
+  assert.equal(await page.locator('.photo-frame .photo-caption').count(),0);
+  assert.equal(await page.locator('#theme-preview-frame').innerText(),'');
   assert.equal(await page.locator('#theme-preview-img').getAttribute('src'),await page.locator('#home-photo-img').getAttribute('src'));
   const styles=await page.evaluate(()=>['theme-preview-img','home-photo-img'].map(id=>{const s=getComputedStyle(document.getElementById(id));return [s.clipPath,s.backgroundColor,s.objectFit]}));
   assert.deepEqual(styles[0],styles[1]);
@@ -94,11 +96,33 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
    assert(Number.parseFloat(await page.locator('#tr-results .result-text').first().evaluate(e=>getComputedStyle(e).fontSize))>=16);
 
   }
+  if(id==='calendar'){
+   let [year,month]=(await page.locator('#cal-title').innerText()).match(/\d+/g).map(Number);
+   let delta=(2026-year)*12+12-month;
+   assert(Math.abs(delta)<120,'test clock range');
+   for(let i=0;i<Math.abs(delta);i++)await page.locator(delta>0?'#cal-next':'#cal-prev').click();
+   assert.equal(await page.locator('#cal-grid [data-date="2026-12-25"] .cal-holiday').innerText(),'성탄절');
+   assert(await page.locator('#cal-grid [data-date="2026-12-25"]').evaluate(e=>e.classList.contains('is-holiday')));
+   await page.locator('#cal-next').click();await page.locator('#cal-next').click();
+   assert.equal(await page.locator('#cal-grid [data-date="2027-02-09"] .cal-holiday').innerText(),'대체공휴일');
+   await page.locator('#cal-grid [data-date="2027-02-07"]').click();
+   assert.match(await page.locator('#leave-sheet-sub').innerText(),/설날/);
+   await page.locator('#leave-cancel').click();
+   const checkCalendar=()=>page.evaluate(()=>{const p=document.querySelector('#content-panel'),g=document.querySelector('#cal-grid'),c=document.querySelector('.cal-cell:not(.is-empty)');return {ratio:g.offsetHeight/p.clientHeight,height:c.offsetHeight,overflow:g.scrollWidth>g.clientWidth+1,scroll:p.scrollHeight-p.clientHeight};});
+   let shape=await checkCalendar();assert(shape.ratio>.60&&shape.height>=58&&!shape.overflow,JSON.stringify(shape));
+   await page.setViewportSize({width:320,height:600});shape=await checkCalendar();assert(shape.height>=58&&!shape.overflow,JSON.stringify(shape));
+   await page.setViewportSize({width:400,height:720});
+  }
   if(id==='clip') assert(await page.getByText('기존 복붙').isVisible());
   if(id==='memo') await page.locator('#memo-text').fill('persist me');
   if(id==='todo'){await page.locator('#todo-text').fill('weekly report');await page.locator('#todo-form button').click();await page.locator('#todo-list input').check();}
   if(id==='timer'){await page.locator('#timer-minutes').fill('1');await page.locator('#timer-minutes').dispatchEvent('change');await page.locator('#timer-start').click();assert.equal(await page.locator('#timer-start').textContent(),'일시정지');}
-  if(id==='calc'){for(const k of ['7','×','8','='])await page.locator('#calc-keys button').filter({hasText:new RegExp('^'+k.replace(/[.*+?^$${}()|[\]\\]/g,'\\$&')+'$')}).click();assert.equal(await page.locator('#calc-display').textContent(),'56');}
+  if(id==='calc'){
+   const checkCalc=()=>page.evaluate(()=>{const p=document.querySelector('#content-panel'),g=document.querySelector('#calc-keys'),b=g.querySelector('button');return {ratio:g.offsetHeight/p.clientHeight,height:b.offsetHeight,overflow:g.scrollWidth>g.clientWidth+1,scroll:p.scrollHeight-p.clientHeight};});
+   let shape=await checkCalc();assert(shape.ratio>.60&&shape.height>=65&&!shape.overflow&&shape.scroll<=3,JSON.stringify(shape));
+   await page.setViewportSize({width:320,height:600});shape=await checkCalc();assert(shape.height>=48&&!shape.overflow,JSON.stringify(shape));
+   await page.setViewportSize({width:400,height:720});
+   for(const k of ['7','×','8','='])await page.locator('#calc-keys button').filter({hasText:new RegExp('^'+k.replace(/[.*+?^$${}()|[\]\\]/g,'\\$&')+'$')}).click();assert.equal(await page.locator('#calc-display').textContent(),'56');}
   await page.locator('#home-return').click();
  }
  // Add, pin and execute a personal link without leaving the testing context.
