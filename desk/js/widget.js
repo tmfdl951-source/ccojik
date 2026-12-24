@@ -614,7 +614,7 @@
         return Promise.all(orphans.map((id) => DESK.db.remove(id).catch(() => null)));
       })
       .then(refreshImages)
-      .then(() => { afterImageChange(); toast('이미지를 교체했어요'); })
+      .then(() => { afterImageChange(); toast('이미지를 교체했어요'); runCut(false); })
       .catch(() => { err.textContent = '이미지를 저장하지 못했어요.'; err.hidden = false; });
   }
 
@@ -1151,6 +1151,7 @@
         renderDressUp();
         renderSummary();
         toast('최애를 추가했어요');
+        runCut(false);
       })
       .catch(() => {
         err.textContent = '이미지를 저장하지 못했어요.';
