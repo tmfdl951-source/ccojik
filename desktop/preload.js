@@ -70,7 +70,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   const style = document.createElement('style');
   style.textContent = [
     '.is-desktop-app body{background:transparent!important;}',
-    '.is-desktop-app .app{width:100%!important;height:100dvh!important;max-width:none!important;border-radius:0!important;box-shadow:none!important;border:0!important;}',
+    '.is-desktop-app .app{width:100%!important;height:100dvh!important;max-width:none!important;max-height:none!important;border-radius:0!important;box-shadow:none!important;border:0!important;}',
     '.is-desktop-app .desktop-window-btn{min-width:28px;padding:0 7px;font-weight:600;}',
     '.is-desktop-app .desktop-close-btn:hover{background:#d94b5b!important;color:white!important;}',
     '.is-desktop-app .app.is-collapsed{width:100%!important;height:100dvh!important;}',
@@ -79,4 +79,27 @@ window.addEventListener('DOMContentLoaded', async () => {
     '.is-desktop-app .app.is-collapsed #desktop-pin-btn{display:none!important;}'
   ].join('');
   document.head.appendChild(style);
+
+  const home = document.getElementById('screen-home');
+  const grid = document.getElementById('home-grid');
+  const header = document.querySelector('.app-header');
+  if (!home || !grid || !header) return;
+  let frame = 0, previous;
+  function syncHomeHeight() {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      if (app.classList.contains('is-collapsed')) { previous=undefined; return; }
+      const isHome = app.dataset.screen === 'home' && !grid.classList.contains('editing') && !home.hidden;
+      const height = isHome ? Math.ceil(home.scrollHeight + header.offsetHeight + 2) : null;
+      if (height !== previous) { previous=height; ipcRenderer.send('desk:home-height',height); }
+    });
+  }
+  const resize = new ResizeObserver(syncHomeHeight);
+  resize.observe(home);
+  resize.observe(header);
+  resize.observe(grid);
+  const changes = new MutationObserver(syncHomeHeight);
+  changes.observe(app,{attributes:true,attributeFilter:['class','data-screen']});
+  changes.observe(grid,{attributes:true,attributeFilter:['class']});
+  syncHomeHeight();
 });

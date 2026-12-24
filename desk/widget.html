@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko" data-theme="lavender">
+<html lang="ko" data-theme="mono">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -18,6 +18,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <link rel="stylesheet" href="style.css" />
 <link rel="stylesheet" href="widget.css" />
+<link rel="stylesheet" href="home.css" />
 </head>
 <body class="widget-body">
 
@@ -28,8 +29,6 @@
     <h1 class="app-brand">꼬직 DESK</h1>
     <div class="app-header-actions">
       <button type="button" class="hbtn" id="fold-btn" aria-label="위젯 접기">접기</button>
-      <button type="button" class="hbtn" data-screen="theme">꾸미기</button>
-      <button type="button" class="hbtn" data-screen="settings">설정</button>
     </div>
   </header>
 
@@ -79,21 +78,70 @@
     </p>
   </section>
 
-  <!-- 기능 탭 (고정) -->
-  <nav class="app-tabs" aria-label="기능">
-    <button type="button" class="tab" data-screen="translator">회사어</button>
-    <button type="button" class="tab" data-screen="clip">복붙</button>
-    <button type="button" class="tab is-on" data-screen="calendar" aria-current="page">캘린더</button>
-  </nav>
-
   <!-- 하단 콘텐츠 (여기만 스크롤) -->
   <main class="content-panel" id="content-panel">
+
+    <section class="screen" id="screen-home">
+      <div class="home-heading"><div><p id="home-date"></p><h2 id="home-clock">00:00</h2></div><button type="button" class="home-edit" id="home-edit">편집</button></div>
+      <section id="home-layout-controls" class="home-layout-controls" hidden aria-label="홈 배치 편집">
+        <div class="layout-line"><label for="home-layout-target">선택</label><select id="home-layout-target" class="input"></select><select id="home-layout-size" class="input" aria-label="크기"></select></div>
+        <div class="layout-line"><button id="home-layout-dock" type="button">독에 추가</button><button id="home-layout-upload" type="button">이미지 변경</button><button id="home-layout-left" type="button" aria-label="왼쪽 이동">←</button><button id="home-layout-right" type="button" aria-label="오른쪽 이동">→</button><button id="home-layout-up" type="button" aria-label="위로 이동">↑</button><button id="home-layout-down" type="button" aria-label="아래로 이동">↓</button></div>
+        <p id="home-layout-hint" class="layout-hint">앱을 끌거나 빈 칸을 눌러 원하는 위치에 놓으세요.</p>
+      </section>
+      <div id="home-grid" class="home-grid" aria-label="홈 앱 및 위젯"></div>
+      <p id="home-quote" class="home-quote" hidden></p>
+      <section class="home-editor" id="home-editor" hidden>
+        <h2>홈 꾸미기</h2>
+        <p class="sec-note">배경, 프레임, 아이콘 이미지를 꾸며보세요.</p>
+        <label>테마 <select id="home-theme" class="input"><option value="mono">Monochrome</option><option value="retro98">Retro 98</option><option value="lavender">Lavender</option><option value="cream-pink">Cream Pink</option><option value="mint">Mint</option><option value="butter">Butter Yellow</option><option value="sky">Sky Blue</option><option value="mocha">Mocha Beige</option></select></label>
+        <label>아이콘 스타일 <select id="home-icon-set" class="input"><option value="soft">그레이</option><option value="ink">블랙</option><option value="outline">아웃라인</option></select></label>
+        <label>사진 프레임 <select id="home-frame" class="input"><option value="none">프레임 없음 (기본)</option><option value="heart">하트</option><option value="flower">꽃</option><option value="circle">원형</option><option value="polaroid">폴라로이드</option><option value="photocard">포토카드</option></select></label>
+        <div class="home-edit-row"><label class="btn btn-ghost btn-sm">홈 사진 변경<input type="file" id="home-photo-upload" accept="image/png,image/jpeg,image/webp" hidden></label><button class="btn btn-ghost btn-sm" id="home-photo-reset">홈 기본 이미지 복원</button></div>
+        <label>배경색 <input type="color" id="home-bg"></label>
+        <div class="home-edit-row"><label class="btn btn-ghost btn-sm">배경 사진<input type="file" id="home-wall-upload" accept="image/png,image/jpeg,image/webp" hidden></label><button class="btn btn-ghost btn-sm" id="home-wall-reset">배경 사진 지우기</button></div>
+        <label>아이콘 변경 <select id="home-icon-target" class="input"></select></label>
+        <div class="home-edit-row"><label class="btn btn-ghost btn-sm">이미지 선택<input type="file" id="home-icon-upload" accept="image/png,image/jpeg,image/webp" hidden></label><button class="btn btn-ghost btn-sm" id="home-icon-reset">선택 앱 기본 복원</button></div>
+        <label class="home-icon-auto-toggle"><input type="checkbox" id="home-icon-auto" checked /> 업로드 시 자동 배경 제거</label>
+        <div class="home-edit-row"><button class="btn btn-ghost btn-sm" id="home-icon-cut" disabled>선택 아이콘 자동 배경 제거</button><button class="btn btn-ghost btn-sm" id="home-icon-erase" disabled>직접 지우기</button></div>
+        <div class="home-edit-row"><button class="btn btn-ghost btn-sm" id="home-icon-original" disabled>업로드 원본 사용</button></div>
+        <p class="sec-note" id="home-icon-status" role="status" aria-live="polite">캐릭터·인물만 남기고 투명 여백을 정리해요. 원본도 보관됩니다.</p>
+        <div class="home-edit-row"><button class="btn btn-ghost btn-sm" id="home-order-reset">배치 초기화</button><button class="btn btn-primary btn-sm" id="home-edit-done">완료</button></div>
+      </section>
+    </section>
+    <section class="screen" id="screen-work" hidden><h2 class="tool-heading">근무 관리</h2><div class="work-actions"><button class="btn btn-ghost" data-screen="calendar">연차 / 캘린더</button><button class="btn btn-ghost" data-screen="dday">D-Day 관리</button><button class="btn btn-ghost" data-screen="settings">급여 및 근무시간 설정</button></div></section>
+    <section class="screen" id="screen-memo" hidden><h2 class="tool-heading">메모장</h2><textarea id="memo-text" class="input-area" rows="14" placeholder="기억할 내용을 적어보세요" maxlength="50000"></textarea><p class="sec-note">이 기기에 자동 저장됩니다.</p></section>
+    <section class="screen" id="screen-todo" hidden><h2 class="tool-heading">할 일</h2><form id="todo-form" class="home-edit-row"><input class="input" id="todo-text" placeholder="새 할 일" maxlength="200" required><button class="btn btn-primary" type="submit">추가</button></form><ul id="todo-list" class="todo-list"></ul></section>
+    <section class="screen" id="screen-timer" hidden><h2 class="tool-heading">집중 타이머</h2><div id="timer-display" class="timer-display" role="timer">25:00</div><label class="field">시간 (분)<input class="input" type="number" id="timer-minutes" min="1" max="1440" value="25"></label><div class="home-edit-row"><button class="btn btn-primary" id="timer-start">시작</button><button class="btn btn-ghost" id="timer-reset">초기화</button></div><p id="timer-status" class="sec-note" role="status"></p></section>
+    <section class="screen" id="screen-calc" hidden><h2 class="tool-heading">계산기</h2><output id="calc-display" class="calc-display" aria-live="polite">0</output><div id="calc-keys" class="calc-keys"></div></section>
+
+
+    <section class="screen" id="screen-shortcuts" hidden>
+      <h2 class="tool-heading">바로가기</h2>
+      <form id="shortcut-form" class="shortcut-form">
+        <label class="field">이름<input id="shortcut-name" class="input" maxlength="30" placeholder="예: 우리 회사 노션" required></label>
+        <label class="field">웹 주소<input id="shortcut-url" class="input" maxlength="2048" inputmode="url" placeholder="https://..." required></label>
+        <div class="home-edit-row"><button type="submit" class="btn btn-primary" id="shortcut-save">추가</button><button type="button" id="shortcut-cancel" class="btn btn-ghost" hidden>취소</button></div>
+      </form>
+      <ul id="shortcut-list" class="shortcut-list"></ul>
+      <p class="sec-note">홈에 추가하면 개별 사이트를 앱처럼 실행하고 아이콘도 꾸밀 수 있어요.</p>
+    </section>
+    <section class="screen" id="screen-lunch" hidden>
+      <h2 class="tool-heading">점심룰렛</h2>
+      <div class="lunch-card">
+        <div class="wheel-stage" aria-hidden="true"><div class="wheel-pointer"></div><div id="lunch-wheel" class="lunch-wheel"></div><div class="wheel-hub">?</div></div>
+        <strong id="lunch-result" class="lunch-result" role="status" aria-live="polite">오늘 뭐 먹지?</strong>
+        <button type="button" class="btn btn-primary btn-block" id="lunch-spin">룰렛 돌리기</button>
+      </div>
+      <div class="screen-head lunch-menu-head"><h3 class="screen-title">내 점심 메뉴</h3><button type="button" class="btn btn-ghost btn-sm" id="lunch-reset">기본 메뉴</button></div>
+      <form id="lunch-form" class="home-edit-row"><input id="lunch-menu" class="input" maxlength="30" placeholder="먹고 싶은 메뉴" aria-label="점심 메뉴" required><button type="submit" id="lunch-add" class="btn btn-primary">추가</button></form>
+      <ul id="lunch-list" class="lunch-list"></ul>
+    </section>
 
     <!-- ===== 회사어 ===== -->
     <section class="screen" id="screen-translator" hidden>
       <label class="sr-only" for="tr-input">번역할 문장</label>
       <textarea id="tr-input" class="input-area" rows="3"
-                placeholder="예: 이거 왜 아직 안 했어요?"></textarea>
+                placeholder="예: 오늘 오후 3시까지 광고 소재 수정해서 보내줘" maxlength="2000"></textarea>
       <p class="field-error" id="tr-error" hidden>먼저 문장을 입력해주세요</p>
 
       <div class="chip-group">
@@ -120,6 +168,7 @@
           <button type="button" class="pill" data-refine="firm">더 단호하게</button>
         </div>
         <p class="tr-note" id="tr-comment"></p>
+        <p class="sec-note">원문 기반 오프라인 변환이며, 전송하기 전에 내용과 말투를 확인해주세요.</p>
       </div>
     </section>
 
@@ -156,7 +205,7 @@
     </section>
 
     <!-- ===== 캘린더 ===== -->
-    <section class="screen" id="screen-calendar">
+    <section class="screen" id="screen-calendar" hidden>
       <div class="cal-top">
         <div class="cal-nav">
           <button type="button" class="icon-btn" id="cal-prev" aria-label="이전 달">
@@ -184,18 +233,80 @@
       <p class="status-text" id="cal-note">-</p>
     </section>
 
+    <section class="screen" id="screen-dday" hidden>
+      <!-- 4. D-Day -->
+      <details class="acc" open>
+        <summary class="acc-head">D-Day</summary>
+        <div class="acc-body">
+          <ul class="dd-list" id="dd-list"></ul>
+          <form class="dd-form" id="dd-form">
+            <label class="sr-only" for="dd-title">일정 이름</label>
+            <input type="text" id="dd-title" class="input" maxlength="20" placeholder="콘서트" />
+            <div class="dd-row">
+              <label class="sr-only" for="dd-date">날짜</label>
+              <input type="date" id="dd-date" class="input" />
+              <button type="submit" class="btn btn-primary btn-sm">추가</button>
+            </div>
+            <div class="chips" role="group" aria-label="아이콘" id="chips-ddicon"></div>
+            <p class="field-error" id="dd-error" hidden></p>
+          </form>
+        </div>
+      </details>
+
+    </section>
+
     <!-- ===== 꾸미기 ===== -->
     <section class="screen" id="screen-theme" hidden>
-      <!-- 1. 최애 이미지 -->
-      <details class="acc" open>
-        <summary class="acc-head">최애 이미지<span class="acc-note" id="fav-count"></span></summary>
+      <details class="acc" id="theme-wallpaper-section">
+        <summary class="acc-head">배경화면<span class="acc-note" id="theme-wall-status"></span></summary>
+        <div class="acc-body theme-wallpaper-body">
+          <div class="theme-wallpaper-sample" id="theme-wallpaper-preview" role="img" aria-label="배경화면 미리보기"></div>
+          <div class="theme-wallpaper-controls">
+            <label class="btn btn-primary btn-sm upload-btn">사진 선택<input type="file" id="theme-wall-upload" accept="image/png,image/jpeg,image/webp" hidden /></label>
+            <label class="field"><span>사진 배치</span><select id="theme-wall-fit" class="input"><option value="cover">화면 채우기</option><option value="contain">사진 전체</option></select></label>
+            <label class="field"><span>흰색 필터 <output id="theme-wall-veil-value" for="theme-wall-veil">0%</output></span><input type="range" id="theme-wall-veil" min="0" max="60" step="1" value="0" /></label>
+            <label class="theme-wall-color">배경색 <input type="color" id="theme-wall-color" value="#f5f5f3" /></label>
+            <button type="button" class="btn btn-ghost btn-sm" id="theme-wall-reset">기본 배경 복원</button>
+          </div>
+        </div>
+      </details>
+      <!-- 홈 사진은 접기 캐릭터와 별도 저장 -->
+      <details class="acc" id="theme-home-photo-section" open>
+        <summary class="acc-head">홈 화면 최애 이미지<span class="acc-note" id="theme-photo-status"></span></summary>
         <div class="acc-body">
+          <p class="sec-note">홈 화면의 사진 위젯만 변경됩니다.</p>
+          <div class="img-btns">
+            <label class="btn btn-primary btn-sm upload-btn">홈 사진 변경<input type="file" id="theme-photo-upload" accept="image/png,image/webp,image/jpeg" hidden /></label>
+            <button type="button" class="btn btn-ghost btn-sm" id="theme-photo-reset">기본 이미지 복원</button>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="theme-photo-copy">현재 접기 이미지 복사</button>
+          <p class="sec-note">복사한 사진은 이후 접기 이미지가 바뀌어도 유지됩니다.</p>
+          <label class="field home-photo-frame-field">
+            <span>홈 사진 프레임</span>
+            <select id="theme-photo-frame" class="input"><option value="none">프레임 없음 (기본)</option><option value="heart">하트</option><option value="flower">꽃</option><option value="circle">원형</option><option value="polaroid">폴라로이드</option><option value="photocard">포토카드</option></select>
+          </label>
+          <div class="theme-preview-panel">
+            <p class="theme-preview-title">홈 화면 미리보기</p>
+            <div class="theme-preview-stage" id="theme-preview-stage">
+              <div class="photo-frame frame-none" id="theme-preview-frame">
+                <img id="theme-preview-img" alt="홈 사진 프레임 미리보기" draggable="false" />
+                <span class="photo-caption" id="theme-preview-caption"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </details>
+      <!-- 접기 화면 캐릭터 -->
+      <details class="acc" id="theme-fold-photo-section" open>
+        <summary class="acc-head">접기 화면 최애 이미지<span class="acc-note" id="fav-count"></span></summary>
+        <div class="acc-body">
+          <p class="sec-note">접기 화면과 근무 현황에 표시됩니다. 홈 사진은 변경되지 않아요.</p>
           <div class="char-grid" id="char-grid"></div>
           <p class="sec-note" id="char-db-note" hidden>
             이 브라우저에서는 이미지 저장을 쓸 수 없어 기본 캐릭터만 사용할 수 있어요.
           </p>
           <label class="btn btn-ghost btn-sm upload-btn" id="char-upload-label">
-            + 최애 이미지 추가
+            + 접기 이미지 추가
             <input type="file" id="char-upload" accept="image/png,image/webp,image/jpeg" hidden />
           </label>
           <p class="field-error" id="char-error" hidden></p>
@@ -215,7 +326,15 @@
               <button type="button" class="seg-btn" data-ver="cut">배경 제거</button>
             </div>
             <p class="img-state" id="img-state" role="status">원본 사용 중</p>
+            <div class="img-btns img-brush-btns">
+              <button type="button" class="btn btn-primary btn-sm" id="cut-manual">남은 배경 지우기</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="cut-edit" hidden>부분 복구</button>
+            </div>
+            <p class="sec-note" id="cut-tip" hidden>남은 배경은 브러시로 지우고, 잘못 지운 부분은 복구할 수 있어요.</p>
 
+            <h4 class="sub-title">배경 제거 방식</h4>
+            <div class="chips" role="group" aria-label="배경 제거 방식" id="chips-engine"></div>
+            <p class="sec-note">캐릭터·상품은 자동, 실사 인물은 인물, 단순 배경은 색상 기반을 선택하세요.</p>
             <h4 class="sub-title">처리 품질</h4>
             <div class="chips" role="group" aria-label="처리 품질" id="chips-quality"></div>
             <h4 class="sub-title">배경 제거 강도</h4>
@@ -223,18 +342,14 @@
 
             <button type="button" class="btn btn-ghost btn-sm" id="cut-run">배경 제거</button>
             <div class="img-btns" id="cut-done-btns" hidden>
-              <button type="button" class="btn btn-ghost btn-sm" id="cut-edit">부분 복구</button>
               <button type="button" class="btn btn-ghost btn-sm" id="cut-again">다시 배경 제거</button>
             </div>
-            <p class="sec-note" id="cut-tip" hidden>
-              얼굴이나 소품이 함께 지워졌다면 '부분 복구'로 되살릴 수 있어요.
-            </p>
 
             <label class="btn btn-ghost btn-sm upload-btn img-swap" id="img-swap-label">
               이미지 교체
               <input type="file" id="img-swap" accept="image/png,image/webp,image/jpeg" hidden />
             </label>
-            <p class="sec-note" id="cut-note" hidden></p>
+            <p class="sec-note" id="cut-note" role="status" aria-live="polite" hidden></p>
           </div>
 
           <h4 class="sub-title">표시 방식</h4>
@@ -288,25 +403,6 @@
         </div>
       </details>
 
-      <!-- 4. D-Day -->
-      <details class="acc" open>
-        <summary class="acc-head">D-Day</summary>
-        <div class="acc-body">
-          <ul class="dd-list" id="dd-list"></ul>
-          <form class="dd-form" id="dd-form">
-            <label class="sr-only" for="dd-title">일정 이름</label>
-            <input type="text" id="dd-title" class="input" maxlength="20" placeholder="콘서트" />
-            <div class="dd-row">
-              <label class="sr-only" for="dd-date">날짜</label>
-              <input type="date" id="dd-date" class="input" />
-              <button type="submit" class="btn btn-primary btn-sm">추가</button>
-            </div>
-            <div class="chips" role="group" aria-label="아이콘" id="chips-ddicon"></div>
-            <p class="field-error" id="dd-error" hidden></p>
-          </form>
-        </div>
-      </details>
-
       <!-- 5. 장식 -->
       <details class="acc">
         <summary class="acc-head">장식</summary>
@@ -351,6 +447,14 @@
         </div>
       </details>
 
+      <details class="acc">
+        <summary class="acc-head">현재 꾸미기 내보내기</summary>
+        <div class="acc-body">
+          <p class="sec-note">현재 배경, 아이콘, 배치, 최애 사진과 테마를 파일로 저장해요. 급여, 메모, 일정, 개인 바로가기 등은 포함하지 않아요.</p>
+          <button type="button" class="btn btn-ghost btn-sm" id="appearance-export">꾸미기 설정 파일 다운로드</button>
+        </div>
+      </details>
+
       <!-- 8. 초기화 -->
       <details class="acc">
         <summary class="acc-head">꾸미기 초기화</summary>
@@ -372,7 +476,7 @@
       <form id="settings-form" class="form">
         <label class="field">
           <span>월급 (원)</span>
-          <input type="number" name="monthly" class="input" min="0" step="10000" required />
+          <input type="number" name="monthly" class="input" min="0" max="9007199254740991" step="1" required />
         </label>
         <div class="field">
           <span>입력한 금액 기준</span>
@@ -395,7 +499,7 @@
           <input type="number" name="leaveTotal" class="input" min="0" step="0.5"
                  placeholder="미설정 — 숫자를 넣으면 그때 저장돼요" />
         </label>
-        <p class="field-error" id="settings-error" hidden>출퇴근 시간을 확인해주세요</p>
+        <p class="field-error" id="settings-error" hidden>출퇴근·점심시간을 확인해주세요 (점심시간은 실근무시간 전체를 덮을 수 없어요)</p>
         <div class="form-actions">
           <button type="button" class="btn btn-ghost btn-sm" id="reset-btn">초기화</button>
           <button type="submit" class="btn btn-primary btn-sm">저장</button>
@@ -414,6 +518,7 @@
       <p class="privacy-note">설정과 이미지는 이 기기에만 저장돼요.</p>
     </section>
   </main>
+  <footer class="home-dock"><div id="home-dock-apps" class="dock-apps" aria-label="즐겨찾기 앱 독"></div><button type="button" data-screen="home" id="home-return" aria-label="홈 화면으로">⌂ <span>홈</span></button></footer>
 </div>
 
 <!-- 처음 쓰는 사람용 초기 설정. onboarded 가 참이면 아예 안 뜬다. -->
@@ -430,7 +535,7 @@
     <div class="field-grid">
       <label class="field">
         <span>월급 (원)</span>
-        <input type="number" name="monthly" class="input" min="0" step="10000" required />
+        <input type="number" name="monthly" class="input" min="0" max="9007199254740991" step="1" required />
       </label>
       <div class="field">
         <span class="field-label">세전 / 세후</span>
@@ -446,7 +551,7 @@
       <input type="number" name="leaveTotal" class="input" min="0" step="0.5" placeholder="나중에 넣어도 돼요" />
     </label>
 
-    <p class="field-error" id="onb-error" hidden>출퇴근 시간을 확인해주세요</p>
+    <p class="field-error" id="onb-error" hidden>출퇴근·점심시간을 확인해주세요 (점심시간은 실근무시간 전체를 덮을 수 없어요)</p>
     <button type="submit" class="btn btn-primary onb-go">시작하기</button>
   </form>
 </div>
@@ -470,9 +575,10 @@
 
 <!-- 부분 복구 (꾸미기에서만 열린다 — 홈 레이아웃에는 영향 없음) -->
 <div class="rt-scrim" id="rt-scrim" hidden></div>
+<div class="rt-brush-ring" id="rt-brush-ring" hidden aria-hidden="true"></div>
 <div class="rt-sheet" id="rt-sheet" role="dialog" aria-modal="true" aria-labelledby="rt-title" hidden>
   <div class="rt-head">
-    <h2 class="rt-title" id="rt-title">부분 복구</h2>
+    <h2 class="rt-title" id="rt-title">이미지 브러시 편집</h2>
     <button type="button" class="btn btn-ghost btn-sm" id="rt-compare" aria-pressed="false">원본 보기</button>
   </div>
   <div class="rt-stage" id="rt-stage"></div>
@@ -485,10 +591,14 @@
     </div>
   </div>
   <div class="rt-bar">
-    <div class="chips" role="group" aria-label="붓 굵기" id="rt-sizes"></div>
+    <div class="rt-size-control">
+      <label for="rt-size">브러시 크기</label>
+      <input id="rt-size" class="rt-size-slider" type="range" min="2" max="120" step="1" value="44" />
+      <output id="rt-size-value" for="rt-size">—</output>
+    </div>
     <button type="button" class="btn btn-ghost btn-sm" id="rt-undo">실행 취소</button>
   </div>
-  <p class="sec-note rt-hint">복구로 칠하면 원본이 돌아오고, 지우기로 칠하면 배경이 지워져요.</p>
+  <p class="sec-note rt-hint">지우개로 남은 배경을 칠하세요. 잘못 지웠다면 복구 또는 실행 취소를 사용하세요.</p>
   <div class="rt-foot">
     <button type="button" class="btn btn-ghost btn-sm" id="rt-cancel">취소</button>
     <button type="button" class="btn btn-primary btn-sm" id="rt-apply">적용</button>
@@ -499,6 +609,11 @@
 
 <script src="js/ui.js"></script>
 <script src="js/store.js"></script>
+<script src="js/preset-images-1.js"></script>
+<script src="js/preset-images-2.js"></script>
+<script src="js/preset-images-3.js"></script>
+<script src="js/preset-images-4.js"></script>
+<script src="js/preset-images-5.js"></script>
 <script src="js/db.js"></script>
 <script src="js/leave.js"></script>
 <script src="js/favorites.js"></script>
@@ -513,6 +628,7 @@
 <script src="js/clipboard.js"></script>
 <script src="js/calendar.js"></script>
 <script src="js/pwa.js"></script>
+<script src="js/home.js"></script>
 <script src="js/widget.js"></script>
 </body>
 </html>

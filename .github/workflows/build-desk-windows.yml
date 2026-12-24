@@ -6,6 +6,7 @@ on:
     branches:
       - master
       - desk-windows-app
+      - desk-phone-home-test
     tags:
       - 'v*'
     paths:
@@ -17,6 +18,33 @@ permissions:
   contents: write
 
 jobs:
+  browser-regression:
+    if: github.ref == 'refs/heads/desk-phone-home-test'
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser test runner
+        run: npm install --no-save playwright@1.56.1
+      - name: Install test browser
+        run: npx playwright install chromium
+      - name: Browser regression
+        run: node tests/browser-smoke.cjs
+        env:
+          DESK_SCREENSHOT: home-preview.png
+      - name: Electron window regression
+        run: node tests/electron-smoke.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desk-home-preview
+          path: desktop/home-preview.png
+          if-no-files-found: ignore
   build-windows:
     runs-on: windows-latest
     defaults:
@@ -35,32 +63,40 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Smoke and migration tests
+        run: npm test
+
       - name: Build Windows EXE
-        if: "!startsWith(github.ref, 'refs/tags/v') && !contains(github.event.head_commit.message, '[release-desk]')"
         run: npm run dist
 
-      - name: Ensure version tag exists
-        if: "startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release-desk]')"
+      - name: Installed Windows EXE smoke
+        if: "github.ref == 'refs/heads/desk-phone-home-test' || startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release-desk]')"
+        shell: pwsh
+        run: |
+          npm install --no-save playwright@1.56.1
+          $installer = Get-ChildItem dist -Filter '*Setup*.exe' | Select-Object -First 1
+          if (-not $installer) { throw 'NSIS installer not found' }
+          $target = Join-Path $env:RUNNER_TEMP 'ccojik-installed-smoke'
+          $proc = Start-Process -FilePath $installer.FullName -ArgumentList @('/S',"/D=$target") -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Installer failed: $($proc.ExitCode)" }
+          $app = Get-ChildItem $target -Filter '*.exe' | Where-Object { $_.Name -notlike '*Uninstall*' } | Select-Object -First 1
+          if (-not $app) { throw 'Installed application not found' }
+          $env:DESK_ELECTRON_PATH = $app.FullName
+          node tests/electron-smoke.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Installed app smoke failed' }
+
+      - name: Verify automatic update metadata
         shell: pwsh
         run: |
           $version = node -p "require('./package.json').version"
-          $tag = "v$version"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git ls-remote --exit-code --tags origin "refs/tags/$tag" | Out-Null
-          if ($LASTEXITCODE -ne 0) {
-            git tag $tag
-            git push origin $tag
-          }
-
-      - name: Publish GitHub Release
-        if: "startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release-desk]')"
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npm run release
+          $setup = Get-Item "dist/ccojik-desk-windows-setup-$version.exe" -ErrorAction Stop
+          $metadata = Get-Content 'dist/latest.yml' -Raw -ErrorAction Stop
+          if ($metadata -notmatch [regex]::Escape($setup.Name)) { throw 'latest.yml does not reference the installer' }
+          $sha = [Convert]::ToBase64String([Convert]::FromHexString((Get-FileHash $setup.FullName -Algorithm SHA512).Hash))
+          if (-not $metadata.Contains($sha)) { throw 'Installer SHA512 mismatch' }
+          if (-not (Test-Path "$($setup.FullName).blockmap")) { throw 'Installer blockmap missing' }
 
       - name: Upload EXE artifacts
-        if: "!startsWith(github.ref, 'refs/tags/v') && !contains(github.event.head_commit.message, '[release-desk]')"
         uses: actions/upload-artifact@v4
         with:
           name: ccojik-desk-windows
@@ -70,3 +106,32 @@ jobs:
             desktop/dist/*.blockmap
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish complete GitHub Release
+        if: "github.ref != 'refs/heads/desk-phone-home-test' && (startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release-desk]'))"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version"
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Stable version required' }
+          $tag = "v$version"
+          $existing = git ls-remote --tags origin "refs/tags/$tag"
+          if ($existing -and ($existing -split '\s+')[0] -ne $env:GITHUB_SHA) { throw 'Version tag points to another commit' }
+          if (-not $existing) {
+            git tag $tag $env:GITHUB_SHA
+            git push origin $tag
+            if ($LASTEXITCODE -ne 0) { throw 'Unable to push tag' }
+          }
+          $files = @(Get-ChildItem dist -File | Where-Object { $_.Name -match '\.(exe|blockmap)$' -or $_.Name -eq 'latest.yml' } | ForEach-Object { $_.FullName })
+          gh release view $tag --repo $env:GITHUB_REPOSITORY --json isDraft 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            $draft = gh release view $tag --repo $env:GITHUB_REPOSITORY --json isDraft --jq '.isDraft'
+            if ($draft -ne 'true') { throw 'Release already published; refusing to overwrite it' }
+            gh release upload $tag @files --repo $env:GITHUB_REPOSITORY --clobber
+          } else {
+            gh release create $tag @files --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title "꼬직 DESK $version" --notes "폰꾸미기 정식 버전: 홈·접기 최애 이미지 독립 설정, 사용자 이미지와 아이콘, 하단 독, 업무 도구, 기존 데이터 마이그레이션. 자동 업데이트는 설치형 Setup EXE에서 지원합니다."
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'Release assets upload failed' }
+          gh release edit $tag --repo $env:GITHUB_REPOSITORY --draft=false --latest
+          if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }

@@ -57,7 +57,27 @@ Windows 설치형(NSIS) 앱은 GitHub Releases를 통해 자동 업데이트됩�
 1. `desktop/package.json`의 version을 올립니다. 예: `1.0.1 -> 1.0.2`
 2. 변경 사항을 master에 반영합니다.
 3. 같은 버전의 Git 태그를 만듭니다. 예: `v1.0.2`
-4. GitHub Actions가 Windows NSIS/portable과 `latest.yml`, blockmap을 빌드해 GitHub Release에 게시합니다.
+4. GitHub Actions가 Windows NSIS/portable과 `latest.yml`, blockmap을 빌드하고 실제 설치 테스트를 통과한 뒤 하나의 GitHub Release에 게시합니다.
 5. 기존 설치형 앱이 새 Release를 자동 감지합니다.
 
 주의: portable EXE는 electron-updater의 자동 업데이트 대상이 아닙니다. 자동 업데이트를 원하는 사용자에게는 Setup(NSIS) 버전을 배포하세요.
+
+## 폰꾸미기 정식판 1.1.0
+
+테스트 브랜치: `desk-phone-home-test`. 이 브랜치의 Actions는 **EXE artifact만** 생성하며 정식 Release, 버전 태그 및 자동 업데이트 게시를 하지 않습니다.
+
+- 신규 사용자는 제작자가 설정한 첫 실행 꾸미기 프리셋, 기존 사용자는 저장한 테마를 그대로 사용합니다. 꾸미기 앱에서 Retro 98 및 기존 색상 테마를 선택할 수 있습니다.
+- 홈의 편집 버튼으로 아이콘/사진/배경/순서를 바꿉니다. 편집 중에는 드래그 또는 각 타일의 좌우 이동 버튼을 사용할 수 있습니다.
+- 사진/아이콘/배경 파일은 PNG·JPG·WebP, 최대 5MB입니다. 기존 최애 사진과 독립된 홈 업로드는 기존 IndexedDB에 별도 레코드로 저장됩니다.
+- 업무 현황·캘린더/연차·회사어·복붙·D-Day·꾸미기·설정 유지. 메모·할 일·타이머(실행 중 남은 시간 유지)·계산기 추가.
+- 사용자 저장 키/DB 이름·버전/앱 ID/로컬 서버 origin 변경 없음. 스키마 v14는 기존 값에 홈/도구 값을 추가하며 기존 테마를 보존합니다.
+- 테스트 설치형은 기존 설치형과 앱 ID가 같으므로 실사용 PC의 기존 앱을 대체할 수 있습니다. 테스트 전 사용자 데이터 백업을 권장합니다.
+
+### 테스트
+
+`npm test`: 기존 v2/v8/v13 저장값, 신규/재실행/초기화, 사용자 화상 ID 보존의 Node 단위 테스트.
+`npm install --no-save playwright@1.56.1`, `npx playwright install chromium`, `node tests/browser-smoke.cjs`: 실제 Chromium 홈 및 앱 화면, 드래그, 사진 3종 업로드, 재실행 보존, 접기, 테마 테스트.
+`node tests/electron-smoke.cjs`: Windows Electron에서 창 접기/복귀, 고정/최소화 기능 확인.
+Windows Actions의 browser-regression과 build-windows가 결과를 제공합니다. 설치형의 실제 업데이트 수신은 정식 배포를 하지 않는 테스트판에서는 검증하지 않습니다.
+
+정식판은 홈 화면 최애 이미지와 접기 화면 최애 이미지를 독립 저장합니다. 기존 홈에서 공유하던 사진은 마이그레이션으로 보존합니다.

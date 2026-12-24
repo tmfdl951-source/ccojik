@@ -1,0 +1,223 @@
+/* Original monochrome, phone-decoration inspired launcher. */
+html[data-theme="mono"] {
+  --bg:#f5f5f3;--bg-sub:#eaeae7;--card:#fff;--card-soft:#eaeae8;
+  --text:#303236;--sub:#66696d;--border:#d8d9d8;--accent:#60666b;
+  --accent-soft:#e0e2e2;--accent-ink:#fff;--char-fill:#efefed;--char-body:#d7d9d8;--char-line:#60666b;
+  --ring:0 0 0 3px #7a81874d;
+}
+html[data-theme="retro98"] {
+  --bg:#cecdc7;--bg-sub:#bdbcb6;--card:#f5f4ef;--card-soft:#dbdad5;
+  --text:#252525;--sub:#454545;--border:#888;--accent:#375777;--accent-soft:#b5c9dc;
+  --accent-ink:#fff;--radius-card:2px;--radius-sm:2px;--radius-pill:2px;
+  --ring:0 0 0 2px #375777;
+}
+.app:not(.is-collapsed):not([data-screen="work"]):not([data-screen="theme"]) .summary {display:none}
+.app-header .app-brand::before {content:"";margin:0}
+.app-header .app-brand {font-size:12px;letter-spacing:.02em}
+.app-header-actions .hbtn {white-space:nowrap}
+.app[data-screen="home"] .content-panel {padding:0}
+#screen-home {
+  min-height:100%;padding:22px 19px 20px;background-color:var(--home-bg,#f5f5f3);
+  background-size:cover;background-position:center;background-attachment:scroll;
+  color:#303236;
+}
+.home-heading {display:flex;justify-content:space-between;align-items:flex-end;margin:0 0 23px}
+.home-heading p {font-size:12px;font-weight:600;letter-spacing:.01em}
+.home-heading h2 {font-size:clamp(42px,13vw,58px);font-weight:850;letter-spacing:-.075em;line-height:1.03;font-variant-numeric:tabular-nums}
+.home-edit {border:1px solid #aaa9;border-radius:16px;padding:5px 12px;background:#ffffffe0;font-size:12px;font-weight:700}
+.home-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:78px;gap:12px 8px;grid-auto-flow:row dense;align-items:stretch}
+.home-tile {min-width:0;position:relative}
+.home-app {width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:#303236}
+.home-app:hover .home-app-icon {transform:translateY(-2px);filter:brightness(.93)}
+.home-app-icon {display:grid;place-items:center;width:51px;height:51px;border-radius:18px;background:#989b9f;color:white;font-size:32px;line-height:1;font-family:"Segoe UI Symbol","Arial",sans-serif;font-weight:600;overflow:hidden;transition:transform .15s;box-shadow:0 2px 4px #00000013}
+.home-app-icon img {width:100%;height:100%;object-fit:cover}
+.home-grid[data-icons="ink"] .home-app-icon {background:#303236}
+.home-grid[data-icons="outline"] .home-app-icon {background:#fafafa;color:#555;border:1.5px solid #999}
+.home-app-label {font-size:11px;font-weight:650;line-height:1.35;white-space:nowrap;text-shadow:0 1px 4px #fff,0 0 3px #fff}
+.tile-widget {grid-column:span 2;grid-row:span 2;min-width:0}
+.tile-work .home-app {padding:13px;text-align:left;align-items:flex-start;justify-content:center;border-radius:19px;background:#ffffffe0;box-shadow:0 2px 8px #0000000c;border:1px solid #dededb;gap:6px}
+.work-kicker {font-size:12px;font-weight:650;color:#5d6065}
+.work-time {font-size:24px;line-height:1.25;letter-spacing:-.055em;overflow-wrap:anywhere}
+.work-money {font-size:14px;font-weight:700;color:#575b60;overflow-wrap:anywhere}
+.work-link {margin-top:9px;font-size:10px;color:#686b6e}
+.photo-frame {height:100%;width:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;overflow:hidden;position:relative;gap:3px}
+.photo-frame img {width:100%;height:calc(100% - 17px);object-fit:cover;display:block;background:#e4e4e2}
+.photo-caption {font-size:10px;font-weight:650;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 0 4px white}
+/* No-frame is the default: preserve transparent pixels and the entire photo. */
+.frame-none {background:transparent;border:0;box-shadow:none;padding:0;gap:0;overflow:visible}
+.frame-none img {width:100%;height:100%;object-fit:contain;background:transparent;clip-path:none;border:0;border-radius:0;box-shadow:none}
+.frame-none .photo-caption {display:none}
+.home-photo-frame-field {margin-top:12px}
+.theme-preview-panel {margin:8px 0 14px}
+.theme-preview-title {font-size:11px;font-weight:650;color:var(--sub);margin-bottom:6px}
+.theme-preview-stage {display:grid;place-items:center;width:100%;height:184px;padding:9px;background-color:var(--home-bg,#f5f5f3);background-position:center;background-size:cover;border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.theme-preview-stage .photo-frame {width:min(100%,166px);height:166px;color:#303236;flex-shrink:0}
+html[data-theme="retro98"] .theme-preview-stage {border-radius:2px}
+.frame-heart img {clip-path:polygon(50% 94%, 6% 52%, 1% 35%, 3% 20%, 11% 9%, 23% 4%, 37% 7%, 50% 20%, 63% 7%, 77% 4%, 89% 9%, 97% 20%, 99% 35%, 94% 52%)}
+.frame-flower img {clip-path:polygon(50% 12%,61% 2%,73% 3%,79% 14%,80% 25%,94% 30%,100% 42%,97% 54%,86% 63%,89% 78%,81% 90%,68% 95%,56% 88%,44% 88%,32% 95%,19% 90%,11% 78%,14% 63%,3% 54%,0 42%,6% 30%,20% 25%,21% 14%,27% 3%,39% 2%)}
+.frame-circle img {clip-path:circle(46% at 50% 50%)}
+.frame-polaroid,.frame-photocard {padding:7px 7px 4px;background:#fff;box-shadow:0 2px 6px #0002;border:1px solid #dedede}
+.frame-polaroid {padding-bottom:12px;transform:rotate(2deg);border-radius:2px}
+.frame-photocard {border-radius:13px;padding:5px;transform:rotate(-2deg)}
+.frame-photocard img {border-radius:9px}
+.home-dock {flex:0 0 45px;display:flex;align-items:center;justify-content:center;background:var(--card);border-top:1px solid var(--border)}
+.home-dock button {padding:2px 22px;border-radius:30px;background:var(--card-soft);font-size:22px;line-height:1.2;display:flex;align-items:center;gap:5px}
+.home-dock button span {font-size:12px;font-weight:600}
+.app.is-collapsed .home-dock {display:none}
+.home-grid.editing .home-tile {outline:1px dashed #8b8b8b;border-radius:12px;cursor:grab}
+.home-grid.editing .home-app {padding-bottom:23px}
+.home-grid.editing .tile-work .home-app {padding-bottom:27px}
+.home-grid.editing .home-app-icon {width:35px;height:35px;border-radius:10px;font-size:22px}
+.home-grid.editing .home-app-label {font-size:10px}
+.home-grid.editing .tile-widget .photo-frame {max-height:100%}
+.tile-arrows {position:absolute;bottom:1px;left:0;right:0;display:flex;justify-content:center;gap:7px}
+.tile-arrows button {min-width:25px;min-height:22px;background:#fff;border-radius:6px;font-weight:800;border:1px solid #ccc}
+.tile-arrows button:disabled {opacity:.25}
+.dragging {opacity:.35}
+.home-editor {margin-top:18px;background:#fff;color:#303236;padding:15px;border:1px solid #ddd;border-radius:16px;display:grid;gap:12px}
+.home-editor h2,.tool-heading {font-size:19px;margin-bottom:8px}
+.home-editor label {display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:600;cursor:pointer}
+.home-editor select {max-width:56%}
+.home-edit-row {display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.home-edit-row .input {flex:1;min-width:100px}
+.todo-list {list-style:none;margin-top:14px;display:grid;gap:8px}
+.todo-row {display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:10px;padding:10px;background:var(--card)}
+.todo-row label {display:flex;flex:1;align-items:center;gap:8px;min-width:0;overflow-wrap:anywhere}
+.todo-row input {accent-color:var(--accent)}
+.todo-row .done {text-decoration:line-through;color:var(--sub)}
+.todo-row button {font-size:20px;padding:0 7px}
+.timer-display {text-align:center;font-size:clamp(40px,14vw,58px);font-weight:800;font-variant-numeric:tabular-nums;margin:35px 0;letter-spacing:-.05em}
+#screen-timer .home-edit-row {margin-top:16px}
+.calc-display {display:block;padding:17px 14px;background:var(--card);border:1px solid var(--border);border-radius:12px;font-size:29px;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;margin:13px 0}
+.calc-keys {display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.calc-key {background:var(--card);border:1px solid var(--border);border-radius:11px;font-size:20px;min-height:51px}
+.calc-key:last-child {grid-column:span 2;background:var(--accent);color:var(--accent-ink)}
+html[data-theme="retro98"] .app {border-radius:1px}
+html[data-theme="retro98"] .app-header {background:#375777;color:#fff}
+html[data-theme="retro98"] .app-header .hbtn {background:#e2e1dc;color:#252525;border-radius:0;border:1px outset #fff}
+html[data-theme="retro98"] #screen-home {background-color:#c9c8c4}
+html[data-theme="retro98"] .home-app-icon,html[data-theme="retro98"] .tile-work .home-app,html[data-theme="retro98"] .home-dock button {border-radius:2px;border:2px outset #f3f3f3}
+@media(max-width:345px){#screen-home{padding:18px 12px}.home-grid{gap:9px 5px;grid-auto-rows:71px}.home-app-icon{width:46px;height:46px;font-size:28px}.work-time{font-size:21px}}
+.work-actions {display:grid;gap:9px}
+.work-link {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.home-quote {margin:16px 0 0;text-align:center;font-size:12px;font-weight:650;overflow-wrap:anywhere;text-shadow:0 0 4px #fff}
+
+/* Uploaded icon artwork is shown as-is, with no theme tile behind it. */
+.home-grid .home-app-icon.is-custom,
+.home-grid[data-icons] .home-app-icon.is-custom,
+html[data-theme="retro98"] .home-grid .home-app-icon.is-custom {
+  background:transparent; border:0; border-radius:0; box-shadow:none; overflow:visible;
+}
+.home-app-icon.is-custom img {object-fit:contain;display:block;max-width:100%;max-height:100%}
+.tile-icon-reset {position:absolute;right:2px;top:2px;width:22px;height:22px;border-radius:50%;background:#fff;border:1px solid #ccc;color:#454545;font-size:15px;font-weight:700;line-height:1;z-index:1}
+.tile-icon-reset:hover {background:#ededed}
+
+/* Wallpaper panel in the customization app. */
+.theme-wallpaper-body {display:grid;grid-template-columns:minmax(0,0.83fr) minmax(0,1fr);gap:12px;align-items:start}
+.theme-wallpaper-sample {height:220px;min-width:0;border:1px solid var(--border);border-radius:15px;background-color:var(--home-bg,#f5f5f3);background-position:center;background-repeat:no-repeat;background-size:cover}
+.theme-wallpaper-controls {display:grid;gap:8px;min-width:0}
+.theme-wallpaper-controls .btn {width:100%;text-align:center;justify-content:center}
+.theme-wallpaper-controls .field {margin:0;min-width:0;gap:4px}
+.theme-wallpaper-controls .field span,.theme-wall-color {font-size:11px;color:var(--sub);font-weight:650}
+.theme-wallpaper-controls output {float:right;font-variant-numeric:tabular-nums}
+.theme-wallpaper-controls input[type=range] {width:100%;accent-color:var(--accent);height:24px}
+.theme-wall-color {display:flex;justify-content:space-between;align-items:center}
+.theme-wall-color input {width:34px;height:25px;padding:0;border:1px solid var(--border);background:var(--card)}
+#screen-home,.theme-preview-stage {background-repeat:no-repeat}
+
+.home-editor .home-icon-auto-toggle {display:flex;justify-content:flex-start;align-items:center;gap:7px;font-size:12px;font-weight:600}.home-icon-auto-toggle input {accent-color:var(--accent)}
+
+/* Home studio: free 4-column canvas and an always-visible favorite dock. */
+.app {position:relative}
+#screen-home {padding:20px 17px 104px}
+.home-heading {margin-bottom:19px}
+.home-heading h2 {font-weight:780;letter-spacing:-.065em}
+.home-grid {grid-auto-rows:70px;gap:10px 8px;align-content:start}
+.home-app {gap:4px}
+.home-app-icon {width:calc(48px * var(--icon-scale,1));height:calc(48px * var(--icon-scale,1));font-size:calc(29px * var(--icon-scale,1));border-radius:15px}
+.tile-work .home-app {border:1px solid #ffffffb0;background:#ffffffe8;border-radius:20px;box-shadow:0 4px 14px #0000000a}
+.tile-widget[data-size="compact"] .work-link {display:none}
+.tile-widget[data-size="compact"] .tile-work .home-app,.tile-work[data-size="compact"] .home-app {padding:7px 10px;gap:1px}
+.tile-work[data-size="compact"] .work-kicker {font-size:10px}
+.tile-work[data-size="compact"] .work-time {font-size:18px}
+.tile-work[data-size="compact"] .work-money {font-size:11px}
+.tile-work[data-size="wide"] .work-time,.tile-work[data-size="large"] .work-time {font-size:34px}
+.tile-photo .frame-none {overflow:visible}
+.tile-photo .photo-frame:not(.frame-none) {border-radius:17px}
+.home-layout-controls {display:grid;gap:7px;padding:10px;margin:0 0 12px;background:#fffffff0;border:1px solid #ddd;border-radius:14px;color:#303236}
+.layout-line {display:flex;gap:5px;align-items:center}
+.layout-line label {font-size:11px;white-space:nowrap}
+.layout-line .input {min-width:0;flex:1;font-size:11px;padding:6px}
+.layout-line button {background:#eeefee;border:1px solid #dedede;border-radius:8px;min-height:28px;padding:4px 7px;font-size:11px;white-space:nowrap}
+.layout-line button:disabled {opacity:.34}
+.layout-hint {font-size:10px;color:#666;line-height:1.4}
+.home-grid.editing .home-tile {outline:1px dashed #777a;border-radius:14px}
+.home-grid.editing .home-tile.selected,.dock-apps.editing .dock-app.selected {outline:2px solid #607a91;outline-offset:1px;background:#c7daeb33}
+.home-grid.editing .home-app {padding-bottom:0}
+.home-grid.editing .tile-work .home-app {padding-bottom:13px}
+.home-grid.editing .tile-work[data-size="compact"] .home-app {padding-bottom:7px}
+.home-grid.editing .home-app-icon {width:calc(48px * var(--icon-scale,1));height:calc(48px * var(--icon-scale,1));font-size:calc(29px * var(--icon-scale,1));border-radius:15px}
+.home-grid.editing .home-app-label {font-size:11px}
+.home-grid.editing .home-app-icon.is-custom {border-radius:0}
+.home-slot {border:1px dashed #7777;border-radius:13px;background:#ffffff48;color:#777;font-size:19px}
+.home-slot:hover {background:#fff9;border-color:#555}
+.dock-apps {display:none}
+.app[data-screen="home"] .home-dock {position:absolute;z-index:3;bottom:0;left:0;right:0;height:90px;background:transparent;border:0;padding:8px 13px 13px;pointer-events:none}
+.app[data-screen="home"] #home-return {display:none}
+.app[data-screen="home"] .dock-apps {pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:4px;width:100%;height:100%;padding:5px 7px;background:#f3f3f0bf;border:1px solid #ffffffb0;border-radius:25px;backdrop-filter:blur(18px);box-shadow:0 4px 18px #00000012}
+.home-dock .dock-app {display:flex;flex:1;max-width:80px;min-width:0;height:100%;padding:0 2px;flex-direction:column;justify-content:center;gap:3px;background:transparent;border-radius:13px;color:#303236}
+.home-dock .dock-app .home-app-icon {width:calc(40px * var(--icon-scale,1));height:calc(40px * var(--icon-scale,1));font-size:calc(24px * var(--icon-scale,1));border-radius:13px}
+.home-dock .dock-app .home-app-label {font-size:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.dock-apps[data-icons="ink"] .home-app-icon {background:#303236}
+.dock-apps[data-icons="outline"] .home-app-icon {background:#fafafa;color:#555;border:1.5px solid #999}
+.dock-apps .home-app-icon.is-custom {background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none;overflow:visible}
+.home-dock .dock-add {display:grid;place-items:center;width:42px;height:42px;padding:0;border:1px dashed #7779;background:#ffffff50;color:#666;border-radius:13px}
+.dock-add:disabled {opacity:.35}
+.home-dock .dock-empty {font-size:12px;padding:10px 15px;background:#ffffff50}
+.dock-apps.editing {outline:1px dashed #888}
+html[data-theme="retro98"] .app[data-screen="home"] .dock-apps {border-radius:2px;background:#d5d4c9ed;border:2px outset #fff;backdrop-filter:none}
+@media(max-width:345px) {
+  #screen-home {padding:17px 11px 100px}
+  .home-grid {gap:8px 5px;grid-auto-rows:65px}
+  .home-app-icon,.home-grid.editing .home-app-icon {width:calc(43px * var(--icon-scale,1));height:calc(43px * var(--icon-scale,1));font-size:calc(26px * var(--icon-scale,1))}
+  .layout-line button {padding:4px 5px;font-size:10px}
+}
+
+/* Fit the resting home to its last occupied row. Editing and app screens
+   keep the full-height shell; long layouts still scroll above the dock. */
+.app[data-screen="home"]:not(.is-collapsed):not(:has(.home-grid.editing)) {
+  height:auto;
+  max-height:min(680px,100dvh);
+}
+.app[data-screen="home"]:not(.is-collapsed):not(:has(.home-grid.editing)) .content-panel {
+  flex:0 1 auto;
+}
+.app[data-screen="home"]:not(.is-collapsed):not(:has(.home-grid.editing)) #screen-home {
+  min-height:0;
+  padding-bottom:98px;
+}
+
+/* Personal links and lunch wheel */
+.shortcut-form {display:grid;gap:8px;padding:13px;background:var(--card);border:1px solid var(--border);border-radius:15px}
+.shortcut-form .field {margin:0}
+.shortcut-list,.lunch-list {list-style:none;display:grid;gap:8px;margin:14px 0}
+.shortcut-row {padding:12px;background:var(--card);border:1px solid var(--border);border-radius:13px;display:grid;gap:9px;min-width:0}
+.shortcut-info {min-width:0;display:grid;gap:4px}
+.shortcut-open {font-size:14px;font-weight:750;text-align:left;overflow-wrap:anywhere;color:var(--text)}
+.shortcut-open::after {content:' ↗';color:var(--sub)}
+.shortcut-url {font-size:11px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shortcut-actions {display:flex;gap:6px;flex-wrap:wrap}
+.home-app-label {max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.lunch-card {padding:16px 12px 12px;background:var(--card);border:1px solid var(--border);border-radius:20px;display:grid;gap:12px;justify-items:center}
+.wheel-stage {width:234px;height:234px;position:relative;display:grid;place-items:center}
+.lunch-wheel {position:relative;width:228px;height:228px;border:4px solid #fff;border-radius:50%;box-shadow:0 2px 10px #0002;transition:transform 1.2s cubic-bezier(.12,.65,.18,1);overflow:hidden}
+.wheel-pointer {position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:2;width:0;height:0;border-left:10px solid transparent;border-right:10px solid transparent;border-top:20px solid #4b4b52;filter:drop-shadow(0 1px 1px #0003)}
+.wheel-label {position:absolute;top:50%;left:50%;color:#25262a;font-size:11px;font-weight:700;line-height:1.15;text-align:center;max-width:58px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;transition:transform 1.2s cubic-bezier(.12,.65,.18,1)}
+.lunch-wheel[data-many="true"] .wheel-label {font-size:10px;min-width:12px}
+.wheel-hub {position:absolute;width:34px;height:34px;background:#fff;border:2px solid #eee;border-radius:50%;display:grid;place-items:center;color:#555;font-size:18px;font-weight:800;box-shadow:0 1px 4px #0002}
+.lunch-result {font-size:22px;line-height:1.3;overflow-wrap:anywhere;max-width:100%;text-align:center}
+.lunch-menu-head {margin:18px 0 10px}
+.lunch-list {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.lunch-item {min-width:0;display:flex;align-items:center;justify-content:space-between;gap:5px;padding:8px 9px;border-radius:10px;background:var(--card);border:1px solid var(--border);font-size:12px;overflow-wrap:anywhere}
+.lunch-delete {color:var(--sub);font-size:18px;padding:0 3px;flex-shrink:0}
+@media(prefers-reduced-motion:reduce) {.lunch-wheel,.wheel-label {transition:none}}

@@ -1,0 +1,190 @@
+// Run against desk/ served on localhost; PLAYWRIGHT_PATH can point to an installed copy.
+const { chromium }=require(process.env.PLAYWRIGHT_PATH||'playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'), path=require('node:path'), http=require('node:http'), os=require('node:os');
+const root=path.resolve(__dirname,'../../desk');
+const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.webmanifest':'application/manifest+json'};
+const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}fs.readFile(file,(err,body)=>{if(err){res.writeHead(404).end();return;}res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream'});res.end(body);});});
+(async()=>{
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
+ const page=await browser.newPage({viewport:{width:400,height:720},serviceWorkers:'block'}); const errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ await page.route('https://**/*',r=>r.abort());
+ const url=process.env.DESK_URL||'http://127.0.0.1:'+server.address().port+'/widget.html';
+ await page.goto(url);
+ // Fresh install must display the creator's actual assets, not merely reference IDs.
+ await page.locator('#onb-form button[type="submit"]').click();
+ await page.waitForFunction(()=>document.querySelectorAll('.home-app-icon.is-custom img').length===12 && [...document.querySelectorAll('.home-app-icon.is-custom img')].every(x=>x.complete&&x.naturalWidth>0) && document.querySelector('#screen-home').style.backgroundImage.includes('blob:'));
+ assert.equal(await page.locator('html').getAttribute('data-theme'),'mocha');
+ assert.equal(await page.locator('#home-dock-apps [data-id]').count(),4);
+ assert.equal(await page.locator('#home-photo-img').evaluate(e=>e.complete&&e.naturalWidth>0),true);
+ assert(await page.locator('#screen-home').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'home has no horizontal overflow');
+ await page.screenshot({path:process.env.DESK_SCREENSHOT||path.join(os.tmpdir(),'desk-home.png')});
+ await page.evaluate(()=>{localStorage.setItem('ccojik-desk-v1',JSON.stringify({schemaVersion:8,onboarded:true,theme:'mono',home:{dock:[]},salary:{monthly:4321000},clipboard:[{id:'test',text:'기존 복붙',category:'보고',favorite:true}],favorites:[{id:'fav-dog',name:'꼬직 기본'}]}));});await page.reload();
+ await page.waitForSelector('#home-grid .home-tile'); 
+ const noFrameStyle=()=>page.locator('#home-photo-img').evaluate(e=>{const s=getComputedStyle(e);return [s.backgroundColor,s.objectFit,s.clipPath]});
+ assert.deepEqual(await noFrameStyle(),['rgba(0, 0, 0, 0)','contain','none']);
+ assert(!(await page.locator('#home-photo-caption').isVisible()));
+ await page.locator('.tile-theme .home-app').click();
+ assert(await page.locator('#theme-preview-stage').isVisible());
+ for(const frame of ['none','heart','flower','circle','polaroid','photocard','heart']){
+  await page.locator('#theme-photo-frame').selectOption(frame);
+  assert(await page.locator('#theme-preview-frame.frame-'+frame).isVisible());
+  assert.equal(await page.locator('#theme-preview-img').getAttribute('src'),await page.locator('#home-photo-img').getAttribute('src'));
+  const styles=await page.evaluate(()=>['theme-preview-img','home-photo-img'].map(id=>{const s=getComputedStyle(document.getElementById(id));return [s.clipPath,s.backgroundColor,s.objectFit]}));
+  assert.deepEqual(styles[0],styles[1]);
+ }
+ await page.locator('#home-return').click();assert(await page.locator('.tile-photo .frame-heart').isVisible());
+ await page.locator('.tile-theme .home-app').click();await page.locator('#theme-photo-frame').selectOption('none');
+ await page.locator('#home-return').click();assert.deepEqual(await noFrameStyle(),['rgba(0, 0, 0, 0)','contain','none']);
+ assert.equal(await page.locator('#home-grid .home-tile').count(),14);
+ assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('#home-grid')).gridTemplateColumns.split(' ').length),4);
+ const homeHeight=await page.locator('#app').evaluate(e=>e.getBoundingClientRect().height);assert(homeHeight<680,'home must fit its content');
+ const dockGap=()=>page.evaluate(()=>document.querySelector('#home-dock-apps').getBoundingClientRect().top-document.querySelector('#home-grid').getBoundingClientRect().bottom);
+ assert((await dockGap())>=0&&(await dockGap())<30,'dock must follow the last grid row');
+ for(const id of ['work','calendar','translator','clip','dday','theme','settings','memo','todo','timer','calc','shortcuts','lunch']){
+  await page.locator('.tile-'+id+' .home-app').click(); assert(await page.locator('#screen-'+id).isVisible());
+  if(id==='translator'){
+   assert.equal(await page.locator('#app').evaluate(e=>e.getBoundingClientRect().height),680);
+   await page.locator('#tr-input').fill('오늘 3시까지 50만원 입금 확인해줘');
+   await page.locator('#tr-run').click();
+   assert.match(await page.locator('#tr-results').innerText(),/오늘 3시까지 50만원 입금 확인/);
+  }
+  if(id==='clip') assert(await page.getByText('기존 복붙').isVisible());
+  if(id==='memo') await page.locator('#memo-text').fill('persist me');
+  if(id==='todo'){await page.locator('#todo-text').fill('weekly report');await page.locator('#todo-form button').click();await page.locator('#todo-list input').check();}
+  if(id==='timer'){await page.locator('#timer-minutes').fill('1');await page.locator('#timer-minutes').dispatchEvent('change');await page.locator('#timer-start').click();assert.equal(await page.locator('#timer-start').textContent(),'일시정지');}
+  if(id==='calc'){for(const k of ['7','×','8','='])await page.locator('#calc-keys button').filter({hasText:new RegExp('^'+k.replace(/[.*+?^$${}()|[\]\\]/g,'\\$&')+'$')}).click();assert.equal(await page.locator('#calc-display').textContent(),'56');}
+  await page.locator('#home-return').click();
+ }
+ // Add, pin and execute a personal link without leaving the testing context.
+ await page.locator('.tile-shortcuts .home-app').click();await page.locator('#shortcut-name').fill('회의 노션');await page.locator('#shortcut-url').fill('https://example.com/notes');await page.locator('#shortcut-save').click();
+ await page.getByRole('button',{name:'회의 노션 홈에 추가',exact:true}).click();const linkId=await page.evaluate(()=>DESK.store.get().tools.shortcuts.find(x=>x.name==='회의 노션').id);
+ await page.locator('#home-return').click();await page.locator('.tile-'+linkId+' .home-app').waitFor();
+ await page.evaluate(()=>window.open=(url,target,features)=>{window.__opened={url,target,features};});
+ await page.locator('.tile-'+linkId+' .home-app').click();assert.deepEqual(await page.evaluate(()=>window.__opened),{url:'https://example.com/notes',target:'_blank',features:'noopener,noreferrer'});
+ await page.locator('.tile-lunch .home-app').click();await page.locator('#lunch-menu').fill('파스타');await page.locator('#lunch-add').click();await page.locator('#lunch-spin').click();
+ await page.waitForTimeout(300);
+ assert(await page.evaluate(()=>{const wheel=document.querySelector('#lunch-wheel'),w=new DOMMatrix(getComputedStyle(wheel).transform);return [...wheel.children].every(l=>{const m=w.multiply(new DOMMatrix(getComputedStyle(l).transform));return Math.abs(Math.atan2(m.b,m.a))<.15;});}),'wheel text remains upright while spinning');
+ await page.waitForFunction(()=>!!DESK.store.get().tools.lunch.last);const result=await page.locator('#lunch-result').innerText();assert(await page.evaluate(result=>DESK.store.get().tools.lunch.menus.includes(result),result));
+ await page.locator('#home-return').click();
+ // Simulate a blocked CDN: automatic mode must use the local colour fallback.
+ const fallback=await page.evaluate(async()=>{
+  const c=document.createElement('canvas');c.width=160;c.height=160;const x=c.getContext('2d');
+  x.fillStyle='#f9c71c';x.fillRect(0,0,160,160);x.fillStyle='#e90083';x.fillRect(56,40,48,80);
+  let method;const blob=await new Promise(r=>c.toBlob(r));
+  const out=await DESK.cutout.run(blob,{engine:'auto',strength:'hard',onResult:v=>method=v});
+  const img=await createImageBitmap(out);x.clearRect(0,0,160,160);x.drawImage(img,0,0);img.close();
+  return {method,corner:x.getImageData(4,4,1,1).data[3],center:x.getImageData(80,80,1,1).data[3]};
+ });
+ assert.equal(fallback.method,'color');assert(fallback.corner<20);assert(fallback.center>220);
+ await page.locator('#home-edit').click();await page.locator('#home-frame').selectOption('flower');await page.locator('#home-icon-set').selectOption('ink');
+ const calendarPos=await page.evaluate(()=>DESK.store.layoutPlan(DESK.store.get().home).calendar);
+ await page.locator('.tile-memo').dragTo(page.locator('.tile-calendar'));assert.deepEqual(await page.evaluate(()=>DESK.store.get().home.positions.memo),{col:calendarPos.col,row:calendarPos.row});
+ await page.locator('#home-layout-target').selectOption('photo');await page.locator('#home-layout-size').selectOption('wide');assert.equal(await page.locator('.tile-photo').evaluate(el=>el.style.gridColumn),'1 / span 4');
+ await page.locator('#home-layout-size').selectOption('square');
+ await page.locator('#home-layout-target').selectOption('calendar');await page.locator('#home-layout-dock').click();assert.equal(await page.locator('#home-dock-apps [data-id=calendar]').count(),1);assert.equal(await page.locator('#home-grid .tile-calendar').count(),0);
+ await page.locator('#home-layout-dock').click();assert.equal(await page.locator('#home-grid .tile-calendar').count(),1);
+ await page.locator('#home-layout-target').selectOption('memo');await page.locator('#home-layout-size').selectOption('1.15');
+ await page.locator('#home-grid .home-slot').last().click();const memoPos=await page.evaluate(()=>DESK.store.get().home.positions.memo);
+ // Generate a valid image via canvas (avoids relying on external assets).
+ const bytes=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=160;c.height=160;const ctx=c.getContext('2d');ctx.fillStyle='#e8b517';ctx.fillRect(0,0,160,160);ctx.fillStyle='#e90083';ctx.fillRect(56,40,48,80);return c.toDataURL('image/png').split(',')[1];});
+ const file={name:'test.png',mimeType:'image/png',buffer:Buffer.from(bytes,'base64')};
+ const waitId=key=>page.waitForFunction(key=>{const h=JSON.parse(localStorage.getItem('ccojik-desk-v1')).home;return key==='icon'?h.icons.memo:h[key];},key);
+ await page.locator('#home-photo-upload').setInputFiles(file);await waitId('photoId');await page.waitForFunction(()=>document.querySelector('#home-photo-img').src.startsWith('blob:'));
+ await page.locator('#home-wall-upload').setInputFiles(file);await waitId('wallpaperId');await page.waitForFunction(()=>document.querySelector('#screen-home').style.backgroundImage.includes('blob:'));
+ await page.locator('#home-icon-target').selectOption('calendar');
+ assert(await page.locator('#home-icon-auto').isChecked());
+ await page.locator('#home-icon-upload').setInputFiles(file);
+ await page.waitForFunction(()=>DESK.store.get().home.icons.calendar&&document.querySelector('.tile-calendar img'),{},{timeout:60000});
+ const cutResult=await page.evaluate(async()=>{const h=DESK.store.get().home,r=await DESK.db.get(h.icons.calendar),orig=await DESK.db.get(h.iconOriginals.calendar),b=await createImageBitmap(r.blob),c=document.createElement('canvas');c.width=b.width;c.height=b.height;const ctx=c.getContext('2d');ctx.drawImage(b,0,0);b.close();return {width:c.width,height:c.height,corner:ctx.getImageData(0,0,1,1).data[3],center:ctx.getImageData(Math.floor(c.width/2),Math.floor(c.height/2),1,1).data[3],original:!!orig,distinct:h.icons.calendar!==h.iconOriginals.calendar};});
+ assert(cutResult.original&&cutResult.distinct);assert(cutResult.width<160&&cutResult.height<160);assert(cutResult.corner<20&&cutResult.center>220);
+ await page.locator('#home-icon-original').click();await page.waitForFunction(()=>DESK.store.get().home.icons.calendar===DESK.store.get().home.iconOriginals.calendar);
+ await page.locator('#home-icon-cut').click();await page.waitForFunction(()=>DESK.store.get().home.icons.calendar!==DESK.store.get().home.iconOriginals.calendar);
+ await page.locator('#home-icon-reset').click();await page.waitForFunction(()=>!DESK.store.get().home.icons.calendar&&!DESK.store.get().home.iconOriginals.calendar&&!document.querySelector('#home-icon-auto').disabled);
+ const transparentBytes=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=160;c.height=160;const ctx=c.getContext('2d');ctx.fillStyle='#313f99';ctx.fillRect(70,70,20,20);return c.toDataURL('image/png').split(',')[1];});
+ await page.locator('#home-icon-upload').setInputFiles({name:'transparent.png',mimeType:'image/png',buffer:Buffer.from(transparentBytes,'base64')});
+ await page.waitForFunction(()=>DESK.store.get().home.icons.calendar&&!document.querySelector('#home-icon-auto').disabled);
+ const trimmed=await page.evaluate(async()=>{const r=await DESK.db.get(DESK.store.get().home.icons.calendar),b=await createImageBitmap(r.blob);const size=[b.width,b.height];b.close();return size;});
+ assert(trimmed[0]<30&&trimmed[1]<30);
+ await page.locator('#home-icon-reset').click();await page.waitForFunction(()=>!DESK.store.get().home.icons.calendar&&!document.querySelector('#home-icon-auto').disabled);
+ await page.locator('#home-icon-auto').uncheck();
+ await page.locator('#home-icon-target').selectOption('memo');await page.locator('#home-icon-upload').setInputFiles(file);await waitId('icon');await page.waitForSelector('.tile-memo img');
+ const style=()=>page.locator('.tile-memo .home-app-icon').evaluate(el=>{const s=getComputedStyle(el);return [s.backgroundColor,s.borderTopWidth,s.boxShadow,getComputedStyle(el.querySelector('img')).objectFit]});
+ assert.deepEqual(await style(),['rgba(0, 0, 0, 0)','0px','none','contain']);
+ await page.locator('#home-icon-erase').click();await page.waitForSelector('#rt-stage canvas');
+ assert.equal(await page.locator('#rt-tools button[aria-pressed=true]').innerText(),'지우개');
+ const paintAt=async(fx,fy)=>{const c=page.locator('#rt-stage canvas');const box=await c.boundingBox();await page.mouse.click(box.x+box.width*fx,box.y+box.height*fy);};
+ const alphaAt=(x,y)=>page.locator('#rt-stage canvas').evaluate((c,p)=>c.getContext('2d').getImageData(p[0],p[1],1,1).data[3],[x,y]);
+ const slider=page.locator('#rt-size');assert(await slider.isVisible());
+ await slider.fill('10');const narrow=await page.locator('#rt-size-value').innerText();
+ await paintAt(.1,.1);assert.equal(await alphaAt(25,16),255);await page.locator('#rt-undo').click();
+ await slider.fill('100');const wide=await page.locator('#rt-size-value').innerText();
+ assert(parseInt(wide)>parseInt(narrow));await paintAt(.1,.1);assert.equal(await alphaAt(25,16),0);await page.locator('#rt-undo').click();
+ await slider.fill('44');
+ await paintAt(.1,.1);assert.equal(await alphaAt(16,16),0);
+ await page.locator('#rt-undo').click();assert.equal(await alphaAt(16,16),255);
+ await paintAt(.1,.1);await page.locator('#rt-tools').getByRole('button',{name:'복구'}).click();await paintAt(.1,.1);assert.equal(await alphaAt(16,16),255);
+ await page.locator('#rt-tools').getByRole('button',{name:'지우개'}).click();await paintAt(.1,.1);
+ const iconBefore=await page.evaluate(()=>DESK.store.get().home.icons.memo);
+ await page.locator('#rt-apply').click();await page.waitForFunction(old=>DESK.store.get().home.icons.memo!==old,iconBefore);
+ await page.waitForSelector('.tile-memo img');
+ const savedAlpha=await page.evaluate(async()=>{const row=await DESK.db.get(DESK.store.get().home.icons.memo);const b=await createImageBitmap(row.blob),c=document.createElement('canvas');c.width=b.width;c.height=b.height;const ctx=c.getContext('2d');ctx.drawImage(b,0,0);b.close();return ctx.getImageData(16,16,1,1).data[3]});assert.equal(savedAlpha,0);
+ await page.locator('#home-edit-done').click();await page.locator('#fold-btn').click();assert(await page.locator('#app').evaluate(e=>e.classList.contains('is-collapsed')));assert(await page.locator('#summary').isVisible());assert(!(await page.locator('#content-panel').isVisible()));await page.locator('#fold-btn').click();
+ await page.reload();await page.waitForSelector('.tile-memo img');assert(await page.locator('.tile-'+linkId).count());assert.equal(await page.evaluate(()=>DESK.store.get().tools.lunch.last),result);
+ await page.locator('.tile-lunch .home-app').click();assert.equal(await page.locator('#lunch-result').innerText(),result);assert(await page.evaluate(()=>{const x=DESK.store.get().tools.lunch,angle=parseFloat(document.querySelector('#lunch-wheel').style.transform.slice(7));const index=Math.floor(((360-angle%360)%360)/(360/x.menus.length));return x.menus[index]===x.last;}));await page.locator('#home-return').click();assert(await page.locator('.tile-photo .frame-flower').isVisible());assert.deepEqual(await page.evaluate(()=>DESK.store.get().home.positions.memo),memoPos);assert.equal(await page.evaluate(()=>DESK.store.get().home.iconScales.memo),1.15);
+ await page.locator('.tile-memo .home-app').click();assert.equal(await page.locator('#memo-text').inputValue(),'persist me');await page.locator('#home-return').click();
+ await page.locator('.tile-todo .home-app').click();assert(await page.locator('#todo-list input').isChecked());await page.locator('#home-return').click();
+ await page.locator('#home-edit').click();await page.locator('.tile-memo .tile-icon-reset').click();await page.waitForFunction(()=>!DESK.store.get().home.icons.memo);await page.waitForFunction(()=>!document.querySelector('.tile-memo img'));assert(!(await page.locator('.tile-memo .home-app-icon').evaluate(e=>e.classList.contains('is-custom'))));
+ await page.locator('#home-edit-done').click();
+ await page.locator('.tile-theme .home-app').click();
+ await page.locator('#theme-wallpaper-section summary').click();
+ await page.locator('#theme-wall-reset').click();
+ await page.waitForFunction(()=>!DESK.store.get().home.wallpaperId&&!document.querySelector('#screen-home').style.backgroundImage);
+ await page.locator('#theme-wall-upload').setInputFiles(file);
+ await waitId('wallpaperId');await page.waitForFunction(()=>document.querySelector('#theme-wallpaper-preview').style.backgroundImage.includes('blob:'));
+ assert.equal(await page.locator('#theme-wallpaper-preview').evaluate(e=>e.style.backgroundImage),await page.locator('#screen-home').evaluate(e=>e.style.backgroundImage));
+ await page.locator('#theme-wall-fit').selectOption('contain');await page.locator('#theme-wall-veil').fill('25');
+ assert.equal(await page.locator('#screen-home').evaluate(e=>e.style.backgroundSize),'cover, contain');
+ assert.equal(await page.locator('#theme-wall-veil-value').innerText(),'25%');
+ await page.locator('#theme-wallpaper-section summary').click();
+ await page.locator('#char-upload').setInputFiles(file);await page.waitForSelector('#cut-manual');await page.locator('#cut-manual').click();await page.waitForSelector('#rt-stage canvas');await paintAt(.1,.1);await page.locator('#rt-apply').click();await page.waitForSelector('#cut-edit');
+ assert.equal(await page.locator('#cut-manual').innerText(),'남은 배경 지우기');await page.locator('#cut-manual').click();await page.waitForSelector('#rt-stage canvas');assert.equal(await alphaAt(16,16),0);await page.locator('#rt-cancel').click();
+ await page.waitForFunction(()=>document.querySelector('#summary .char-layer.is-on .char-base')?.src.startsWith('blob:'));
+ // The two photo settings must never update each other, even after a reset or reload.
+ assert(await page.locator('#theme-home-photo-section').isVisible());
+ assert(await page.locator('#theme-fold-photo-section').isVisible());
+ const previousFold=await page.evaluate(()=>DESK.favorites.activeImageId(DESK.favorites.active()));
+ await page.locator('#theme-photo-reset').click();
+ await page.waitForFunction(()=>!DESK.store.get().home.photoId && document.querySelector('#home-photo-img').getAttribute('src').endsWith('default-idle.webp')&&!document.querySelector('#home-icon-auto').disabled);
+ assert.equal(await page.evaluate(()=>DESK.favorites.activeImageId(DESK.favorites.active())),previousFold);
+ await page.locator('#theme-photo-copy').click();await waitId('photoId');
+ await page.waitForFunction(()=>document.querySelector('#theme-preview-img').src.startsWith('blob:'));
+ const copied=await page.evaluate(()=>DESK.store.get().home.photoId);assert.notEqual(copied,previousFold);
+ const copiedSrc=await page.locator('#theme-preview-img').getAttribute('src');
+ await page.locator('#theme-photo-upload').setInputFiles(file);
+ await page.waitForFunction(id=>DESK.store.get().home.photoId!==id,copied);
+ await page.waitForFunction(src=>document.querySelector('#theme-preview-img').src.startsWith('blob:')&&document.querySelector('#theme-preview-img').getAttribute('src')!==src&&!document.querySelector('#home-icon-auto').disabled,copiedSrc);
+ const homeId=await page.evaluate(()=>DESK.store.get().home.photoId);
+ const homeSrc=await page.locator('#theme-preview-img').getAttribute('src');
+ assert.equal(await page.evaluate(()=>DESK.favorites.activeImageId(DESK.favorites.active())),previousFold);
+ const oldFoldSrc=await page.locator('#summary .char-layer.is-on .char-base').getAttribute('src');
+ await page.locator('#char-upload').setInputFiles(file);
+ await page.waitForFunction(id=>DESK.favorites.activeImageId(DESK.favorites.active())!==id,previousFold);
+ assert.equal(await page.evaluate(()=>DESK.store.get().home.photoId),homeId);
+ assert.equal(await page.locator('#theme-preview-img').getAttribute('src'),homeSrc);
+ await page.waitForFunction(src=>{const i=document.querySelector('#summary .char-layer.is-on .char-base');return i?.src.startsWith('blob:')&&i.src!==src&&i.complete&&i.naturalWidth>0;},oldFoldSrc);
+ const foldId=await page.evaluate(()=>DESK.favorites.activeImageId(DESK.favorites.active()));
+ const image=await page.locator('#summary .char-layer.is-on .char-base').getAttribute('src');
+ await page.locator('#fold-btn').click();
+ assert(await page.locator('#summary').isVisible());
+ assert.equal(await page.locator('#summary .char-layer.is-on .char-base').getAttribute('src'),image);
+ await page.waitForFunction(()=>{const i=document.querySelector('#summary .char-layer.is-on .char-base');return i?.complete&&i.naturalWidth>0;});
+ await page.locator('#fold-btn').click();
+
+ await page.getByText('위젯 스타일',{exact:true}).click();await page.getByRole('button',{name:'Retro 98 테마'}).click();assert.equal(await page.locator('html').getAttribute('data-theme'),'retro98');await page.locator('#home-return').click();
+ await page.locator('#home-edit').click();await page.locator('#home-layout-target').selectOption('memo');await page.locator('#home-layout-dock').click();await page.locator('#home-edit').click();
+ await page.reload();await page.waitForSelector('#home-dock-apps [data-id=memo]');assert.equal(await page.evaluate(()=>DESK.store.get().home.photoId),homeId);assert.equal(await page.evaluate(()=>DESK.favorites.activeImageId(DESK.favorites.active())),foldId);await page.locator('#home-dock-apps [data-id=memo]').click();assert.equal(await page.locator('#memo-text').inputValue(),'persist me');await page.locator('#home-return').click();
+ assert.deepEqual(errors,[]);console.log('PASS: launcher, 11 app routes, v8 migration, memo/todo/timer/calc, free positions, widget sizes, icon sizes, dock persistence, 3 IndexedDB uploads, brush erase/restore/undo/save, custom icon transparency/default restoration, reload, fold, retro theme; no page errors');await browser.close();server.close();
+})().catch(e=>{console.error(e);process.exit(1)});
