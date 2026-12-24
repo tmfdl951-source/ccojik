@@ -168,13 +168,11 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  await page.locator('#theme-photo-reset').click();
  await page.waitForFunction(()=>!DESK.store.get().home.photoId && document.querySelector('#home-photo-img').getAttribute('src').endsWith('default-idle.webp')&&!document.querySelector('#home-icon-auto').disabled);
  assert.equal(await page.evaluate(()=>DESK.favorites.activeImageId(DESK.favorites.active())),previousFold);
- await page.locator('#theme-photo-copy').click();await waitId('photoId');
- await page.waitForFunction(()=>document.querySelector('#theme-preview-img').src.startsWith('blob:'));
- const copied=await page.evaluate(()=>DESK.store.get().home.photoId);assert.notEqual(copied,previousFold);
- const copiedSrc=await page.locator('#theme-preview-img').getAttribute('src');
+ // v1.1.3 intentionally hides the copy action; direct home upload is the supported path.
+ assert(!(await page.locator('#theme-photo-copy').isVisible()));
  await page.locator('#theme-photo-upload').setInputFiles(file);
- await page.waitForFunction(id=>DESK.store.get().home.photoId!==id,copied);
- await page.waitForFunction(src=>document.querySelector('#theme-preview-img').src.startsWith('blob:')&&document.querySelector('#theme-preview-img').getAttribute('src')!==src&&!document.querySelector('#home-icon-auto').disabled,copiedSrc);
+ await waitId('photoId');
+ await page.waitForFunction(()=>document.querySelector('#theme-preview-img').src.startsWith('blob:')&&!document.querySelector('#home-icon-auto').disabled);
  const homeId=await page.evaluate(()=>DESK.store.get().home.photoId);
  const homeSrc=await page.locator('#theme-preview-img').getAttribute('src');
  assert.equal(await page.evaluate(()=>DESK.favorites.activeImageId(DESK.favorites.active())),previousFold);
