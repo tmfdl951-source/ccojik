@@ -1,8 +1,8 @@
-@font-face { font-family:"KGE-Hyunok"; src:url("assets/fonts/hyeonok.woff2") format("woff2"); font-display:swap; }
-@font-face { font-family:"KGE-ModuBold"; src:url("assets/fonts/modu-bold.woff2") format("woff2"); font-display:swap; }
-@font-face { font-family:"KGE-ModuLight"; src:url("assets/fonts/modu-light.woff2") format("woff2"); font-display:swap; }
-@font-face { font-family:"KGE-Saeum"; src:url("assets/fonts/saeum.woff2") format("woff2"); font-display:swap; }
-@font-face { font-family:"KGE-Tteunteun"; src:url("assets/fonts/tteunteun.woff2") format("woff2"); font-display:swap; }
+@font-face { font-family:"KGE-Hyunok"; src:url("assets/fonts/hyeonok.ttf") format("truetype"), url("assets/fonts/hyeonok.otf") format("opentype"); font-display:swap; }
+@font-face { font-family:"KGE-ModuBold"; src:url("assets/fonts/modu-bold.ttf") format("truetype"), url("assets/fonts/modu-bold.otf") format("opentype"); font-display:swap; }
+@font-face { font-family:"KGE-ModuLight"; src:url("assets/fonts/modu-light.ttf") format("truetype"), url("assets/fonts/modu-light.otf") format("opentype"); font-display:swap; }
+@font-face { font-family:"KGE-Saeum"; src:url("assets/fonts/saeum.ttf") format("truetype"), url("assets/fonts/saeum.otf") format("opentype"); font-display:swap; }
+@font-face { font-family:"KGE-Tteunteun"; src:url("assets/fonts/tteunteun.ttf") format("truetype"), url("assets/fonts/tteunteun.otf") format("opentype"); font-display:swap; }
 :root { --desk-font: "KGE-Hyunok", "Malgun Gothic", sans-serif; }
 /* =========================================================
    꼬직 DESK — 디자인 토큰
