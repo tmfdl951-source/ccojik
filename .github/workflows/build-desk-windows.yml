@@ -130,7 +130,7 @@ jobs:
             if ($draft -ne 'true') { throw 'Release already published; refusing to overwrite it' }
             gh release upload $tag @files --repo $env:GITHUB_REPOSITORY --clobber
           } else {
-            gh release create $tag @files --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title "꼬직 DESK $version" --notes "접기 모드 개선: Windows 투명 배경, 캐릭터와 말풍선만 표시, 클릭으로 펼치기 및 캐릭터 드래그 이동. 기존 꾸미기와 업무 데이터 유지. 자동 업데이트는 설치형 Setup EXE에서 지원합니다."
+            gh release create $tag @files --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title "꼬직 DESK $version" --notes "꼬직 DESK 전용 캐릭터 아이콘 적용: Windows 작업표시줄, 설치 파일, 시작 메뉴 및 바탕화면 바로가기. 기존 투명 접기 모드와 사용자 데이터 유지. 자동 업데이트는 설치형 Setup EXE에서 지원합니다."
           }
           if ($LASTEXITCODE -ne 0) { throw 'Release assets upload failed' }
           gh release edit $tag --repo $env:GITHUB_REPOSITORY --draft=false --latest

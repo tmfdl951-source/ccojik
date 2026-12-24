@@ -10,6 +10,9 @@ const FULL_DEFAULT = { width: 400, height: 720 };
 const COLLAPSED = { width: 270, height: 285 };
 const LOCAL_HOST = '127.0.0.1';
 const LOCAL_PORT = 43119;
+const APP_ID = 'com.ccojik.desk';
+const iconPath = () => app.isPackaged ? path.join(process.resourcesPath, 'branding', 'icon.ico') : path.join(__dirname, 'assets', 'icon.ico');
+if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
 
 let win = null;
 let fullBounds = null;
@@ -257,6 +260,7 @@ function createWindow() {
   win = new BrowserWindow({
     width: FULL_DEFAULT.width,
     height: FULL_DEFAULT.height,
+    icon: iconPath(),
     minWidth: 320,
     minHeight: 600,
     maxWidth: 700,
@@ -277,6 +281,7 @@ function createWindow() {
     },
   });
 
+  if (process.platform === 'win32' && app.isPackaged) win.setAppDetails({appId:APP_ID,appIconPath:process.execPath,appIconIndex:0});
   win.loadURL(localUrl());
 
   win.once('ready-to-show', () => {

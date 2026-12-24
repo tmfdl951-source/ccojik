@@ -7,6 +7,18 @@ const path=require('node:path');
  const electron=await _electron.launch({executablePath:packaged||require('electron'),args:packaged?[]:[path.resolve(__dirname,'..')]});
  try {
   const page=await electron.firstWindow();
+  // Check the actual packaged EXE icon using the Windows shell, rather than just a filename.
+  if(packaged){
+    const info=await electron.evaluate(async({app,nativeImage})=>{
+      const icon=nativeImage.createFromPath(process.resourcesPath+'/branding/icon.ico');
+      const shellIcon=await app.getFileIcon(app.getPath('exe'),{size:'normal'});
+      const bitmap=shellIcon.toBitmap();let light=0,dark=0,visible=0;
+      for(let i=0;i<bitmap.length;i+=4){const [b,g,r,a]=bitmap.subarray(i,i+4);if(a<128)continue;visible++;if(r>210&&g>210&&b>200)light++;if(r<100&&g<100&&b<100)dark++;}
+      return {hasAsset:!icon.isEmpty(),hasShellIcon:!shellIcon.isEmpty(),light:light/visible,dark:dark/visible};
+    });
+    assert(info.hasAsset&&info.hasShellIcon,'custom application icon must be bundled and registered');
+    assert(info.light>.25&&info.dark>.04,'Windows executable icon must contain the ivory background and dark character lines');
+  }
   await page.waitForSelector('#home-grid .home-tile');
   if(await page.locator('#onb').isVisible()) await page.locator('#onb-form button[type="submit"]').click();
   await page.waitForFunction(()=>[...document.querySelectorAll('.home-app-icon.is-custom img')].length===12 && [...document.querySelectorAll('.home-app-icon.is-custom img')].every(x=>x.complete&&x.naturalWidth>0) && document.querySelector('#screen-home').style.backgroundImage.includes('blob:'));
