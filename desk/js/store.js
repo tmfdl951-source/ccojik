@@ -4,7 +4,7 @@
 
   const KEY = 'ccojik-desk-v1';
 
-  const SCHEMA_VERSION = 11;
+  const SCHEMA_VERSION = 12;
 
   // 기본 캐릭터도 최애 프로필 하나로 다룬다 — 이름/한마디를 똑같이 쓸 수 있게.
   // originalImageId 가 null 이면 시간/월급일에 따라 바뀌는 기본 캐릭터 그림을 쓴다.
@@ -36,8 +36,8 @@
     schemaVersion: SCHEMA_VERSION,
     onboarded: false,
     theme: 'mono',
-    home: { order: ['work','photo','calendar','translator','clip','dday','memo','todo','timer','calc','theme','settings'], dock: ['calendar','memo','settings'], positions: {}, sizes: {}, iconScales: {}, icons: {}, iconOriginals: {}, iconAuto: true, iconSet: 'soft', photoFrame: 'none', photoId: null, wallpaperId: null, background: '#f5f5f3', wallpaperFit: 'cover', wallpaperVeil: 0 },
-    tools: { memo: '', todos: [], timer: { duration: 1500, remaining: 1500, deadline: null } },
+    home: { order: ['work','photo','calendar','translator','clip','dday','memo','todo','timer','calc','theme','settings','shortcuts','lunch'], dock: ['calendar','memo','settings'], positions: {}, sizes: {}, iconScales: {}, icons: {}, iconOriginals: {}, iconAuto: true, iconSet: 'soft', photoFrame: 'none', photoId: null, wallpaperId: null, background: '#f5f5f3', wallpaperFit: 'cover', wallpaperVeil: 0 },
+    tools: { memo: '', todos: [], timer: { duration: 1500, remaining: 1500, deadline: null }, shortcuts: [], lunch: { menus: ['김치찌개','돈까스','비빔밥','제육볶음','국밥','쌀국수','햄버거','샐러드'], last: '' } },
     // taxMode 는 입력한 월급이 세전인지 세후인지를 기록한다 (금액 자체는 그대로 쓴다)
     salary: { monthly: 3000000, workDays: 21, payday: 25, taxMode: 'gross' },
     work: { start: '09:00', end: '18:00', lunchStart: '12:00', lunchEnd: '13:00' },
@@ -123,6 +123,25 @@
   }
 
   // 저장된 값이 일부만 있어도 기본값과 합쳐 쓴다
+  function shortcutUrl(value) {
+    const raw=typeof value==='string'?value.trim():'';
+    if(!raw||raw.length>2048||/\s/.test(raw))return null;
+    try {
+      const url=new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw)?raw:'https://'+raw);
+      return ['http:','https:'].includes(url.protocol)&&url.hostname&&!url.username&&!url.password?url.href:null;
+    } catch (_) {return null;}
+  }
+  function normalizeShortcuts(raw) {
+    const seen=new Set(), result=[];
+    for(const item of Array.isArray(raw)?raw:[]) {
+      if(!item||typeof item.id!=='string'||!/^link-[a-z0-9-]{1,80}$/.test(item.id)||seen.has(item.id))continue;
+      const name=typeof item.name==='string'?item.name.trim().slice(0,30):'',url=shortcutUrl(item.url);
+      if(!name||!url)continue;
+      seen.add(item.id);result.push({id:item.id,name,url,pinned:item.pinned===true});
+      if(result.length>=30)break;
+    }
+    return result;
+  }
   function merge(saved) {
     const base = JSON.parse(JSON.stringify(DEFAULTS));
     if (!saved || typeof saved !== 'object') return base;
@@ -151,16 +170,20 @@
       translator: { ...base.translator, ...(saved.translator || {}) },
       clipboard: Array.isArray(saved.clipboard) ? saved.clipboard : base.clipboard,
     };
+    const t = saved.tools || {};
+    const shortcuts = normalizeShortcuts(t.shortcuts);
+    const allIds = [...base.home.order,...shortcuts.map(x=>x.id)];
+    const pinnedIds = [...base.home.order,...shortcuts.filter(x=>x.pinned).map(x=>x.id)];
     const h = saved.home && typeof saved.home === 'object' ? saved.home : {};
-    const order = Array.isArray(h.order) ? h.order.filter(id => base.home.order.includes(id)) : [];
-    next.home = { ...base.home, ...h, order: [...new Set([...order, ...base.home.order])],
-      icons: Object.fromEntries(Object.entries(h.icons || {}).filter(([id, value]) => base.home.order.includes(id) && typeof value === 'string')) };
+    const order = Array.isArray(h.order) ? h.order.filter(id => pinnedIds.includes(id)) : [];
+    next.home = { ...base.home, ...h, order: [...new Set([...order, ...pinnedIds])],
+      icons: Object.fromEntries(Object.entries(h.icons || {}).filter(([id, value]) => allIds.includes(id) && typeof value === 'string')) };
     next.home.iconOriginals = Object.fromEntries(Object.entries(h.iconOriginals || {}).filter(([id,value]) => next.home.icons[id] && typeof value === 'string'));
     next.home.iconAuto = h.iconAuto !== false;
-    next.home.dock = [...new Set((Array.isArray(h.dock) ? h.dock : base.home.dock).filter(id => base.home.order.includes(id) && !isWidget(id)))].slice(0,4);
-    next.home.positions = Object.fromEntries(Object.entries(h.positions || {}).filter(([id,p]) => base.home.order.includes(id) && p && Number.isInteger(p.col) && p.col>=1 && p.col<=4 && Number.isInteger(p.row) && p.row>=1 && p.row<=30));
+    next.home.dock = [...new Set((Array.isArray(h.dock) ? h.dock : base.home.dock).filter(id => pinnedIds.includes(id) && !isWidget(id)))].slice(0,4);
+    next.home.positions = Object.fromEntries(Object.entries(h.positions || {}).filter(([id,p]) => pinnedIds.includes(id) && p && Number.isInteger(p.col) && p.col>=1 && p.col<=4 && Number.isInteger(p.row) && p.row>=1 && p.row<=30));
     next.home.sizes = Object.fromEntries(Object.entries(h.sizes || {}).filter(([id,v]) => isWidget(id) && Object.hasOwn(WIDGET_SIZES,v)));
-    next.home.iconScales = Object.fromEntries(Object.entries(h.iconScales || {}).filter(([id,v]) => base.home.order.includes(id) && !isWidget(id) && [0.75,1,1.15].includes(v)));
+    next.home.iconScales = Object.fromEntries(Object.entries(h.iconScales || {}).filter(([id,v]) => allIds.includes(id) && !isWidget(id) && [0.75,1,1.15].includes(v)));
 
     if (!['soft','ink','outline'].includes(next.home.iconSet)) next.home.iconSet = 'soft';
     if (!['none','heart','flower','circle','polaroid','photocard'].includes(next.home.photoFrame)) next.home.photoFrame = 'none';
@@ -169,9 +192,9 @@
     if (!Number.isFinite(next.home.wallpaperVeil)) next.home.wallpaperVeil = 0;
     next.home.wallpaperVeil = Math.min(60,Math.max(0,Math.round(next.home.wallpaperVeil)));
     for (const key of ['photoId','wallpaperId']) if (typeof next.home[key] !== 'string') next.home[key] = null;
-    const t = saved.tools || {};
+    const menus = Array.isArray(t.lunch?.menus) ? [...new Set(t.lunch.menus.filter(x=>typeof x==='string').map(x=>x.trim().slice(0,30)).filter(Boolean))].slice(0,24) : base.tools.lunch.menus;
     next.tools = { memo: typeof t.memo === 'string' ? t.memo : '', todos: Array.isArray(t.todos) ? t.todos.filter(x => x && typeof x.id === 'string' && typeof x.text === 'string') : [],
-      timer: { ...base.tools.timer, ...(t.timer || {}) } };
+      timer: { ...base.tools.timer, ...(t.timer || {}) }, shortcuts, lunch: {menus,last:menus.includes(t.lunch?.last)?t.lunch.last:''} };
     const tm = next.tools.timer;
     for (const key of ['duration','remaining']) if (!Number.isFinite(tm[key]) || tm[key] < 0 || tm[key] > 86400) tm[key] = base.tools.timer[key];
     if (!Number.isFinite(tm.deadline)) tm.deadline = null;
@@ -315,6 +338,6 @@
 
   DESK.store = {
     load, save, get, update, reset, makeId, monthKey,
-    DEFAULTS, BASE_ID, blankFavorite, layoutPlan, placeTile, dimensions, isWidget,
+    DEFAULTS, BASE_ID, blankFavorite, layoutPlan, placeTile, dimensions, isWidget, shortcutUrl,
   };
 })(window.DESK);

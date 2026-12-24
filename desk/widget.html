@@ -114,6 +114,29 @@
     <section class="screen" id="screen-timer" hidden><h2 class="tool-heading">집중 타이머</h2><div id="timer-display" class="timer-display" role="timer">25:00</div><label class="field">시간 (분)<input class="input" type="number" id="timer-minutes" min="1" max="1440" value="25"></label><div class="home-edit-row"><button class="btn btn-primary" id="timer-start">시작</button><button class="btn btn-ghost" id="timer-reset">초기화</button></div><p id="timer-status" class="sec-note" role="status"></p></section>
     <section class="screen" id="screen-calc" hidden><h2 class="tool-heading">계산기</h2><output id="calc-display" class="calc-display" aria-live="polite">0</output><div id="calc-keys" class="calc-keys"></div></section>
 
+
+    <section class="screen" id="screen-shortcuts" hidden>
+      <h2 class="tool-heading">바로가기</h2>
+      <form id="shortcut-form" class="shortcut-form">
+        <label class="field">이름<input id="shortcut-name" class="input" maxlength="30" placeholder="예: 우리 회사 노션" required></label>
+        <label class="field">웹 주소<input id="shortcut-url" class="input" maxlength="2048" inputmode="url" placeholder="https://..." required></label>
+        <div class="home-edit-row"><button type="submit" class="btn btn-primary" id="shortcut-save">추가</button><button type="button" id="shortcut-cancel" class="btn btn-ghost" hidden>취소</button></div>
+      </form>
+      <ul id="shortcut-list" class="shortcut-list"></ul>
+      <p class="sec-note">홈에 추가하면 개별 사이트를 앱처럼 실행하고 아이콘도 꾸밀 수 있어요.</p>
+    </section>
+    <section class="screen" id="screen-lunch" hidden>
+      <h2 class="tool-heading">점심룰렛</h2>
+      <div class="lunch-card">
+        <div class="wheel-stage" aria-hidden="true"><div class="wheel-pointer"></div><div id="lunch-wheel" class="lunch-wheel"></div><div class="wheel-hub">?</div></div>
+        <strong id="lunch-result" class="lunch-result" role="status" aria-live="polite">오늘 뭐 먹지?</strong>
+        <button type="button" class="btn btn-primary btn-block" id="lunch-spin">룰렛 돌리기</button>
+      </div>
+      <div class="screen-head lunch-menu-head"><h3 class="screen-title">내 점심 메뉴</h3><button type="button" class="btn btn-ghost btn-sm" id="lunch-reset">기본 메뉴</button></div>
+      <form id="lunch-form" class="home-edit-row"><input id="lunch-menu" class="input" maxlength="30" placeholder="먹고 싶은 메뉴" aria-label="점심 메뉴" required><button type="submit" id="lunch-add" class="btn btn-primary">추가</button></form>
+      <ul id="lunch-list" class="lunch-list"></ul>
+    </section>
+
     <!-- ===== 회사어 ===== -->
     <section class="screen" id="screen-translator" hidden>
       <label class="sr-only" for="tr-input">번역할 문장</label>

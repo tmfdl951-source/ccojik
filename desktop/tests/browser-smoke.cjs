@@ -29,13 +29,13 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  await page.locator('#home-return').click();assert(await page.locator('.tile-photo .frame-heart').isVisible());
  await page.locator('.tile-theme .home-app').click();await page.locator('#theme-photo-frame').selectOption('none');
  await page.locator('#home-return').click();assert.deepEqual(await noFrameStyle(),['rgba(0, 0, 0, 0)','contain','none']);
- assert.equal(await page.locator('#home-grid .home-tile').count(),12);
+ assert.equal(await page.locator('#home-grid .home-tile').count(),14);
  assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('#home-grid')).gridTemplateColumns.split(' ').length),4);
  const homeHeight=await page.locator('#app').evaluate(e=>e.getBoundingClientRect().height);assert(homeHeight<680,'home must fit its content');
  const dockGap=()=>page.evaluate(()=>document.querySelector('#home-dock-apps').getBoundingClientRect().top-document.querySelector('#home-grid').getBoundingClientRect().bottom);
  assert((await dockGap())>=0&&(await dockGap())<30,'dock must follow the last grid row');
  await page.screenshot({path:process.env.DESK_SCREENSHOT||path.join(os.tmpdir(),'desk-home.png')});
- for(const id of ['work','calendar','translator','clip','dday','theme','settings','memo','todo','timer','calc']){
+ for(const id of ['work','calendar','translator','clip','dday','theme','settings','memo','todo','timer','calc','shortcuts','lunch']){
   await page.locator('.tile-'+id+' .home-app').click(); assert(await page.locator('#screen-'+id).isVisible());
   if(id==='translator'){
    assert.equal(await page.locator('#app').evaluate(e=>e.getBoundingClientRect().height),680);
@@ -50,6 +50,14 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
   if(id==='calc'){for(const k of ['7','×','8','='])await page.locator('#calc-keys button').filter({hasText:new RegExp('^'+k.replace(/[.*+?^$${}()|[\]\\]/g,'\\$&')+'$')}).click();assert.equal(await page.locator('#calc-display').textContent(),'56');}
   await page.locator('#home-return').click();
  }
+ // Add, pin and execute a personal link without leaving the testing context.
+ await page.locator('.tile-shortcuts .home-app').click();await page.locator('#shortcut-name').fill('회의 노션');await page.locator('#shortcut-url').fill('https://example.com/notes');await page.locator('#shortcut-save').click();
+ await page.getByRole('button',{name:'회의 노션 홈에 추가',exact:true}).click();const linkId=await page.evaluate(()=>DESK.store.get().tools.shortcuts[0].id);
+ await page.locator('#home-return').click();await page.locator('.tile-'+linkId+' .home-app').waitFor();
+ await page.evaluate(()=>window.open=(url,target,features)=>{window.__opened={url,target,features};});
+ await page.locator('.tile-'+linkId+' .home-app').click();assert.deepEqual(await page.evaluate(()=>window.__opened),{url:'https://example.com/notes',target:'_blank',features:'noopener,noreferrer'});
+ await page.locator('.tile-lunch .home-app').click();await page.locator('#lunch-menu').fill('파스타');await page.locator('#lunch-add').click();await page.locator('#lunch-spin').click();await page.waitForFunction(()=>!!DESK.store.get().tools.lunch.last);const result=await page.locator('#lunch-result').innerText();assert(await page.evaluate(result=>DESK.store.get().tools.lunch.menus.includes(result),result));
+ await page.locator('#home-return').click();
  // Simulate a blocked CDN: automatic mode must use the local colour fallback.
  const fallback=await page.evaluate(async()=>{
   const c=document.createElement('canvas');c.width=160;c.height=160;const x=c.getContext('2d');
@@ -113,7 +121,7 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  await page.waitForSelector('.tile-memo img');
  const savedAlpha=await page.evaluate(async()=>{const row=await DESK.db.get(DESK.store.get().home.icons.memo);const b=await createImageBitmap(row.blob),c=document.createElement('canvas');c.width=b.width;c.height=b.height;const ctx=c.getContext('2d');ctx.drawImage(b,0,0);b.close();return ctx.getImageData(16,16,1,1).data[3]});assert.equal(savedAlpha,0);
  await page.locator('#home-edit-done').click();await page.locator('#fold-btn').click();assert(await page.locator('#app').evaluate(e=>e.classList.contains('is-collapsed')));assert(await page.locator('#summary').isVisible());assert(!(await page.locator('#content-panel').isVisible()));await page.locator('#fold-btn').click();
- await page.reload();await page.waitForSelector('.tile-memo img');assert(await page.locator('.tile-photo .frame-flower').isVisible());assert.deepEqual(await page.evaluate(()=>DESK.store.get().home.positions.memo),memoPos);assert.equal(await page.evaluate(()=>DESK.store.get().home.iconScales.memo),1.15);
+ await page.reload();await page.waitForSelector('.tile-memo img');assert(await page.locator('.tile-'+linkId).count());assert.equal(await page.evaluate(()=>DESK.store.get().tools.lunch.last),result);assert(await page.locator('.tile-photo .frame-flower').isVisible());assert.deepEqual(await page.evaluate(()=>DESK.store.get().home.positions.memo),memoPos);assert.equal(await page.evaluate(()=>DESK.store.get().home.iconScales.memo),1.15);
  await page.locator('.tile-memo .home-app').click();assert.equal(await page.locator('#memo-text').inputValue(),'persist me');await page.locator('#home-return').click();
  await page.locator('.tile-todo .home-app').click();assert(await page.locator('#todo-list input').isChecked());await page.locator('#home-return').click();
  await page.locator('#home-edit').click();await page.locator('.tile-memo .tile-icon-reset').click();await page.waitForFunction(()=>!DESK.store.get().home.icons.memo);await page.waitForFunction(()=>!document.querySelector('.tile-memo img'));assert(!(await page.locator('.tile-memo .home-app-icon').evaluate(e=>e.classList.contains('is-custom'))));

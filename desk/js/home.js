@@ -6,7 +6,7 @@
     work: ['근무 현황','◷'], photo: ['최애 사진','♡'], calendar: ['캘린더','▦'],
     translator: ['회사어','✉'], clip: ['복붙','▤'], dday: ['D-Day','♡'],
     memo: ['메모장','≡'], todo: ['할 일','✓'], timer: ['타이머','◴'],
-    calc: ['계산기','±'], theme: ['꾸미기','✿'], settings: ['설정','⚙']
+    calc: ['계산기','±'], theme: ['꾸미기','✿'], settings: ['설정','⚙'], shortcuts: ['바로가기','↗'], lunch: ['점심룰렛','◉']
   };
   const state = () => DESK.store.get().home;
   const tools = () => DESK.store.get().tools;
@@ -16,6 +16,22 @@
   const fallback = 'assets/characters/web/2x/default-idle.webp';
   function btn(text, action, cls = '') {
     const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', action); return b;
+  }
+  function shortcut(id) { return tools().shortcuts.find(x=>x.id===id); }
+  function appInfo(id) { return apps[id] || [shortcut(id)?.name || '바로가기','↗']; }
+  function openLink(item) {
+    const url=DESK.store.shortcutUrl(item?.url);
+    if(!url){toast('올바른 웹 주소를 입력해 주세요');return;}
+    window.open(url,'_blank','noopener,noreferrer');
+  }
+  function launch(id) { const item=shortcut(id);if(item)openLink(item);else navigate(id==='photo'?'theme':id); }
+  function syncAppSelects() {
+    if(!state().order.includes(selected))selected='work';
+    for(const [selector,ids] of [['#home-layout-target',state().order],['#home-icon-target',state().order.filter(id=>!isWidget(id))]]) {
+      const control=$(selector),previous=control.value;control.replaceChildren();
+      for(const id of ids){const option=el('option','',appInfo(id)[0]);option.value=id;control.append(option);}
+      if(ids.includes(previous))control.value=previous;
+    }
   }
   let selected='work';
   const {layoutPlan,placeTile,dimensions,isWidget}=DESK.store;
@@ -93,13 +109,14 @@
   }
   function render() {
     const h = state(), grid = $('#home-grid');
+    syncAppSelects();
     grid.dataset.icons = h.iconSet;
     grid.classList.toggle('editing', editing);
     grid.replaceChildren();
     const plan=layoutPlan(h);
     h.order.filter(id=>!h.dock.includes(id)).forEach(id => {
       const p=plan[id]; if(!p)return;
-      const [name, glyph] = apps[id];
+      const [name, glyph] = appInfo(id);
       const tile = el('div', 'home-tile tile-' + id);
       tile.dataset.id = id;
       tile.style.gridColumn=p.col+' / span '+p.w;tile.style.gridRow=p.row+' / span '+p.h;
@@ -108,7 +125,7 @@
       if (id === 'work' || id === 'photo') tile.classList.add('tile-widget');
       const b = btn('', () => {
         if (editing) { selectTile(id); return; }
-        navigate(id === 'photo' ? 'theme' : id);
+        launch(id);
       }, 'home-app');
       b.setAttribute('aria-label', name);
       if (id === 'work') {
@@ -150,7 +167,7 @@
     }
     const dock=$('#home-dock-apps');dock.dataset.icons=h.iconSet;dock.classList.toggle('editing',editing);dock.replaceChildren();
     h.dock.forEach((id,index)=>{
-      const [name,glyph]=apps[id],b=btn('',()=>editing?selectTile(id):navigate(id),'dock-app');
+      const [name,glyph]=appInfo(id),b=btn('',()=>editing?selectTile(id):launch(id),'dock-app');
       b.dataset.id=id;b.setAttribute('aria-label',name);b.title=name;b.style.setProperty('--icon-scale',h.iconScales[id]||1);
       const icon=el('span','home-app-icon'),url=urls.get(h.icons[id]);
       if(url){icon.classList.add('is-custom');const img=el('img');img.src=url;img.alt='';img.draggable=false;icon.append(img);}else icon.textContent=glyph;
@@ -258,7 +275,7 @@
         const row=await DESK.db.put(processed,{type:'home-image',name:'자동 배경 제거 아이콘',sourceImageId:originalId});
         resultId=row.id;created.push(row.id);
       }
-      if(state()!==before){await dropUnused(created);return;}
+      if(state()!==before||(!apps[id]&&!shortcut(id))){await dropUnused(created);return;}
       update(h=>{h.icons[id]=resultId;h.iconOriginals[id]=originalId;});
       await dropUnused([old,oldOriginal]);await refresh();
       const message=failed?'자동 분리가 어려워 원본을 저장했어요. 직접 지우기를 사용해 주세요.':processed?'배경 제거 · 투명 여백 정리 완료':'원본 아이콘 저장 완료';
@@ -330,6 +347,82 @@
     }
     if (!list.children.length) list.append(el('li','sec-note','아직 할 일이 없어요.'));
   }
+  let editingLink=null;
+  function resetLinkForm() {
+    editingLink=null;$('#shortcut-form').reset();setText($('#shortcut-save'),'추가');$('#shortcut-cancel').hidden=true;
+  }
+  function renderShortcuts() {
+    const list=$('#shortcut-list');list.replaceChildren();
+    for(const item of tools().shortcuts) {
+      const row=el('li','shortcut-row'), info=el('div','shortcut-info');
+      const title=btn(item.name,()=>openLink(item),'shortcut-open');title.title=item.url;
+      info.append(title,el('span','shortcut-url',item.url));
+      const actions=el('div','shortcut-actions');
+      const pin=btn(item.pinned?'홈에서 빼기':'홈에 추가',()=>{
+        update((h,t)=>{const link=t.shortcuts.find(x=>x.id===item.id);if(!link)return;link.pinned=!link.pinned;
+          if(link.pinned)h.order.push(link.id);else {h.order=h.order.filter(x=>x!==link.id);h.dock=h.dock.filter(x=>x!==link.id);delete h.positions[link.id];}});
+        renderShortcuts();render();toast(item.pinned?'홈에 추가했어요':'홈에서 뺐어요');
+      },'btn btn-ghost btn-sm');pin.setAttribute('aria-label',item.name+' '+pin.textContent);
+      const editBtn=btn('수정',()=>{editingLink=item.id;$('#shortcut-name').value=item.name;$('#shortcut-url').value=item.url;setText($('#shortcut-save'),'저장');$('#shortcut-cancel').hidden=false;$('#shortcut-name').focus();},'btn btn-ghost btn-sm');
+      const del=btn('삭제',async()=>{if(!confirm(item.name+' 바로가기를 삭제할까요?'))return;const h=state(),old=[h.icons[item.id],h.iconOriginals[item.id]];
+        update((home,t)=>{t.shortcuts=t.shortcuts.filter(x=>x.id!==item.id);home.order=home.order.filter(x=>x!==item.id);home.dock=home.dock.filter(x=>x!==item.id);delete home.positions[item.id];delete home.icons[item.id];delete home.iconOriginals[item.id];delete home.iconScales[item.id];});
+        if(editingLink===item.id)resetLinkForm();renderShortcuts();await dropUnused(old);refresh();
+      },'btn btn-ghost btn-sm');
+      actions.append(pin,editBtn,del);row.append(info,actions);list.append(row);
+    }
+    if(!list.children.length)list.append(el('li','sec-note','자주 사용하는 사이트를 추가해 보세요.'));
+  }
+  const wheelColors=['#e9bdbf','#f2d7ad','#d8dec0','#b9d8d0','#bfcde6','#d5c2df','#ebc9bc','#d6d5d2'];
+  let rotation=0,spinTimer=null;
+  function renderLunch() {
+    const {menus,last}=tools().lunch,wheel=$('#lunch-wheel'),list=$('#lunch-list');
+    wheel.replaceChildren();wheel.style.transform='rotate('+rotation+'deg)';
+    const n=menus.length, step=360/Math.max(1,n);wheel.dataset.many=String(n>12);
+    wheel.style.background=n?'conic-gradient('+menus.map((x,i)=>wheelColors[i%wheelColors.length]+' '+(i*step)+'deg '+((i+1)*step)+'deg').join(',')+')':'#e5e5e2';
+    menus.forEach((name,i)=>{
+      const label=el('span','wheel-label',name.length>8?name.slice(0,7)+'…':name);
+      label.style.transform='translate(-50%,-50%) rotate('+((i+.5)*step)+'deg) translateY(-83px) rotate('+(-(i+.5)*step)+'deg)';
+      label.title=name;wheel.append(label);
+    });
+    setText($('#lunch-result'),last||'오늘 뭐 먹지?');
+    $('#lunch-spin').disabled=!n||spinTimer!==null;
+    $('#lunch-add').disabled=n>=24||spinTimer!==null;
+    $('#lunch-reset').disabled=spinTimer!==null;
+    list.replaceChildren();
+    for(const name of menus){const row=el('li','lunch-item');row.append(el('span','',name));
+      const del=btn('×',()=>{update((h,t)=>{t.lunch.menus=t.lunch.menus.filter(x=>x!==name);if(t.lunch.last===name)t.lunch.last='';});rotation=0;renderLunch();},'lunch-delete');
+      del.setAttribute('aria-label',name+' 삭제');del.disabled=spinTimer!==null;row.append(del);list.append(row);}
+    if(!n)list.append(el('li','sec-note','메뉴를 추가해 주세요.'));
+  }
+  function spinLunch() {
+    const menus=[...tools().lunch.menus];if(!menus.length||spinTimer!==null)return;
+    const index=Math.floor(Math.random()*menus.length),step=360/menus.length;
+    const target=(360-(index+.5)*step)%360;
+    rotation+=1440+((target-rotation%360+360)%360);
+    const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    spinTimer=setTimeout(()=>{
+      spinTimer=null;
+      update((h,t)=>{if(t.lunch.menus.includes(menus[index]))t.lunch.last=menus[index];});
+      renderLunch();
+    },reduced?30:1250);
+    renderLunch();setText($('#lunch-result'),'고르는 중…');
+  }
+  function initExtraApps() {
+    $('#shortcut-form').onsubmit=e=>{e.preventDefault();const name=$('#shortcut-name').value.trim(),url=DESK.store.shortcutUrl($('#shortcut-url').value);
+      if(!name||!url){toast('이름과 올바른 http(s) 주소를 입력해 주세요');return;}
+      if(!editingLink&&tools().shortcuts.length>=30){toast('바로가기는 30개까지 등록할 수 있어요');return;}
+      update((h,t)=>{const item=t.shortcuts.find(x=>x.id===editingLink);if(item){item.name=name;item.url=url;}else t.shortcuts.push({id:'link-'+DESK.store.makeId(),name,url,pinned:false});});
+      resetLinkForm();renderShortcuts();render();toast('바로가기를 저장했어요');
+    };
+    $('#shortcut-cancel').onclick=resetLinkForm;
+    $('#lunch-form').onsubmit=e=>{e.preventDefault();if(spinTimer!==null)return;const input=$('#lunch-menu'),name=input.value.trim();if(!name)return;
+      if(tools().lunch.menus.includes(name)){toast('이미 등록된 메뉴예요');return;}
+      if(tools().lunch.menus.length>=24){toast('메뉴는 24개까지 등록할 수 있어요');return;}
+      update((h,t)=>t.lunch.menus.push(name));input.value='';rotation=0;renderLunch();
+    };
+    $('#lunch-reset').onclick=()=>{if(spinTimer!==null||!confirm('기본 메뉴 목록으로 되돌릴까요?'))return;update((h,t)=>t.lunch={menus:[...DESK.store.DEFAULTS.tools.lunch.menus],last:''});rotation=0;renderLunch();};
+    $('#lunch-spin').onclick=spinLunch;
+  }
   function seconds(t) { return t.deadline ? Math.max(0,Math.ceil((t.deadline-Date.now())/1000)) : t.remaining; }
   function timerTick() {
     let t = tools().timer, left = seconds(t);
@@ -372,10 +465,13 @@
     if (name==='home') render();
     if (name==='memo') $('#memo-text').value=tools().memo;
     if (name==='todo') renderTodos();
+    if (name==='shortcuts') renderShortcuts();
+    if (name==='lunch') renderLunch();
     if (name==='timer') { $('#timer-minutes').value=tools().timer.duration/60; timerTick(); }
   }
   function init(show) {
     navigate=show;
+    initExtraApps();
     $('#home-edit').onclick=()=>edit(!editing);
     $('#home-theme').onchange=e=>{DESK.store.update(s=>s.theme=e.target.value);document.documentElement.dataset.theme=e.target.value;};
     $('#home-edit-done').onclick=()=>edit(false);
@@ -390,8 +486,7 @@
     $('#theme-wall-veil').oninput=e=>{update(h=>h.wallpaperVeil=Number(e.target.value));syncWallpaper();};
     $('#theme-wall-upload').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)replaceImage('wallpaperId',f);};
     $('#theme-wall-reset').onclick=()=>replaceImage('wallpaperId',null,true);
-    $('#home-order-reset').onclick=()=>{update(h=>{h.order=[...DESK.store.DEFAULTS.home.order];h.dock=[...DESK.store.DEFAULTS.home.dock];h.positions={};h.sizes={};h.iconScales={};});render();};
-    for(const [id,[name]] of Object.entries(apps)){const option=el('option','',name);option.value=id;$('#home-layout-target').append(option);}
+    $('#home-order-reset').onclick=()=>{update(h=>{h.order=[...DESK.store.DEFAULTS.home.order,...tools().shortcuts.filter(x=>x.pinned).map(x=>x.id)];h.dock=[...DESK.store.DEFAULTS.home.dock];h.positions={};h.sizes={};h.iconScales={};});render();};
     $('#home-layout-target').onchange=e=>selectTile(e.target.value);
     $('#home-layout-size').onchange=e=>{
       const value=e.target.value;
@@ -402,7 +497,6 @@
     for(const [dir,dx,dy] of [['left',-1,0],['right',1,0],['up',0,-1],['down',0,1]])$('#home-layout-'+dir).onclick=()=>{
       const h=state(),i=h.dock.indexOf(selected);if(i>=0){if(dx)dockTile(selected,i+dx);return;}const p=layoutPlan(h)[selected];if(p)place(selected,p.col+dx,p.row+dy);
     };
-    for(const id of Object.keys(apps).filter(x=>x!=='work'&&x!=='photo')) { const option=el('option','',apps[id][0]);option.value=id;$('#home-icon-target').append(option); }
     const iconKey=()=> 'icon:'+$('#home-icon-target').value;
     $('#home-icon-target').onchange=syncIconControls;
     $('#home-icon-erase').onclick=eraseIcon;
@@ -421,6 +515,6 @@
     for(const key of ['C','⌫','±','÷','7','8','9','×','4','5','6','−','1','2','3','+','0','.','=']) $('#calc-keys').append(btn(key,()=>calculator(key),'calc-key'));
     refresh();
   }
-  function reset() { editing=false; $('#home-layout-controls').hidden=true; $('#home-editor').hidden=true; $('#home-edit').textContent='편집'; calc='0';acc=null;op=null;fresh=true;setText($('#calc-display'),'0');refresh(); }
+  function reset() { if(spinTimer!==null)clearTimeout(spinTimer);spinTimer=null;rotation=0;resetLinkForm();editing=false; $('#home-layout-controls').hidden=true; $('#home-editor').hidden=true; $('#home-edit').textContent='편집'; calc='0';acc=null;op=null;fresh=true;setText($('#calc-display'),'0');refresh(); }
   DESK.home={init,enter,tick,reset};
 })(window.DESK);

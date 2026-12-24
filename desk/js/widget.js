@@ -7,7 +7,7 @@
   const { $, $$, el, setText, toast, toMinutes, formatDuration, formatWon } = DESK.ui;
   const FAV = DESK.favorites;
 
-  const SCREENS = ['home','work','dday','memo','todo','timer','calc','translator', 'clip', 'calendar', 'theme', 'settings'];
+  const SCREENS = ['home','work','dday','memo','todo','timer','calc','shortcuts','lunch','translator', 'clip', 'calendar', 'theme', 'settings'];
   const TAX_LABEL = { gross: '세전', net: '세후' };
   const SCALES = [
     { label: '작게', value: 0.8 },
