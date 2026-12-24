@@ -4,7 +4,8 @@
 
   const KEY = 'ccojik-web-preview-v1';
 
-  const SCHEMA_VERSION = 12;
+  const SCHEMA_VERSION = 13;
+  const CCOJIK_LINK = {id:'link-ccojik',name:'꼬직',url:'https://www.instagram.com/ccojik.dh/',pinned:false};
 
   // 기본 캐릭터도 최애 프로필 하나로 다룬다 — 이름/한마디를 똑같이 쓸 수 있게.
   // originalImageId 가 null 이면 시간/월급일에 따라 바뀌는 기본 캐릭터 그림을 쓴다.
@@ -36,8 +37,8 @@
     schemaVersion: SCHEMA_VERSION,
     onboarded: false,
     theme: 'mono',
-    home: { order: ['work','photo','calendar','translator','clip','dday','memo','todo','timer','calc','theme','settings','shortcuts','lunch'], dock: ['calendar','memo','settings'], positions: {}, sizes: {}, iconScales: {}, icons: {}, iconOriginals: {}, iconAuto: true, iconSet: 'soft', photoFrame: 'none', photoId: null, wallpaperId: null, background: '#f5f5f3', wallpaperFit: 'cover', wallpaperVeil: 0 },
-    tools: { memo: '', todos: [], timer: { duration: 1500, remaining: 1500, deadline: null }, shortcuts: [], lunch: { menus: ['김치찌개','돈까스','비빔밥','제육볶음','국밥','쌀국수','햄버거','샐러드'], last: '' } },
+    home: { order: ['work','shortcuts','lunch','todo','theme','clip','translator','photo','calc','dday','calendar','memo','settings','timer'], dock: ['calendar','memo','settings','timer'], positions: {work:{col:1,row:1},shortcuts:{col:3,row:1},lunch:{col:4,row:1},todo:{col:3,row:2},theme:{col:4,row:2},clip:{col:1,row:3},translator:{col:2,row:3},photo:{col:3,row:3},calc:{col:1,row:4},dday:{col:2,row:4}}, sizes: {}, iconScales: {}, icons: {}, iconOriginals: {}, iconAuto: true, iconSet: 'soft', photoFrame: 'none', photoId: null, wallpaperId: null, background: '#f5f5f3', wallpaperFit: 'cover', wallpaperVeil: 0 },
+    tools: { memo: '', todos: [], timer: { duration: 1500, remaining: 1500, deadline: null }, shortcuts: [{...CCOJIK_LINK}], lunch: { menus: ['김치찌개','돈까스','비빔밥','제육볶음','국밥','쌀국수','햄버거','샐러드'], last: '' } },
     // taxMode 는 입력한 월급이 세전인지 세후인지를 기록한다 (금액 자체는 그대로 쓴다)
     salary: { monthly: 3000000, workDays: 21, payday: 25, taxMode: 'gross' },
     work: { start: '09:00', end: '18:00', lunchStart: '12:00', lunchEnd: '13:00' },
@@ -171,7 +172,8 @@
       clipboard: Array.isArray(saved.clipboard) ? saved.clipboard : base.clipboard,
     };
     const t = saved.tools || {};
-    const shortcuts = normalizeShortcuts(t.shortcuts);
+    const shortcuts = normalizeShortcuts(Array.isArray(t.shortcuts) ? t.shortcuts : base.tools.shortcuts);
+    if ((saved.schemaVersion || 0) < 13 && shortcuts.length < 30 && !shortcuts.some(x=>x.url.replace(/\/$/,'')===CCOJIK_LINK.url.replace(/\/$/,'') || x.id===CCOJIK_LINK.id)) shortcuts.push({...CCOJIK_LINK});
     const allIds = [...base.home.order,...shortcuts.map(x=>x.id)];
     const pinnedIds = [...base.home.order,...shortcuts.filter(x=>x.pinned).map(x=>x.id)];
     const h = saved.home && typeof saved.home === 'object' ? saved.home : {};
