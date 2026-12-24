@@ -1090,6 +1090,7 @@
     const wipe = dbOk ? DESK.db.clear().catch(() => null) : Promise.resolve(0);
     wipe.then((removed) => {
       DESK.store.reset();
+      window.CCOJIK_FONTS?.reset();
       return refreshImages().then(() => removed);
     }).then((removed) => {
       document.documentElement.dataset.theme = DESK.store.get().theme;

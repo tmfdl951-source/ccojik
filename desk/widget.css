@@ -980,3 +980,7 @@
 .app, .screen, .summary, .sum-top, .home-grid, .home-tile { min-width:0; }
 .app img { max-width:100%; }
 .app button, .app input, .app select, .app textarea { font-family:inherit; }
+
+.font-preview {display:grid;gap:3px;padding:12px;margin:8px 0;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--card-soft);overflow-wrap:anywhere;}
+.font-preview strong {font-size:20px;line-height:1.35;}
+.font-preview span {font-size:14px;}

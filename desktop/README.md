@@ -81,3 +81,9 @@ Windows 설치형(NSIS) 앱은 GitHub Releases를 통해 자동 업데이트됩�
 Windows Actions의 browser-regression과 build-windows가 결과를 제공합니다. 설치형의 실제 업데이트 수신은 정식 배포를 하지 않는 테스트판에서는 검증하지 않습니다.
 
 정식판은 홈 화면 최애 이미지와 접기 화면 최애 이미지를 독립 저장합니다. 기존 홈에서 공유하던 사진은 마이그레이션으로 보존합니다.
+
+### v1.1.3 글꼴 (테스트 브랜치)
+기본 글꼴은 강원교육현옥샘이며, 꾸미기 → 글꼴에서 모두 Bold/Light, 새음, 튼튼, 기존 시스템 글꼴을 선택할 수 있다. Windows 설치형과 Mac 브라우저는 동일한 웹폰트 계열을 사용한다. Mac 전용 설치 프로그램은 이 Windows 빌드에 포함하지 않는다.
+
+글꼴 출처: 강원특별자치도교육청 / 헤움디자인. 공식 사용 안내: https://www.gwe.go.kr/main/content.do?key=bTIzMDcyMTEyMDc3MTU%3D
+폰트 원본 TTF/OTF는 공개 저장소에 커밋하지 않는다. 공개 웹폰트의 프로그램 임베딩을 이용하는 테스트 빌드는 `npm run fonts:prepare`로 WOFF를 준비한 후 `npm run dist`로 설치 파일을 생성한다. 웹에서는 설치된 글꼴 또는 공개 웹폰트를 사용하며 오프라인에서 로컬/캐시 글꼴이 없으면 시스템 글꼴로 대체한다. 별도 폰트 배포나 판매는 하지 않는다. 테스트 브랜치에서는 GitHub Release를 발행하지 않는다.

@@ -1,0 +1,57 @@
+[
+  {
+    "name": "hyunok",
+    "family": "KGE-Hyunok",
+    "url": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2201-2@1.0/GangwonEduHyeonokT_OTFMediumA.woff",
+    "local": [
+      "GangwonEduHyeonokTMedium",
+      "GangwonEduHyeonokT_OTFMedium",
+      "GangwonEduHyeonokT Medium",
+      "GangwonEduHyeonokT OTF Medium"
+    ]
+  },
+  {
+    "name": "modu-bold",
+    "family": "KGE-ModuBold",
+    "url": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2201-2@1.0/GangwonEdu_OTFBoldA.woff",
+    "local": [
+      "GangwonEduAllBold",
+      "GangwonEduAllOTFBold",
+      "GangwonEduAll Bold",
+      "GangwonEduAll OTF Bold"
+    ]
+  },
+  {
+    "name": "modu-light",
+    "family": "KGE-ModuLight",
+    "url": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2201-2@1.0/GangwonEdu_OTFLightA.woff",
+    "local": [
+      "GangwonEduAllLight",
+      "GangwonEduAllOTFLight",
+      "GangwonEduAll Light",
+      "GangwonEduAll OTF Light"
+    ]
+  },
+  {
+    "name": "saeum",
+    "family": "KGE-Saeum",
+    "url": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2201-2@1.0/GangwonEduSaeeum_OTFMediumA.woff",
+    "local": [
+      "GangwonEduSaeeumMedium",
+      "GangwonEduSaeeumOTFMedium",
+      "GangwonEduSaeeum Medium",
+      "GangwonEduSaeeum OTF Medium"
+    ]
+  },
+  {
+    "name": "tteunteun",
+    "family": "KGE-Tteunteun",
+    "url": "https://cdn.jsdelivr.net/gh/fonts-archive/GangwonEduPower/GangwonEduPower.woff",
+    "local": [
+      "GangwonEduPowerExtraBold",
+      "GangwonEduPower ExtraBold",
+      "GangwonEduPower",
+      "강원교육튼튼"
+    ]
+  }
+]

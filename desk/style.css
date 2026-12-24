@@ -1,9 +1,10 @@
-@font-face { font-family:"KGE-Hyunok"; src:url("assets/fonts/hyeonok.ttf") format("truetype"), url("assets/fonts/hyeonok.otf") format("opentype"); font-display:swap; }
-@font-face { font-family:"KGE-ModuBold"; src:url("assets/fonts/modu-bold.ttf") format("truetype"), url("assets/fonts/modu-bold.otf") format("opentype"); font-display:swap; }
-@font-face { font-family:"KGE-ModuLight"; src:url("assets/fonts/modu-light.ttf") format("truetype"), url("assets/fonts/modu-light.otf") format("opentype"); font-display:swap; }
-@font-face { font-family:"KGE-Saeum"; src:url("assets/fonts/saeum.ttf") format("truetype"), url("assets/fonts/saeum.otf") format("opentype"); font-display:swap; }
-@font-face { font-family:"KGE-Tteunteun"; src:url("assets/fonts/tteunteun.ttf") format("truetype"), url("assets/fonts/tteunteun.otf") format("opentype"); font-display:swap; }
-:root { --desk-font: "KGE-Hyunok", "Malgun Gothic", sans-serif; }
+/* 강원교육서체 — 강원특별자치도교육청 · 헤움디자인. Windows/macOS 공용 웹폰트. */
+@font-face { font-family: "KGE-Hyunok"; src: local("GangwonEduHyeonokTMedium"), local("GangwonEduHyeonokT_OTFMedium"), local("GangwonEduHyeonokT Medium"), local("GangwonEduHyeonokT OTF Medium"), url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2201-2@1.0/GangwonEduHyeonokT_OTFMediumA.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "KGE-ModuBold"; src: local("GangwonEduAllBold"), local("GangwonEduAllOTFBold"), local("GangwonEduAll Bold"), local("GangwonEduAll OTF Bold"), url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2201-2@1.0/GangwonEdu_OTFBoldA.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "KGE-ModuLight"; src: local("GangwonEduAllLight"), local("GangwonEduAllOTFLight"), local("GangwonEduAll Light"), local("GangwonEduAll OTF Light"), url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2201-2@1.0/GangwonEdu_OTFLightA.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "KGE-Saeum"; src: local("GangwonEduSaeeumMedium"), local("GangwonEduSaeeumOTFMedium"), local("GangwonEduSaeeum Medium"), local("GangwonEduSaeeum OTF Medium"), url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2201-2@1.0/GangwonEduSaeeum_OTFMediumA.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "KGE-Tteunteun"; src: local("GangwonEduPowerExtraBold"), local("GangwonEduPower ExtraBold"), local("GangwonEduPower"), local("강원교육튼튼"), url("https://cdn.jsdelivr.net/gh/fonts-archive/GangwonEduPower/GangwonEduPower.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
+:root { --desk-fallback: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; --desk-font: "KGE-Hyunok", var(--desk-fallback); }
 /* =========================================================
    꼬직 DESK — 디자인 토큰
    테마는 html[data-theme] 에서 아래 토큰만 갈아끼운다.

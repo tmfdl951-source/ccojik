@@ -10,13 +10,22 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
  const page=await browser.newPage({viewport:{width:400,height:720},serviceWorkers:'block'}); const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
- await page.route('https://**/*',r=>r.abort());
+ const fontSources=require('../scripts/font-sources.json');
+ await page.route('https://**/*',async r=>{
+   const hit=fontSources.find(f=>f.url===r.request().url());
+   if(hit&&process.env.DESK_REQUIRE_FONTS==='1'){
+     return r.fulfill({path:path.join(root,'assets/fonts',hit.name+'.woff'),contentType:'font/woff',headers:{'access-control-allow-origin':'*'}});
+   }
+   return r.abort();
+ });
  const url=process.env.DESK_URL||'http://127.0.0.1:'+server.address().port+'/widget.html';
  await page.goto(url);
  // Fresh install must display the creator's actual assets, not merely reference IDs.
  await page.locator('#onb-form button[type="submit"]').click();
  await page.waitForFunction(()=>document.querySelectorAll('.home-app-icon.is-custom img').length===12 && [...document.querySelectorAll('.home-app-icon.is-custom img')].every(x=>x.complete&&x.naturalWidth>0) && document.querySelector('#screen-home').style.backgroundImage.includes('blob:'));
  assert.equal(await page.locator('html').getAttribute('data-theme'),'mocha');
+ assert.equal(await page.locator('html').getAttribute('data-desk-font'),'hyunok');
+ if(process.env.DESK_REQUIRE_FONTS==='1') await page.waitForFunction(()=>[...document.fonts].some(f=>f.family.replace(/"/g,'')==='KGE-Hyunok'&&f.status==='loaded'));
  assert.equal(await page.locator('#home-dock-apps [data-id]').count(),4);
  assert.equal(await page.locator('#home-photo-img').evaluate(e=>e.complete&&e.naturalWidth>0),true);
  assert(await page.locator('#screen-home').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'home has no horizontal overflow');
@@ -183,8 +192,19 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  await page.waitForFunction(()=>{const i=document.querySelector('#summary .char-layer.is-on .char-base');return i?.complete&&i.naturalWidth>0;});
  await page.locator('#fold-btn').click();
 
+ await page.locator('#theme-font-section summary').click();
+ for(const id of ['moduBold','moduLight','saeum','tteunteun','system','hyunok']){
+   await page.locator('#desk-font-select').selectOption(id);
+   assert.equal(await page.locator('html').getAttribute('data-desk-font'),id);
+   if(process.env.DESK_REQUIRE_FONTS==='1'&&id!=='system')await page.waitForFunction(()=>document.querySelector('#desk-font-status').textContent==='글꼴 적용됨');
+ }
+ await page.locator('#desk-font-select').selectOption('saeum');
+ assert.equal(await page.evaluate(()=>localStorage.getItem('ccojik-desk-font')),'saeum');
+ await page.locator('#desk-font-reset').click();
+ assert.equal(await page.locator('#desk-font-select').inputValue(),'hyunok');
+ await page.locator('#desk-font-select').selectOption('saeum');
  await page.getByText('위젯 스타일',{exact:true}).click();await page.getByRole('button',{name:'Retro 98 테마'}).click();assert.equal(await page.locator('html').getAttribute('data-theme'),'retro98');await page.locator('#home-return').click();
  await page.locator('#home-edit').click();await page.locator('#home-layout-target').selectOption('memo');await page.locator('#home-layout-dock').click();await page.locator('#home-edit').click();
- await page.reload();await page.waitForSelector('#home-dock-apps [data-id=memo]');assert.equal(await page.evaluate(()=>DESK.store.get().home.photoId),homeId);assert.equal(await page.evaluate(()=>DESK.favorites.activeImageId(DESK.favorites.active())),foldId);await page.locator('#home-dock-apps [data-id=memo]').click();assert.equal(await page.locator('#memo-text').inputValue(),'persist me');await page.locator('#home-return').click();
+ await page.reload();await page.waitForSelector('#home-dock-apps [data-id=memo]');assert.equal(await page.locator('html').getAttribute('data-desk-font'),'saeum');assert.equal(await page.evaluate(()=>DESK.store.get().home.photoId),homeId);assert.equal(await page.evaluate(()=>DESK.favorites.activeImageId(DESK.favorites.active())),foldId);await page.locator('#home-dock-apps [data-id=memo]').click();assert.equal(await page.locator('#memo-text').inputValue(),'persist me');await page.locator('#home-return').click();
  assert.deepEqual(errors,[]);console.log('PASS: launcher, 11 app routes, v8 migration, memo/todo/timer/calc, free positions, widget sizes, icon sizes, dock persistence, 3 IndexedDB uploads, brush erase/restore/undo/save, custom icon transparency/default restoration, reload, fold, retro theme; no page errors');await browser.close();server.close();
 })().catch(e=>{console.error(e);process.exit(1)});

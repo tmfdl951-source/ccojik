@@ -2,9 +2,16 @@
    사용자 데이터(localStorage · IndexedDB)는 여기서 손대지 않는다. */
 
 // 새로 배포할 때 이 숫자만 올리면 옛 캐시가 지워진다
-const CACHE_NAME = 'ccojik-desk-v17';
+const CACHE_NAME = 'ccojik-desk-v18';
 
 // 설치할 때 미리 받아두는 앱 껍데기. 경로는 sw.js 위치 기준.
+const FONT_URLS = new Set([
+  "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2201-2@1.0/GangwonEduHyeonokT_OTFMediumA.woff",
+  "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2201-2@1.0/GangwonEdu_OTFBoldA.woff",
+  "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2201-2@1.0/GangwonEdu_OTFLightA.woff",
+  "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2201-2@1.0/GangwonEduSaeeum_OTFMediumA.woff",
+  "https://cdn.jsdelivr.net/gh/fonts-archive/GangwonEduPower/GangwonEduPower.woff"
+]);
 const SHELL = [
   './',
   'index.html',
@@ -16,6 +23,7 @@ const SHELL = [
   'js/home.js',
   'js/ui.js',
   'js/store.js',
+  'js/font-preference.js',
   'js/preset-images-1.js',
   'js/preset-images-2.js',
   'js/preset-images-3.js',
@@ -87,7 +95,20 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   // 바깥 주소(Pretendard · MediaPipe · 모델)는 건드리지 않는다.
   // 캐시에 넣으려다 실패해서 앱이 죽는 일이 없게 그냥 통과시킨다.
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin) {
+    // Only cache these published webfont requests, not arbitrary external traffic.
+    if (req.destination === 'font' && FONT_URLS.has(url.href)) {
+      e.respondWith((async () => {
+        const cache = await caches.open(CACHE_NAME);
+        const hit = await cache.match(req);
+        if (hit) return hit;
+        const res = await fetch(req);
+        if (res.ok) await cache.put(req, res.clone());
+        return res;
+      })());
+    }
+    return;
+  }
   // 서비스 워커가 맡은 폴더 밖은 통과
   if (!url.pathname.startsWith(new URL('./', self.location.href).pathname)) return;
 
