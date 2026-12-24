@@ -210,6 +210,7 @@ function applyCollapsed(next) {
     fullBounds = win.getBounds();
     collapsed = true;
     win.setMinimumSize(COLLAPSED.width, COLLAPSED.height);
+    win.setResizable(false);
     const current = win.getBounds();
     win.setBounds(clampBounds({
       x: current.x,
@@ -218,6 +219,7 @@ function applyCollapsed(next) {
       height: COLLAPSED.height,
     }), true);
   } else {
+    win.setResizable(true);
     win.setMinimumSize(320, homeCompact ? 400 : 600);
     const target = fullBounds ? {...fullBounds,x:win.getBounds().x,y:win.getBounds().y} : {
       ...win.getBounds(),
@@ -263,8 +265,7 @@ function createWindow() {
     transparent: true,
     backgroundColor: '#00000000',
     hasShadow: false,
-    thickFrame: false,
-    resizable: false, // keep alpha compositing reliable; full mode uses a custom resize handle
+    resizable: true, // full mode retains normal resizing; folded mode disables it
     show: false,
     autoHideMenuBar: true,
     webPreferences: {

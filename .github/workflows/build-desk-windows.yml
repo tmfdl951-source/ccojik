@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   browser-regression:
-    if: github.ref == 'refs/heads/desk-phone-home-test'
+    if: "github.ref == 'refs/heads/desk-phone-home-test' || contains(github.event.head_commit.message, '[release-desk]')"
     runs-on: windows-latest
     defaults:
       run:
