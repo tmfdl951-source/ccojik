@@ -82,16 +82,44 @@
     if (!out) return {text:raw.trim(),matched:false};
     return {text:out.replace(/\s{2,}/g,' ').trim(),matched:true};
   }
+  // Offline patterns: no network, no invented commitments or dates.
   function contextualRewrite(source, tone) {
     const raw=source.replace(/[.!?。！？]+$/,'').trim();
-    const m=raw.match(/^(.+?)\\s*언제\\s*(?:주(?:시나요|실\\s*수\\s*있나요|세요|실까요)|보내(?:주시나요|주실까요|세요)|받을\\s*수\\s*있을까요|가능할까요)\\s*$/);
-    if (!m) return null;
-    let subject=m[1].trim().replace(/(?:은|는|을|를)$/, '').trim();
-    if (!subject) return null;
-    if (/클린본/.test(subject) && !/(?:파일|영상)/.test(subject)) subject=subject.replace(/클린본/, '클린본 영상 파일');
-    if (tone==='soft') return '번거로우시겠지만, '+subject+'은 언제쯤 받아볼 수 있을까요?';
-    if (tone==='firm') return subject+' 전달 예정일을 확인해 주시기 바랍니다.';
-    return subject+' 전달 가능 일정 확인 부탁드립니다.';
+    const endings = {
+      soft: {
+        delivery: s => '번거로우시겠지만, '+s+'은 언제쯤 받아볼 수 있을까요?',
+        status: s => '혹시 '+s+' 진행 상황을 공유해 주실 수 있을까요?',
+        review: s => '시간 괜찮으실 때 '+s+' 확인해 주실 수 있을까요?',
+        send: s => '가능하실 때 '+s+' 전달 부탁드려도 될까요?',
+      },
+      base: {
+        delivery: s => s+' 전달 가능 일정 확인 부탁드립니다.',
+        status: s => s+' 진행 상황 공유 부탁드립니다.',
+        review: s => s+' 확인 부탁드립니다.',
+        send: s => s+' 전달 부탁드립니다.',
+      },
+      firm: {
+        delivery: s => s+' 전달 예정일을 확인해 주시기 바랍니다.',
+        status: s => s+' 진행 상황을 확인하여 회신해 주시기 바랍니다.',
+        review: s => s+' 확인 후 회신해 주시기 바랍니다.',
+        send: s => s+' 전달 부탁드립니다. 가능한 일정을 함께 회신해 주시기 바랍니다.',
+      },
+    };
+    const templates=endings[tone]||endings.base;
+    function subject(value) {
+      let s=value.trim().replace(/(?:은|는|을|를)$/,'').trim();
+      if (/클린본/.test(s) && !/(?:파일|영상)/.test(s)) s=s.replace(/클린본/, '클린본 영상 파일');
+      return s;
+    }
+    let m=raw.match(/^(.+?)\s*언제\s*(?:주(?:시나요|실\s*수\s*있나요|세요|실까요)|보내(?:주시나요|주실까요|세요)|받을\s*수\s*있을까요|가능할까요)\s*$/);
+    if(m) return templates.delivery(subject(m[1]));
+    m=raw.match(/^(.+?)\s*(?:왜\s*아직(?:도)?\s*안\s*(?:됐어요|됐나요|했어요|했나요|돼요)|진행\s*(?:어떻게\s*됐(?:어요|나요)|상황\s*(?:어때요|알려주세요)))$/);
+    if(m) return templates.status(subject(m[1]));
+    m=raw.match(/^(.+?)\s*(?:확인\s*(?:좀\s*)?(?:해\s*주세요|해주세요|부탁(?:해요|드립니다))|검토\s*(?:해\s*주세요|해주세요))$/);
+    if(m) return templates.review(subject(m[1]));
+    m=raw.match(/^(.+?)\s*(?:보내\s*주세요|보내주세요|전달\s*해주세요|전달해\s*주세요|공유\s*해주세요)$/);
+    if(m) return templates.send(subject(m[1]));
+    return null;
   }
 
   function translateOfficeText({ text, relation, intent, tone }) {
