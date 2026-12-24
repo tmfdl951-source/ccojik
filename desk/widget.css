@@ -984,3 +984,11 @@
 .font-preview {display:grid;gap:3px;padding:12px;margin:8px 0;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--card-soft);overflow-wrap:anywhere;}
 .font-preview strong {font-size:20px;line-height:1.35;}
 .font-preview span {font-size:14px;}
+
+/* Identical button geometry in both home-photo editors, across all themes. */
+#theme-home-photo-section .home-photo-actions,
+#home-editor .home-photo-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch;margin:8px 0;}
+#theme-home-photo-section .home-photo-actions > .btn,
+#home-editor .home-photo-actions > .btn {box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;min-width:0;min-height:40px;padding:8px 5px;line-height:1.25;text-align:center;white-space:normal;margin:0;}
+#theme-home-photo-section .photo-tools > .btn:last-child {grid-column:1/-1;}
+#theme-photo-edit-status {overflow-wrap:anywhere;}

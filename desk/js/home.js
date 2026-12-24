@@ -192,7 +192,7 @@
   }
   async function refresh() {
     const token = ++generation, h = state();
-    const ids = new Set([h.photoId,h.wallpaperId,...Object.values(h.icons)].filter(Boolean));
+    const ids = new Set([h.photoId,h.photoOriginalId,h.wallpaperId,...Object.values(h.icons)].filter(Boolean));
     for (const [id,url] of urls) if (!ids.has(id)) { URL.revokeObjectURL(url); urls.delete(id); }
     await Promise.all([...ids].map(async id => {
       if (urls.has(id)) return;
@@ -206,7 +206,7 @@
     else h[key] = value;
   }
   function usedImageIds(h) {
-    return [h.photoId,h.wallpaperId,...Object.values(h.icons),...Object.values(h.iconOriginals)];
+    return [h.photoId,h.photoOriginalId,h.wallpaperId,...Object.values(h.icons),...Object.values(h.iconOriginals)];
   }
   async function dropUnused(ids) {
     for (const id of new Set(ids.filter(Boolean))) {
@@ -223,6 +223,11 @@
     $('#home-icon-original').disabled = !h.iconOriginals[id] || h.iconOriginals[id]===h.icons[id] || uploading;
     $('#home-icon-auto').checked=h.iconAuto;
     $('#home-icon-auto').disabled=uploading;
+    for(const id of ['theme-photo-cut','theme-photo-erase','theme-photo-reset','home-photo-reset']) {
+      const button=$('#'+id);if(button)button.disabled=uploading||!h.photoId;
+    }
+    $('#theme-photo-original').disabled=uploading||!h.photoOriginalId||h.photoOriginalId===h.photoId;
+    for(const id of ['theme-photo-upload','home-photo-upload']) $('#'+id).disabled=uploading;
   }
   function iconStatus(message) { setText($('#home-icon-status'),message); }
   // Crop only the visible alpha bounds, with a little breathing room. Never stretch the subject.
@@ -308,26 +313,75 @@
       },{initialTool:'erase'});
     } catch (_) { toast('아이콘 편집을 열지 못했어요'); }
   }
+  function photoStatus(message){setText($('#theme-photo-edit-status'),message);}
+  async function updatePhoto(file,mode='upload') {
+    if(uploading){toast('이미지 저장 중이에요');return;}
+    if(file&&(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>5*1024*1024)){toast('PNG, JPG, WebP 5MB 이하만 가능해요');return;}
+    const before=state(),old=before.photoId,previous=before.photoOriginalId,created=[];
+    if(!file&&!old)return;
+    uploading=true;syncIconControls();
+    try {
+      if(mode==='reset'){
+        update(h=>{h.photoId=null;h.photoOriginalId=null;});
+        await dropUnused([old,previous]);await refresh();photoStatus('기본 이미지 사용 중');return;
+      }
+      let original=previous||old,source=file;
+      if(file){
+        const bitmap=await createImageBitmap(file);bitmap.close();
+        const rec=await DESK.db.put(file,{type:'home-image',name:file.name});
+        original=rec.id;created.push(original);
+      }else{
+        const rec=await DESK.db.get(original);if(!rec?.blob)throw Error('원본 없음');source=rec.blob;
+      }
+      let result=original,failed=false;
+      if(mode!=='original'){
+        photoStatus('배경 제거 중…');toast('홈 사진 배경을 제거하는 중이에요');
+        try{
+          if(mode==='cut'||await DESK.cutout.alphaRatio(source)<.02){
+            const blob=await DESK.cutout.run(source,{engine:'auto',quality:'fine',strength:'normal',onProgress:photoStatus});
+            const rec=await DESK.db.put(blob,{type:'home-image',name:'홈 사진 배경 제거',sourceImageId:original});
+            result=rec.id;created.push(result);
+          }
+        }catch(_){failed=true;}
+        if(failed&&!file){photoStatus('자동 분리가 어려워 현재 사진을 유지했어요. 직접 지우기를 사용해 주세요.');return;}
+      }
+      if(state().photoId!==old||state().photoOriginalId!==previous){await dropUnused(created);return;}
+      update(h=>{h.photoId=result;h.photoOriginalId=original;});
+      await dropUnused([old,previous]);await refresh();
+      const msg=failed?'자동 분리가 어려워 원본을 저장했어요. 직접 지우기를 사용해 주세요.':mode==='original'?'업로드한 원본 사용 중':'투명 배경 사진 저장 완료';
+      photoStatus(msg);toast(msg);
+    }catch(_){await dropUnused(created);photoStatus('이미지를 저장하지 못했어요. 다시 시도해 주세요.');toast('이미지를 저장하지 못했어요');}
+    finally{uploading=false;syncIconControls();}
+  }
+  async function erasePhoto(){
+    const h=state(),current=h.photoId,original=h.photoOriginalId||current;
+    if(!current||uploading)return;
+    try{
+      const [src,cut]=await Promise.all([DESK.db.get(original),DESK.db.get(current)]);
+      if(!src?.blob||!cut?.blob||state().photoId!==current)return;
+      await DESK.retouch.open(src.blob,cut.blob,async blob=>{
+        if(uploading||state().photoId!==current)return;
+        uploading=true;syncIconControls();
+        let id;
+        try{
+          const rec=await DESK.db.put(blob,{type:'home-image',name:'홈 사진 브러시 편집',sourceImageId:original});id=rec.id;
+          if(state().photoId!==current){await dropUnused([id]);return;}
+          update(s=>{s.photoId=id;s.photoOriginalId=original;});
+          await dropUnused([current]);await refresh();photoStatus('브러시 편집 저장 완료');
+        }catch(_){await dropUnused([id]);toast('편집한 사진을 저장하지 못했어요');}
+        finally{uploading=false;syncIconControls();}
+      },{initialTool:'erase'});
+    }catch(_){toast('사진 편집을 열지 못했어요');}
+  }
   async function replaceImage(key,file,resetWallpaper=false) {
+    if(key==='photoId')return updatePhoto(file,file?'upload':'reset');
     if (uploading) { toast('이미지 저장 중이에요'); return; }
     if (file && (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size > 5*1024*1024)) { toast('PNG, JPG, WebP 5MB 이하만 가능해요'); return; }
     uploading = true; syncIconControls();
     const before = state(), old = imageId(before,key), iconId=key.startsWith('icon:')?key.slice(5):null, oldOriginal=iconId?before.iconOriginals[iconId]:null;
     try {
       if (file) { const bitmap = await createImageBitmap(file); bitmap.close(); }
-      let photoBlob = file;
-      if (file && key === 'photoId' && DESK.cutout?.supported()) {
-        try {
-          toast('홈 사진 배경을 제거하는 중이에요');
-          if (await DESK.cutout.alphaRatio(file) < DESK.cutout.ALPHA_HINT) {
-            photoBlob = await DESK.cutout.run(file, {engine:'auto',quality:'fine',strength:'normal'});
-          }
-        } catch (error) {
-          toast('자동 배경 제거에 실패해 원본 사진을 저장합니다');
-          photoBlob = file;
-        }
-      }
-      const record = file ? await DESK.db.put(photoBlob,{type:'home-image',name:file.name}) : null;
+      const record = file ? await DESK.db.put(file,{type:'home-image',name:file.name}) : null;
       if (state() !== before) { if (record) await DESK.db.remove(record.id); return; }
       update(h => {
         assign(h,key,record ? record.id : null);
@@ -509,7 +563,7 @@
       home.positions=Object.fromEntries(Object.entries(layoutPlan(s.home)).filter(([id])=>allowed.includes(id)).map(([id,p])=>[id,{col:p.col,row:p.row}]));
       for(const key of ['icons','iconOriginals','iconScales','sizes'])home[key]=Object.fromEntries(Object.entries(home[key]||{}).filter(([id])=>allowed.includes(id)));
       // Only the displayed version is packaged. Unused uploads and originals are private.
-      home.iconOriginals={};
+      home.iconOriginals={};home.photoOriginalId=null;
       const favorite=s.characterSettings.type==='none'?null:DESK.favorites.active();
       const activeId=favorite&&DESK.favorites.activeImageId(favorite);
       const activeFavorite=favorite?{name:favorite.name,showName:favorite.showName,accentColor:favorite.accentColor,imageId:activeId||null}:null;
@@ -541,22 +595,9 @@
     $('#theme-photo-frame').onchange=setPhotoFrame;
     $('#theme-photo-upload').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)replaceImage('photoId',f);};
     $('#theme-photo-reset').onclick=()=>replaceImage('photoId',null);
-    $('#theme-photo-copy').onclick=async()=>{
-      if(uploading){toast('이미지 저장 중이에요');return;}
-      const f=DESK.store.get().characterSettings.type==='none'?null:DESK.favorites.active();
-      const id=DESK.favorites.activeImageId(f);
-      if(!id){toast('접기 화면에 직접 올린 사진이 없어요');return;}
-      uploading=true;
-      try {
-        const record=await DESK.db.get(id);
-        if(!record?.blob)throw Error('이미지 없음');
-        const copy=await DESK.db.put(record.blob,{type:'home-image',name:'접기 이미지 복사'});
-        const old=state().photoId;
-        update(h=>h.photoId=copy.id);
-        await dropUnused([old]);await refresh();toast('홈 사진으로 복사했어요');
-      }catch(_){toast('사진을 복사하지 못했어요');}
-      finally{uploading=false;syncIconControls();}
-    };
+    $('#theme-photo-cut').onclick=()=>updatePhoto(null,'cut');
+    $('#theme-photo-original').onclick=()=>updatePhoto(null,'original');
+    $('#theme-photo-erase').onclick=erasePhoto;
     const setBackground=e=>{update(h=>h.background=e.target.value);syncWallpaper();};
     $('#home-bg').oninput=setBackground;
     $('#theme-wall-color').oninput=setBackground;

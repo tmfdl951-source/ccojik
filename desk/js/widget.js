@@ -505,7 +505,7 @@
     else note.hidden = true;
   }
 
-  function runCut(again) {
+  function runCut(again,automatic=false) {
     const fav = editing();
     if (!fav || busy || !fav.originalImageId) return;
     cutNote('');
@@ -523,12 +523,12 @@
     DESK.db.get(srcId).then((rec) => {
       if (!rec || !rec.blob) throw new Error('원본을 찾지 못했어요');
       const s = favSettings();
-      const opts = { quality: s.cutQuality, strength: s.cutStrength, engine:s.cutEngine||'auto',
+      const opts = { quality: s.cutQuality, strength: s.cutStrength, engine:automatic?'auto':s.cutEngine||'auto',
         onProgress:message=>cutNote(message), onResult:method=>{usedMethod=method;} };
       if (again || cutAck === srcId) return DESK.cutout.run(rec.blob, opts);
       // 이미 투명한 이미지면 한 번 알려주고 멈춘다. 그래도 원하면 한 번 더
       return DESK.cutout.alphaRatio(rec.blob).then((ratio) => {
-        if (ratio < DESK.cutout.ALPHA_HINT) return DESK.cutout.run(rec.blob, opts);
+        if (ratio < (automatic?.02:DESK.cutout.ALPHA_HINT)) return DESK.cutout.run(rec.blob, opts);
         cutAck = srcId;
         return null;
       });
@@ -614,7 +614,7 @@
         return Promise.all(orphans.map((id) => DESK.db.remove(id).catch(() => null)));
       })
       .then(refreshImages)
-      .then(() => { afterImageChange(); toast('이미지를 교체했어요'); runCut(false); })
+      .then(() => { afterImageChange(); toast('이미지를 교체했어요'); runCut(false,true); })
       .catch(() => { err.textContent = '이미지를 저장하지 못했어요.'; err.hidden = false; });
   }
 
@@ -1136,6 +1136,7 @@
     const err = $('#char-error');
     err.hidden = true;
     if (!file) return;
+    if (busy) { toast('이미지 처리가 끝난 뒤 추가해 주세요'); return; }
     if (FAV.list().length >= FAV.MAX) {
       err.textContent = '최애는 ' + FAV.MAX + '명까지 저장돼요.';
       err.hidden = false;
@@ -1152,7 +1153,7 @@
         renderDressUp();
         renderSummary();
         toast('최애를 추가했어요');
-        runCut(false);
+        runCut(false,true);
       })
       .catch(() => {
         err.textContent = '이미지를 저장하지 못했어요.';

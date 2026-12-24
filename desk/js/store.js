@@ -128,6 +128,7 @@
     "iconSet": "soft",
     "photoFrame": "none",
     "photoId": null,
+    "photoOriginalId": null,
     "wallpaperId": "preset-v1-wallpaper",
     "background": "#f5f5f3",
     "wallpaperFit": "cover",
@@ -155,7 +156,7 @@
     schemaVersion: SCHEMA_VERSION,
     onboarded: false,
     theme: 'mono',
-    home: { order: ['work','shortcuts','lunch','todo','theme','clip','translator','photo','calc','dday','calendar','memo','settings','timer'], dock: ['calendar','memo','settings','timer'], positions: {work:{col:1,row:1},shortcuts:{col:3,row:1},lunch:{col:4,row:1},todo:{col:3,row:2},theme:{col:4,row:2},clip:{col:1,row:3},translator:{col:2,row:3},photo:{col:3,row:3},calc:{col:1,row:4},dday:{col:2,row:4}}, sizes: {}, iconScales: {}, icons: {}, iconOriginals: {}, iconAuto: true, iconSet: 'soft', photoFrame: 'none', photoId: null, wallpaperId: null, background: '#f5f5f3', wallpaperFit: 'cover', wallpaperVeil: 0 },
+    home: { order: ['work','shortcuts','lunch','todo','theme','clip','translator','photo','calc','dday','calendar','memo','settings','timer'], dock: ['calendar','memo','settings','timer'], positions: {work:{col:1,row:1},shortcuts:{col:3,row:1},lunch:{col:4,row:1},todo:{col:3,row:2},theme:{col:4,row:2},clip:{col:1,row:3},translator:{col:2,row:3},photo:{col:3,row:3},calc:{col:1,row:4},dday:{col:2,row:4}}, sizes: {}, iconScales: {}, icons: {}, iconOriginals: {}, iconAuto: true, iconSet: 'soft', photoFrame: 'none', photoId: null, photoOriginalId: null, wallpaperId: null, background: '#f5f5f3', wallpaperFit: 'cover', wallpaperVeil: 0 },
     tools: { memo: '', todos: [], timer: { duration: 1500, remaining: 1500, deadline: null }, shortcuts: [{...CCOJIK_LINK}], lunch: { menus: ['김치찌개','돈까스','비빔밥','제육볶음','국밥','쌀국수','햄버거','샐러드'], last: '' } },
     // taxMode 는 입력한 월급이 세전인지 세후인지를 기록한다 (금액 자체는 그대로 쓴다)
     salary: { monthly: 3000000, workDays: 21, payday: 25, taxMode: 'gross' },
@@ -333,7 +334,7 @@
     if (!['cover','contain'].includes(next.home.wallpaperFit)) next.home.wallpaperFit = 'cover';
     if (!Number.isFinite(next.home.wallpaperVeil)) next.home.wallpaperVeil = 0;
     next.home.wallpaperVeil = Math.min(60,Math.max(0,Math.round(next.home.wallpaperVeil)));
-    for (const key of ['photoId','wallpaperId']) if (typeof next.home[key] !== 'string') next.home[key] = null;
+    for (const key of ['photoId','photoOriginalId','wallpaperId']) if (typeof next.home[key] !== 'string') next.home[key] = null;
     const menus = Array.isArray(t.lunch?.menus) ? [...new Set(t.lunch.menus.filter(x=>typeof x==='string').map(x=>x.trim().slice(0,30)).filter(Boolean))].slice(0,24) : base.tools.lunch.menus;
     next.tools = { memo: typeof t.memo === 'string' ? t.memo : '', todos: Array.isArray(t.todos) ? t.todos.filter(x => x && typeof x.id === 'string' && typeof x.text === 'string') : [],
       timer: { ...base.tools.timer, ...(t.timer || {}) }, shortcuts, lunch: {menus,last:menus.includes(t.lunch?.last)?t.lunch.last:''} };

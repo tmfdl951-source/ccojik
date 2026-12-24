@@ -221,3 +221,11 @@ html[data-theme="retro98"] .app[data-screen="home"] .dock-apps {border-radius:2p
 .lunch-item {min-width:0;display:flex;align-items:center;justify-content:space-between;gap:5px;padding:8px 9px;border-radius:10px;background:var(--card);border:1px solid var(--border);font-size:12px;overflow-wrap:anywhere}
 .lunch-delete {color:var(--sub);font-size:18px;padding:0 3px;flex-shrink:0}
 @media(prefers-reduced-motion:reduce) {.lunch-wheel,.wheel-label {transition:none}}
+
+/* Keep the grid geometrically stable for handwritten fonts and every theme. */
+.home-grid .home-tile,.home-grid .home-app,.dock-app,.photo-frame {min-width:0;box-sizing:border-box;}
+.home-app-label,.dock-app .home-app-label {white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;line-height:1.25;}
+.work-time {font-size:clamp(17px,5.6vw,24px);letter-spacing:-.035em;word-break:keep-all;overflow-wrap:normal;}
+.tile-work[data-size="compact"] .work-time {font-size:clamp(15px,4.7vw,18px);}
+.tile-work[data-size="wide"] .work-time,.tile-work[data-size="large"] .work-time {font-size:clamp(23px,7.5vw,34px);}
+.photo-frame img {min-width:0;min-height:0;max-width:100%;max-height:100%;}

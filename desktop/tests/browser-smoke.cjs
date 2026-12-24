@@ -101,7 +101,9 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  const bytes=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=160;c.height=160;const ctx=c.getContext('2d');ctx.fillStyle='#e8b517';ctx.fillRect(0,0,160,160);ctx.fillStyle='#e90083';ctx.fillRect(56,40,48,80);return c.toDataURL('image/png').split(',')[1];});
  const file={name:'test.png',mimeType:'image/png',buffer:Buffer.from(bytes,'base64')};
  const waitId=key=>page.waitForFunction(key=>{const h=JSON.parse(localStorage.getItem('ccojik-desk-v1')).home;return key==='icon'?h.icons.memo:h[key];},key);
- await page.locator('#home-photo-upload').setInputFiles(file);await waitId('photoId');await page.waitForFunction(()=>document.querySelector('#home-photo-img').src.startsWith('blob:'));
+ await page.locator('#home-photo-upload').setInputFiles(file);await waitId('photoOriginalId');await page.waitForFunction(()=>document.querySelector('#home-photo-img').src.startsWith('blob:')&&!document.querySelector('#home-icon-auto').disabled);
+ const homeAlpha=()=>page.evaluate(async()=>{const h=DESK.store.get().home,r=await DESK.db.get(h.photoId),b=await createImageBitmap(r.blob),c=document.createElement('canvas');c.width=b.width;c.height=b.height;const ctx=c.getContext('2d');ctx.drawImage(b,0,0);b.close();return {corner:ctx.getImageData(0,0,1,1).data[3],center:ctx.getImageData(Math.floor(c.width/2),Math.floor(c.height/2),1,1).data[3],distinct:h.photoId!==h.photoOriginalId};});
+ const firstHomeAlpha=await homeAlpha();assert(firstHomeAlpha.distinct&&firstHomeAlpha.corner<20&&firstHomeAlpha.center>220);
  await page.locator('#home-wall-upload').setInputFiles(file);await waitId('wallpaperId');await page.waitForFunction(()=>document.querySelector('#screen-home').style.backgroundImage.includes('blob:'));
  await page.locator('#home-icon-target').selectOption('calendar');
  assert(await page.locator('#home-icon-auto').isChecked());
@@ -168,11 +170,21 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  await page.locator('#theme-photo-reset').click();
  await page.waitForFunction(()=>!DESK.store.get().home.photoId && document.querySelector('#home-photo-img').getAttribute('src').endsWith('default-idle.webp')&&!document.querySelector('#home-icon-auto').disabled);
  assert.equal(await page.evaluate(()=>DESK.favorites.activeImageId(DESK.favorites.active())),previousFold);
- // v1.1.3 intentionally hides the copy action; direct home upload is the supported path.
- assert(!(await page.locator('#theme-photo-copy').isVisible()));
+ // Direct home upload is independent; there is no copy action.
+ assert.equal(await page.locator('#theme-photo-copy').count(),0);
  await page.locator('#theme-photo-upload').setInputFiles(file);
  await waitId('photoId');
  await page.waitForFunction(()=>document.querySelector('#theme-preview-img').src.startsWith('blob:')&&!document.querySelector('#home-icon-auto').disabled);
+ const photoButtons=await page.locator('#theme-home-photo-section .img-btns > .btn').evaluateAll(a=>a.map(e=>({w:e.offsetWidth,h:e.offsetHeight})));
+ assert.equal(photoButtons.length,2);assert(Math.abs(photoButtons[0].w-photoButtons[1].w)<=1);assert.equal(photoButtons[0].h,photoButtons[1].h);
+ assert((await homeAlpha()).corner<20);
+ await page.locator('#theme-photo-original').click();await page.waitForFunction(()=>DESK.store.get().home.photoId===DESK.store.get().home.photoOriginalId&&!document.querySelector('#home-icon-auto').disabled);
+ assert.equal((await homeAlpha()).corner,255);
+ await page.locator('#theme-photo-cut').click();await page.waitForFunction(()=>DESK.store.get().home.photoId!==DESK.store.get().home.photoOriginalId&&!document.querySelector('#home-icon-auto').disabled);
+ assert((await homeAlpha()).corner<20);
+ const photoBefore=await page.evaluate(()=>DESK.store.get().home.photoId);
+ await page.locator('#theme-photo-erase').click();await page.waitForSelector('#rt-stage canvas');await paintAt(.5,.5);await page.locator('#rt-apply').click();await page.waitForFunction(old=>DESK.store.get().home.photoId!==old&&!document.querySelector('#home-icon-auto').disabled,photoBefore);
+ assert.equal((await homeAlpha()).center,0);
  const homeId=await page.evaluate(()=>DESK.store.get().home.photoId);
  const homeSrc=await page.locator('#theme-preview-img').getAttribute('src');
  assert.equal(await page.evaluate(()=>DESK.favorites.activeImageId(DESK.favorites.active())),previousFold);
@@ -209,5 +221,16 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  await page.getByText('위젯 스타일',{exact:true}).click();await page.getByRole('button',{name:'Retro 98 테마'}).click();assert.equal(await page.locator('html').getAttribute('data-theme'),'retro98');await page.locator('#home-return').click();
  await page.locator('#home-edit').click();await page.locator('#home-layout-target').selectOption('memo');await page.locator('#home-layout-dock').click();await page.locator('#home-edit').click();
  await page.reload();await page.waitForSelector('#home-dock-apps [data-id=memo]');assert.equal(await page.locator('html').getAttribute('data-desk-font'),'saeum');assert.equal(await page.evaluate(()=>DESK.store.get().home.photoId),homeId);assert.equal(await page.evaluate(()=>DESK.favorites.activeImageId(DESK.favorites.active())),foldId);await page.locator('#home-dock-apps [data-id=memo]').click();assert.equal(await page.locator('#memo-text').inputValue(),'persist me');await page.locator('#home-return').click();
+ for(const width of [320,400]){
+   await page.setViewportSize({width,height:720});
+   for(const theme of ['mono','retro98','lavender','cream-pink','mint','butter','sky','mocha']){
+     const positions=await page.evaluate(()=>JSON.stringify(DESK.store.get().home.positions));
+     await page.locator('#home-edit').click();await page.locator('#home-theme').selectOption(theme);await page.locator('#home-edit').click();
+     assert.equal(await page.locator('html').getAttribute('data-theme'),theme);
+     assert.equal(await page.evaluate(()=>JSON.stringify(DESK.store.get().home.positions)),positions);
+     assert(await page.locator('#screen-home').evaluate(e=>e.scrollWidth<=e.clientWidth+1),theme+' width '+width);
+     assert(await page.locator('.tile-photo img').evaluate(e=>{const p=e.parentElement.getBoundingClientRect(),r=e.getBoundingClientRect();return r.left>=p.left-1&&r.right<=p.right+1&&r.top>=p.top-1&&r.bottom<=p.bottom+1;}),theme+' photo bounds');
+   }
+ }
  assert.deepEqual(errors,[]);console.log('PASS: launcher, 11 app routes, v8 migration, memo/todo/timer/calc, free positions, widget sizes, icon sizes, dock persistence, 3 IndexedDB uploads, brush erase/restore/undo/save, custom icon transparency/default restoration, reload, fold, retro theme; no page errors');await browser.close();server.close();
 })().catch(e=>{console.error(e);process.exit(1)});

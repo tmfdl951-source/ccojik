@@ -97,7 +97,7 @@
         <label>테마 <select id="home-theme" class="input"><option value="mono">Monochrome</option><option value="retro98">Retro 98</option><option value="lavender">Lavender</option><option value="cream-pink">Cream Pink</option><option value="mint">Mint</option><option value="butter">Butter Yellow</option><option value="sky">Sky Blue</option><option value="mocha">Mocha Beige</option></select></label>
         <label>아이콘 스타일 <select id="home-icon-set" class="input"><option value="soft">그레이</option><option value="ink">블랙</option><option value="outline">아웃라인</option></select></label>
         <label>사진 프레임 <select id="home-frame" class="input"><option value="none">프레임 없음 (기본)</option><option value="heart">하트</option><option value="flower">꽃</option><option value="circle">원형</option><option value="polaroid">폴라로이드</option><option value="photocard">포토카드</option></select></label>
-        <div class="home-edit-row"><label class="btn btn-ghost btn-sm">홈 사진 변경<input type="file" id="home-photo-upload" accept="image/png,image/jpeg,image/webp" hidden></label><button class="btn btn-ghost btn-sm" id="home-photo-reset">홈 기본 이미지 복원</button></div>
+        <div class="home-edit-row home-photo-actions"><label class="btn btn-ghost btn-sm">홈 사진 변경<input type="file" id="home-photo-upload" accept="image/png,image/jpeg,image/webp" hidden></label><button class="btn btn-ghost btn-sm" id="home-photo-reset">기본 이미지 복원</button></div>
         <label>배경색 <input type="color" id="home-bg"></label>
         <div class="home-edit-row"><label class="btn btn-ghost btn-sm">배경 사진<input type="file" id="home-wall-upload" accept="image/png,image/jpeg,image/webp" hidden></label><button class="btn btn-ghost btn-sm" id="home-wall-reset">배경 사진 지우기</button></div>
         <label>아이콘 변경 <select id="home-icon-target" class="input"></select></label>
@@ -295,12 +295,16 @@
         <summary class="acc-head">홈 화면 최애 이미지<span class="acc-note" id="theme-photo-status"></span></summary>
         <div class="acc-body">
           <p class="sec-note">홈 화면의 사진 위젯만 변경됩니다.</p>
-          <div class="img-btns">
+          <div class="img-btns home-photo-actions">
             <label class="btn btn-primary btn-sm upload-btn">홈 사진 변경<input type="file" id="theme-photo-upload" accept="image/png,image/webp,image/jpeg" hidden /></label>
             <button type="button" class="btn btn-ghost btn-sm" id="theme-photo-reset">기본 이미지 복원</button>
           </div>
-          <button type="button" class="btn btn-ghost btn-sm" id="theme-photo-copy" hidden>현재 접기 이미지 복사</button>
-          <p class="sec-note" hidden>복사한 사진은 이후 접기 이미지가 바뀌어도 유지됩니다.</p>
+          <div class="home-photo-actions photo-tools">
+            <button type="button" class="btn btn-ghost btn-sm" id="theme-photo-cut">배경 지우기</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="theme-photo-erase">직접 지우기</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="theme-photo-original">원본 사용</button>
+          </div>
+          <p class="sec-note" id="theme-photo-edit-status" role="status" aria-live="polite">사진 추가 시 배경을 자동으로 제거해요.</p>
           <label class="field home-photo-frame-field">
             <span>홈 사진 프레임</span>
             <select id="theme-photo-frame" class="input"><option value="none">프레임 없음 (기본)</option><option value="heart">하트</option><option value="flower">꽃</option><option value="circle">원형</option><option value="polaroid">폴라로이드</option><option value="photocard">포토카드</option></select>
