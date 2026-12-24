@@ -14,7 +14,7 @@ function load(saved) {
 test('v8 preserves employee data, existing theme, favorites and collapsed state',()=>{
   const legacy={schemaVersion:8,onboarded:true,theme:'mint',salary:{monthly:4560000,taxMode:'net'},work:{start:'08:00',end:'17:00'},widgetMode:'collapsed',favorites:[{id:'fav-dog',name:'내 최애',originalImageId:'char-original',processedImageId:'char-cut',activeVersion:'processed',quotes:['hi']}],favoriteSettings:{activeFavoriteId:'fav-dog'},ddays:[{id:'d1',title:'휴가'}],leaveByYear:{2026:{total:15,entries:[]}},clipboard:[{id:'c1',text:'기존 문구'}]};
   const {state}=load(legacy);
-  assert.equal(state.schemaVersion,13);assert.equal(state.theme,'mint');assert.equal(state.salary.monthly,4560000);assert.equal(state.work.start,'08:00');assert.equal(state.widgetMode,'collapsed');assert.equal(state.favorites[0].processedImageId,'char-cut');assert.equal(state.favorites[0].activeVersion,'processed');assert.deepEqual(state.ddays,legacy.ddays);assert.deepEqual(state.leaveByYear,legacy.leaveByYear);assert.equal(state.clipboard[0].text,'기존 문구');assert.equal(state.home.order.length,14);
+  assert.equal(state.schemaVersion,14);assert.equal(state.theme,'mint');assert.equal(state.salary.monthly,4560000);assert.equal(state.work.start,'08:00');assert.equal(state.widgetMode,'collapsed');assert.equal(state.favorites[0].processedImageId,'char-cut');assert.equal(state.favorites[0].activeVersion,'processed');assert.deepEqual(state.ddays,legacy.ddays);assert.deepEqual(state.leaveByYear,legacy.leaveByYear);assert.equal(state.clipboard[0].text,'기존 문구');assert.equal(state.home.order.length,14);
 });
 test('new profile defaults to creator appearance with 14 unique tiles',()=>{const {state}=load();assert.equal(state.theme,'mocha');assert.equal(state.home.photoFrame,'none');assert.equal(new Set(state.home.order).size,14);assert.equal(state.tools.timer.remaining,1500);});
 test('v9 order migration repairs invalid and duplicate ids, retains valid customizations',()=>{const {state}=load({schemaVersion:9,home:{order:['memo','memo','bogus'],icons:{memo:'image1'},photoFrame:'flower',wallpaperId:'image2'},tools:{memo:'memo text',todos:[{id:'t',text:'task',done:true}]}});assert.equal(state.home.order[0],'memo');assert.equal(state.home.order.length,14);assert.equal(state.home.icons.memo,'image1');assert.equal(state.home.wallpaperId,'image2');assert.equal(state.tools.memo,'memo text');assert.equal(state.tools.todos[0].done,true);});
@@ -75,4 +75,12 @@ test('invalid salary, shift and timer values cannot leak Infinity or invalid dat
  assert.equal(s.salary.monthly,0);assert.equal(s.salary.workDays,1);assert.equal(s.salary.payday,31);
  assert.deepEqual(s.work,{start:'09:00',end:'18:00',lunchStart:'00:00',lunchEnd:'00:00'});
  assert.equal(s.tools.timer.duration,1500);assert.equal(s.tools.timer.remaining,3);assert.equal(s.tools.timer.deadline,null);
+});
+
+test('v14 independent home photo: migrate only a previously linked image, preserve explicit photo and reset',()=>{
+ const old={schemaVersion:13,favorites:[{id:'f',originalImageId:'original',processedImageId:'cut',editedImageId:'edited',activeVersion:'edited'}],favoriteSettings:{activeFavoriteId:'f'},characterSettings:{type:'favorite'}};
+ assert.equal(load(old).state.home.photoId,'edited');
+ assert.equal(load({...old,home:{photoId:'custom'}}).state.home.photoId,'custom');
+ assert.equal(load({...old,characterSettings:{type:'none'}}).state.home.photoId,null);
+ assert.equal(load({...old,schemaVersion:14,home:{photoId:null}}).state.home.photoId,null);
 });

@@ -152,6 +152,30 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  await page.locator('#char-upload').setInputFiles(file);await page.waitForSelector('#cut-manual');await page.locator('#cut-manual').click();await page.waitForSelector('#rt-stage canvas');await paintAt(.1,.1);await page.locator('#rt-apply').click();await page.waitForSelector('#cut-edit');
  assert.equal(await page.locator('#cut-manual').innerText(),'남은 배경 지우기');await page.locator('#cut-manual').click();await page.waitForSelector('#rt-stage canvas');assert.equal(await alphaAt(16,16),0);await page.locator('#rt-cancel').click();
  await page.waitForFunction(()=>document.querySelector('#summary .char-layer.is-on .char-base')?.src.startsWith('blob:'));
+ // The two photo settings must never update each other, even after a reset or reload.
+ assert(await page.locator('#theme-home-photo-section').isVisible());
+ assert(await page.locator('#theme-fold-photo-section').isVisible());
+ const previousFold=await page.evaluate(()=>DESK.favorites.activeImageId(DESK.favorites.active()));
+ await page.locator('#theme-photo-reset').click();
+ await page.waitForFunction(()=>!DESK.store.get().home.photoId && document.querySelector('#home-photo-img').getAttribute('src').endsWith('default-idle.webp')&&!document.querySelector('#home-icon-auto').disabled);
+ assert.equal(await page.evaluate(()=>DESK.favorites.activeImageId(DESK.favorites.active())),previousFold);
+ await page.locator('#theme-photo-copy').click();await waitId('photoId');
+ await page.waitForFunction(()=>document.querySelector('#theme-preview-img').src.startsWith('blob:'));
+ const copied=await page.evaluate(()=>DESK.store.get().home.photoId);assert.notEqual(copied,previousFold);
+ const copiedSrc=await page.locator('#theme-preview-img').getAttribute('src');
+ await page.locator('#theme-photo-upload').setInputFiles(file);
+ await page.waitForFunction(id=>DESK.store.get().home.photoId!==id,copied);
+ await page.waitForFunction(src=>document.querySelector('#theme-preview-img').src.startsWith('blob:')&&document.querySelector('#theme-preview-img').getAttribute('src')!==src&&!document.querySelector('#home-icon-auto').disabled,copiedSrc);
+ const homeId=await page.evaluate(()=>DESK.store.get().home.photoId);
+ const homeSrc=await page.locator('#theme-preview-img').getAttribute('src');
+ assert.equal(await page.evaluate(()=>DESK.favorites.activeImageId(DESK.favorites.active())),previousFold);
+ const oldFoldSrc=await page.locator('#summary .char-layer.is-on .char-base').getAttribute('src');
+ await page.locator('#char-upload').setInputFiles(file);
+ await page.waitForFunction(id=>DESK.favorites.activeImageId(DESK.favorites.active())!==id,previousFold);
+ assert.equal(await page.evaluate(()=>DESK.store.get().home.photoId),homeId);
+ assert.equal(await page.locator('#theme-preview-img').getAttribute('src'),homeSrc);
+ await page.waitForFunction(src=>{const i=document.querySelector('#summary .char-layer.is-on .char-base');return i?.src.startsWith('blob:')&&i.src!==src&&i.complete&&i.naturalWidth>0;},oldFoldSrc);
+ const foldId=await page.evaluate(()=>DESK.favorites.activeImageId(DESK.favorites.active()));
  const image=await page.locator('#summary .char-layer.is-on .char-base').getAttribute('src');
  await page.locator('#fold-btn').click();
  assert(await page.locator('#summary').isVisible());
@@ -161,6 +185,6 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
 
  await page.getByText('위젯 스타일',{exact:true}).click();await page.getByRole('button',{name:'Retro 98 테마'}).click();assert.equal(await page.locator('html').getAttribute('data-theme'),'retro98');await page.locator('#home-return').click();
  await page.locator('#home-edit').click();await page.locator('#home-layout-target').selectOption('memo');await page.locator('#home-layout-dock').click();await page.locator('#home-edit').click();
- await page.reload();await page.waitForSelector('#home-dock-apps [data-id=memo]');await page.locator('#home-dock-apps [data-id=memo]').click();assert.equal(await page.locator('#memo-text').inputValue(),'persist me');await page.locator('#home-return').click();
+ await page.reload();await page.waitForSelector('#home-dock-apps [data-id=memo]');assert.equal(await page.evaluate(()=>DESK.store.get().home.photoId),homeId);assert.equal(await page.evaluate(()=>DESK.favorites.activeImageId(DESK.favorites.active())),foldId);await page.locator('#home-dock-apps [data-id=memo]').click();assert.equal(await page.locator('#memo-text').inputValue(),'persist me');await page.locator('#home-return').click();
  assert.deepEqual(errors,[]);console.log('PASS: launcher, 11 app routes, v8 migration, memo/todo/timer/calc, free positions, widget sizes, icon sizes, dock persistence, 3 IndexedDB uploads, brush erase/restore/undo/save, custom icon transparency/default restoration, reload, fold, retro theme; no page errors');await browser.close();server.close();
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -4,7 +4,7 @@
 
   const KEY = 'ccojik-desk-v1';
 
-  const SCHEMA_VERSION = 13;
+  const SCHEMA_VERSION = 14;
   const CCOJIK_LINK = {id:'link-ccojik',name:'꼬직',url:'https://www.instagram.com/ccojik.dh/',pinned:false};
 
   // 기본 캐릭터도 최애 프로필 하나로 다룬다 — 이름/한마디를 똑같이 쓸 수 있게.
@@ -421,6 +421,15 @@
     // 이전 버전에서 직접 선택한 하트와 기본 하트를 구분할 수 없으므로 동일하게 전환.
     if ((saved.schemaVersion || 0) < 10 && next.home.photoFrame === 'heart') next.home.photoFrame = 'none';
 
+    // v14: 이전에는 홈 사진 미지정 시 접기 캐릭터를 함께 표시했다.
+    // 당시 표시 중이던 이미지 버전을 고정하여 이후에는 독립적으로 관리한다.
+    if ((saved.schemaVersion || 0) < 14 && !next.home.photoId && next.characterSettings.type !== 'none') {
+      const fs = next.favoriteSettings;
+      const pick = (fs.rotationMode === 'daily' && next.favorites.find(f=>f.id===fs.daily.favoriteId))
+        || next.favorites.find(f=>f.id===fs.activeFavoriteId) || next.favorites[0];
+      const id = pick && (pick.activeVersion === 'edited' ? pick.editedImageId : pick.activeVersion === 'processed' ? pick.processedImageId : pick.originalImageId);
+      if (typeof id === 'string' && id) next.home.photoId = id;
+    }
     next.schemaVersion = SCHEMA_VERSION;
     return next;
   }

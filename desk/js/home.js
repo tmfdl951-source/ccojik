@@ -12,7 +12,7 @@
   const tools = () => DESK.store.get().tools;
   const update = fn => DESK.store.update(s => fn(s.home, s.tools));
   const urls = new Map();
-  let navigate, editing = false, dragged = null, favoriteUrl = '', favoriteName = '', generation = 0, uploading = false;
+  let navigate, editing = false, dragged = null, generation = 0, uploading = false;
   const fallback = 'assets/characters/web/2x/default-idle.webp';
   function btn(text, action, cls = '') {
     const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', action); return b;
@@ -73,9 +73,9 @@
     setText($('#home-layout-hint'),inDock?'독에서 좌우 이동하거나 홈의 빈 칸에 놓으세요.':'끌어서 이동하거나 빈 칸을 눌러 배치하세요.');
   }
   function syncPhoto() {
-    const h = state(), src = urls.get(h.photoId) || favoriteUrl || fallback;
-    const name = h.photoId ? '내 사진' : favoriteName || '꼬직 기본 이미지';
-    const caption = h.photoId ? 'my favorite' : favoriteName || 'my favorite';
+    const h = state(), src = urls.get(h.photoId) || fallback;
+    const name = h.photoId ? '내 사진' : '꼬직 기본 이미지';
+    const caption = 'my favorite';
     for (const [imageId, captionId] of [['home-photo-img','home-photo-caption'],['theme-preview-img','theme-preview-caption']]) {
       const img = $('#'+imageId);
       if (!img) continue;
@@ -83,6 +83,7 @@
       img.alt = name;
       setText($('#'+captionId), caption);
     }
+    setText($('#theme-photo-status'), h.photoId ? '내 사진' : '꼬직 기본');
     const preview = $('#theme-preview-frame');
     if (preview) {
       const cls = 'photo-frame frame-'+h.photoFrame;
@@ -187,7 +188,7 @@
     $('#theme-photo-frame').value = h.photoFrame;
     $('#home-bg').value = h.background;
     syncIconControls();
-    if (lastData) tick(lastData, favoriteUrl);
+    if (lastData) tick(lastData);
   }
   async function refresh() {
     const token = ++generation, h = state();
@@ -462,8 +463,8 @@
     setText($('#calc-display'),calc);
   }
   let lastData = null;
-  function tick(d,url) {
-    lastData=d; favoriteUrl=url||''; favoriteName=d.fav&&d.fav.name||'';
+  function tick(d) {
+    lastData=d;
     const date=new Date();
     setText($('#home-clock'),date.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false}));
     setText($('#home-date'),date.toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'}));
@@ -526,6 +527,24 @@
     const setPhotoFrame=e=>{update(h=>h.photoFrame=e.target.value);render();};
     $('#home-frame').onchange=setPhotoFrame;
     $('#theme-photo-frame').onchange=setPhotoFrame;
+    $('#theme-photo-upload').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)replaceImage('photoId',f);};
+    $('#theme-photo-reset').onclick=()=>replaceImage('photoId',null);
+    $('#theme-photo-copy').onclick=async()=>{
+      if(uploading){toast('이미지 저장 중이에요');return;}
+      const f=DESK.store.get().characterSettings.type==='none'?null:DESK.favorites.active();
+      const id=DESK.favorites.activeImageId(f);
+      if(!id){toast('접기 화면에 직접 올린 사진이 없어요');return;}
+      uploading=true;
+      try {
+        const record=await DESK.db.get(id);
+        if(!record?.blob)throw Error('이미지 없음');
+        const copy=await DESK.db.put(record.blob,{type:'home-image',name:'접기 이미지 복사'});
+        const old=state().photoId;
+        update(h=>h.photoId=copy.id);
+        await dropUnused([old]);await refresh();toast('홈 사진으로 복사했어요');
+      }catch(_){toast('사진을 복사하지 못했어요');}
+      finally{uploading=false;syncIconControls();}
+    };
     const setBackground=e=>{update(h=>h.background=e.target.value);syncWallpaper();};
     $('#home-bg').oninput=setBackground;
     $('#theme-wall-color').oninput=setBackground;

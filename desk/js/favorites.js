@@ -133,6 +133,8 @@
   /** 그 이미지를 다른 최애도 쓰고 있는지 (PART 50) */
   function imageInUse(imageId, exceptId) {
     if (!imageId) return true;
+    // 이전 홈 사진과 공유하던 불변 이미지도 삭제하지 않는다.
+    if (DESK.store.get().home?.photoId === imageId) return true;
     return list().some((f) => f.id !== exceptId && imageIdsOf(f).indexOf(imageId) !== -1);
   }
 
