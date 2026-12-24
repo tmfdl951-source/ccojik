@@ -229,3 +229,26 @@ html[data-theme="retro98"] .app[data-screen="home"] .dock-apps {border-radius:2p
 .tile-work[data-size="compact"] .work-time {font-size:clamp(15px,4.7vw,18px);}
 .tile-work[data-size="wide"] .work-time,.tile-work[data-size="large"] .work-time {font-size:clamp(23px,7.5vw,34px);}
 .photo-frame img {min-width:0;min-height:0;max-width:100%;max-height:100%;}
+
+
+/* Phone home: keep the small labels readable without shrinking the main clock. */
+.home-heading p {font-size:14px;line-height:1.35;}
+.home-heading h2 {font-size:clamp(47px,14.5vw,58px);line-height:1.08;letter-spacing:-.045em;}
+.home-edit {font-size:13px;}
+.home-app-label,.home-grid.editing .home-app-label {font-size:13px;line-height:1.3;}
+.home-dock .dock-app .home-app-label {font-size:12px;line-height:1.3;}
+.work-kicker {font-size:14px;line-height:1.3;}
+.work-time {font-size:clamp(21px,6.3vw,26px);line-height:1.23;letter-spacing:-.035em;}
+.work-money {font-size:15px;line-height:1.3;}
+.work-link {font-size:12px;line-height:1.3;}
+.tile-work[data-size="compact"] .work-kicker {font-size:12px;}
+.tile-work[data-size="compact"] .work-time {font-size:clamp(16px,4.9vw,19px);}
+.tile-work[data-size="compact"] .work-money {font-size:13px;}
+.tile-work[data-size="wide"] .work-time,.tile-work[data-size="large"] .work-time {font-size:clamp(26px,8vw,34px);}
+.photo-caption {font-size:12px;}
+@media(max-width:345px){
+ .home-app-label,.home-grid.editing .home-app-label,.home-dock .dock-app .home-app-label {font-size:12px;}
+ .tile-work .home-app {padding:9px;gap:4px;}
+ .work-kicker {font-size:12px;}
+ .work-money {font-size:14px;}
+}

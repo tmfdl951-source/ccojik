@@ -34,3 +34,21 @@ test('multiple sentences preserve facts and change requests',()=>{
  const result=convert('자료 보내주세요. 내일 확인할게요','soft').recommended;
  assert.match(result,/자료/);assert.match(result,/내일 확인하겠습니다/);
 });
+
+test('customer screenshots: spaced and unspaced timing questions, selected follow-up intent, distinct actual rewrites',()=>{
+ const input=['오늘 라이브쿠지 소재 언제나와요?','클린본 언제까지 받을 수 있나요','클린본 언제쯤 받을 수 있을까요?','소재 언제 나오나요','수정본 언제 보내주실 수 있을까요','자료 언제 나올까','자료 몇 시까지 공유되나요?','광고 소재 언제 완료돼요?','마감 일정이 언제인가요?','오늘 소재 언제 나오는지 알려주세요','자료 전달 언제까지 가능해요','수정본 언제 올려줘?','회의 일정 언제로 잡으면 될까요?','오늘 광고 소재 나와요?','내일 오후 3시까지 제출 가능할까요?','지금 어디까지 진행됐나요?','왜 이렇게 된거에요?','자료 언제 받을 수 있어?','오늘 오전 11시 자료 언제 받을 수 있나요?','회의 일정 공유해주세요','검수 결과 확인 부탁해요','오늘 3시까지 50만원 입금 확인해줘'];
+ for(const source of input){
+   const results=['soft','base','firm'].map(tone=>desk.translator.translateOfficeText({text:source,tone,relation:'상사',intent:'재촉'}));
+   assert(results.every(r=>r.changed&&r.recommended!==source&&r.short!==source),source+' :: '+JSON.stringify(results));
+   assert.equal(new Set(results.map(r=>r.recommended)).size,3,source+' :: '+JSON.stringify(results));
+   if(source.includes('라이브쿠지'))for(const r of results){assert.match(r.recommended,/오늘 라이브쿠지 소재/);assert.doesNotMatch(r.recommended,/언제나와요/);}
+   if(source.includes('클린본'))for(const r of results)assert.match(r.recommended,/클린본 영상 파일/);
+   for(const v of source.match(/\d+(?:\.\d+)?(?:만원|시|일|원)/g)||[])for(const r of results)assert(r.recommended.includes(v),source+' lost '+v);
+ }
+});
+test('unknown fragments are explicitly marked instead of presenting unchanged text as converted',()=>{
+ const r=convert('기존 계약서의 3번 조항','base');
+ assert.equal(r.changed,false);assert.match(r.comment,/문장으로 입력/);
+ const q=convert('이 금액이 차이 나는 이유가 뭐예요?','firm');
+ assert(q.changed);assert.notEqual(q.recommended,q.source);assert.match(q.recommended,/금액/);
+});

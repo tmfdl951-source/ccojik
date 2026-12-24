@@ -10,10 +10,21 @@
     tteunteun: ['KGE-Tteunteun','강원교육튼튼'],
     system: ['', '기존 시스템 글꼴']
   };
-  let chosen = 'hyunok';
+  const DEFAULT_FONT = 'moduBold';
+  const defaultRevisionKey = 'ccojik-desk-font-default-v2';
+  let chosen = DEFAULT_FONT;
   let revision = 0;
   const valid = value => Object.hasOwn(fonts, value);
-  try { const saved = localStorage.getItem(key); if (valid(saved)) chosen = saved; } catch (_) {}
+  try {
+    const saved = localStorage.getItem(key);
+    const migrated = localStorage.getItem(defaultRevisionKey);
+    // v1.1.3 used Hyunok as its default. Move that old default once, preserving all other explicit choices.
+    if (valid(saved) && (migrated || saved !== 'hyunok')) chosen = saved;
+    if (!migrated) {
+      localStorage.setItem(key, chosen);
+      localStorage.setItem(defaultRevisionKey, '1');
+    }
+  } catch (_) {}
   // Packaged apps carry webfonts as embedded resources, so no CDN access is needed.
   // A missing stylesheet is harmless: installed fonts and the public webfont remain fallbacks.
   if (window.ccojikDesktop) {
@@ -47,12 +58,12 @@
     sync();
     return true;
   }
-  window.CCOJIK_FONTS = {list:Object.keys(fonts),get:()=>chosen,set,reset:()=>set('hyunok')};
+  window.CCOJIK_FONTS = {list:Object.keys(fonts),get:()=>chosen,set,reset:()=>set(DEFAULT_FONT)};
   sync();
   document.addEventListener('DOMContentLoaded', () => {
     const select = document.getElementById('desk-font-select');
     if (select) select.addEventListener('change', () => set(select.value));
-    document.getElementById('desk-font-reset')?.addEventListener('click', () => set('hyunok'));
+    document.getElementById('desk-font-reset')?.addEventListener('click', () => set(DEFAULT_FONT));
     sync();
   });
 })();

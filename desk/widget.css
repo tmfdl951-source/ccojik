@@ -992,3 +992,22 @@
 #home-editor .home-photo-actions > .btn {box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;min-width:0;min-height:40px;padding:8px 5px;line-height:1.25;text-align:center;white-space:normal;margin:0;}
 #theme-home-photo-section .photo-tools > .btn:last-child {grid-column:1/-1;}
 #theme-photo-edit-status {overflow-wrap:anywhere;}
+
+
+/* Small chrome and form labels must stay legible in every theme. */
+.is-desktop-app .app-brand {font-size:13px;line-height:1.25;}
+.is-desktop-app .hbtn {font-size:12px;line-height:1.25;}
+.sum-label {font-size:13px;}
+#screen-settings .field > span {font-size:13px;}
+#screen-settings .input {font-size:15px;}
+#screen-settings .chip {font-size:13px;}
+#screen-translator .input-area,#screen-translator .result-text {font-size:16px;line-height:1.6;}
+#screen-translator .chip {font-size:14px;}
+#screen-translator .result-tag {font-size:13px;}
+#screen-translator .result-actions .btn {font-size:14px;}
+.app.is-collapsed .mini-bubble {font-size:20px;line-height:1.35;}
+.app {font-size:15px;}
+.screen-title {font-size:16px;line-height:1.3;}
+#screen-translator .chip-label {font-size:13px;}
+#screen-translator .btn-sm {font-size:14px;}
+#screen-translator .tr-note {font-size:13px;}

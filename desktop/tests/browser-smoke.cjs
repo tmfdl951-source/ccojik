@@ -24,8 +24,11 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  await page.locator('#onb-form button[type="submit"]').click();
  await page.waitForFunction(()=>document.querySelectorAll('.home-app-icon.is-custom img').length===12 && [...document.querySelectorAll('.home-app-icon.is-custom img')].every(x=>x.complete&&x.naturalWidth>0) && document.querySelector('#screen-home').style.backgroundImage.includes('blob:'));
  assert.equal(await page.locator('html').getAttribute('data-theme'),'mocha');
- assert.equal(await page.locator('html').getAttribute('data-desk-font'),'hyunok');
- if(process.env.DESK_REQUIRE_FONTS==='1') await page.waitForFunction(()=>[...document.fonts].some(f=>f.family.replace(/"/g,'')==='KGE-Hyunok'&&f.status==='loaded'));
+ assert.equal(await page.locator('html').getAttribute('data-desk-font'),'moduBold');
+ assert(parseFloat(await page.locator('.home-heading h2').evaluate(e=>getComputedStyle(e).fontSize))>=47);
+ assert(parseFloat(await page.locator('.home-grid .home-app-label').first().evaluate(e=>getComputedStyle(e).fontSize))>=12);
+
+ if(process.env.DESK_REQUIRE_FONTS==='1') await page.waitForFunction(()=>[...document.fonts].some(f=>f.family.replace(/"/g,'')==='KGE-ModuBold'&&f.status==='loaded'));
  assert.equal(await page.locator('#home-dock-apps [data-id]').count(),4);
  assert.equal(await page.locator('#home-photo-img').evaluate(e=>e.complete&&e.naturalWidth>0),true);
  assert(await page.locator('#screen-home').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'home has no horizontal overflow');
@@ -59,6 +62,22 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
    await page.locator('#tr-input').fill('오늘 3시까지 50만원 입금 확인해줘');
    await page.locator('#tr-run').click();
    assert.match(await page.locator('#tr-results').innerText(),/오늘 3시까지 50만원 입금 확인/);
+   await page.locator('#chips-relation').getByRole('button',{name:'상사',exact:true}).click();
+   await page.locator('#chips-intent').getByRole('button',{name:'재촉',exact:true}).click();
+   for(const input of ['오늘 라이브쿠지 소재 언제나와요?','클린본 언제까지 받을 수 있나요']){
+     await page.locator('#tr-input').fill(input);await page.locator('#tr-run').click();
+     const outputs=[];
+     for(const label of ['부드럽게','기본','단호하게']){
+       await page.locator('#chips-tone').getByRole('button',{name:label,exact:true}).click();
+       const t=await page.locator('#tr-results .result-text').first().innerText();outputs.push(t);
+       assert.notEqual(t,input);assert.match(t,/라이브쿠지 소재|클린본/);
+     }
+     assert.equal(new Set(outputs).size,3);
+     await page.locator('[data-refine=soft]').click();assert.equal(await page.locator('#tr-results .result-text').first().innerText(),outputs[0]);
+     await page.locator('[data-refine=firm]').click();assert.equal(await page.locator('#tr-results .result-text').first().innerText(),outputs[2]);
+   }
+   assert(Number.parseFloat(await page.locator('#tr-results .result-text').first().evaluate(e=>getComputedStyle(e).fontSize))>=16);
+
   }
   if(id==='clip') assert(await page.getByText('기존 복붙').isVisible());
   if(id==='memo') await page.locator('#memo-text').fill('persist me');
@@ -216,11 +235,12 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  await page.locator('#desk-font-select').selectOption('saeum');
  assert.equal(await page.evaluate(()=>localStorage.getItem('ccojik-desk-font')),'saeum');
  await page.locator('#desk-font-reset').click();
- assert.equal(await page.locator('#desk-font-select').inputValue(),'hyunok');
+ assert.equal(await page.locator('#desk-font-select').inputValue(),'moduBold');
  await page.locator('#desk-font-select').selectOption('saeum');
  await page.getByText('위젯 스타일',{exact:true}).click();await page.getByRole('button',{name:'Retro 98 테마'}).click();assert.equal(await page.locator('html').getAttribute('data-theme'),'retro98');await page.locator('#home-return').click();
  await page.locator('#home-edit').click();await page.locator('#home-layout-target').selectOption('memo');await page.locator('#home-layout-dock').click();await page.locator('#home-edit').click();
  await page.reload();await page.waitForSelector('#home-dock-apps [data-id=memo]');assert.equal(await page.locator('html').getAttribute('data-desk-font'),'saeum');assert.equal(await page.evaluate(()=>DESK.store.get().home.photoId),homeId);assert.equal(await page.evaluate(()=>DESK.favorites.activeImageId(DESK.favorites.active())),foldId);await page.locator('#home-dock-apps [data-id=memo]').click();assert.equal(await page.locator('#memo-text').inputValue(),'persist me');await page.locator('#home-return').click();
+ await page.evaluate(()=>window.CCOJIK_FONTS.set("moduBold"));
  for(const width of [320,400]){
    await page.setViewportSize({width,height:720});
    for(const theme of ['mono','retro98','lavender','cream-pink','mint','butter','sky','mocha']){

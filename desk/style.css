@@ -4,7 +4,7 @@
 @font-face { font-family: "KGE-ModuLight"; src: local("GangwonEduAllLight"), local("GangwonEduAllOTFLight"), local("GangwonEduAll Light"), local("GangwonEduAll OTF Light"), url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2201-2@1.0/GangwonEdu_OTFLightA.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: "KGE-Saeum"; src: local("GangwonEduSaeeumMedium"), local("GangwonEduSaeeumOTFMedium"), local("GangwonEduSaeeum Medium"), local("GangwonEduSaeeum OTF Medium"), url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2201-2@1.0/GangwonEduSaeeum_OTFMediumA.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: "KGE-Tteunteun"; src: local("GangwonEduPowerExtraBold"), local("GangwonEduPower ExtraBold"), local("GangwonEduPower"), local("강원교육튼튼"), url("https://cdn.jsdelivr.net/gh/fonts-archive/GangwonEduPower/GangwonEduPower.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
-:root { --desk-fallback: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; --desk-font: "KGE-Hyunok", var(--desk-fallback); }
+:root { --desk-fallback: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; --desk-font: "KGE-ModuBold", var(--desk-fallback); }
 /* =========================================================
    꼬직 DESK — 디자인 토큰
    테마는 html[data-theme] 에서 아래 토큰만 갈아끼운다.
@@ -365,3 +365,16 @@ button.cal-cell:hover { background: var(--card-soft); }
 }
 
 button, input, select, textarea { font-family: inherit; }
+
+
+/* Restore the original visual hierarchy and comfortable reading sizes. */
+body {font-size:16px;line-height:1.55;}
+.input,.input-area {font-size:15px;line-height:1.5;}
+.btn {font-size:15px;}
+.btn-sm {font-size:14px;min-height:36px;}
+.chip-label,.field > span {font-size:13px;}
+.chip {font-size:14px;}
+.result-tag {font-size:12.5px;}
+.result-text {font-size:16px;line-height:1.6;overflow-wrap:anywhere;}
+.clip-text {font-size:15px;}
+.tr-note {font-size:13px;line-height:1.5;}

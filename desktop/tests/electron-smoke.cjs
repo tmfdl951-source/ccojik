@@ -8,8 +8,8 @@ const path=require('node:path');
  try {
   const page=await electron.firstWindow();
   if(process.env.DESK_REQUIRE_FONTS==='1'){
-    await page.waitForFunction(()=>[...document.fonts].some(f=>f.family.replace(/"/g,'')==='KGE-Hyunok'&&f.status==='loaded'));
-    const localFonts=await page.evaluate(async()=>{try{const r=await fetch('assets/fonts/embedded.css');return r.ok&&(await r.text()).includes('KGE-Hyunok');}catch(_){return false;}});
+    await page.waitForFunction(()=>[...document.fonts].some(f=>f.family.replace(/"/g,'')==='KGE-ModuBold'&&f.status==='loaded'));
+    const localFonts=await page.evaluate(async()=>{try{const r=await fetch('assets/fonts/embedded.css');return r.ok&&(await r.text()).includes('KGE-ModuBold');}catch(_){return false;}});
     assert(localFonts,'offline embedded font stylesheet must be present');
   }
   // Check the actual packaged EXE icon using the Windows shell, rather than just a filename.
@@ -50,7 +50,7 @@ const path=require('node:path');
   });
   assert.equal(pixels.alpha,0,'folded corner must be transparent');assert(pixels.width>0);assert.equal(pixels.shadow,false);
   assert(await page.locator('.mini-bubble').isVisible());assert(await page.locator('.character-box').isVisible());
-  assert.match(await page.locator('.mini-bubble').evaluate(e=>getComputedStyle(e).fontFamily),/KGE-Hyunok/);
+  assert.match(await page.locator('.mini-bubble').evaluate(e=>getComputedStyle(e).fontFamily),/KGE-ModuBold/);
   assert(!(await page.locator('#fold-btn').isVisible()));
   await page.locator('.mini-bubble').click();
   await wait(s=>s.bounds.width===full.bounds.width&&s.bounds.height===full.bounds.height&&s.resize&&s.min[0]===320);
