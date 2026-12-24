@@ -14,6 +14,8 @@ const LOCAL_PORT = 43119;
 let win = null;
 let fullBounds = null;
 let collapsed = false;
+let homeCompact = false;
+let regularHeight = FULL_DEFAULT.height;
 let server = null;
 let updateTimer = null;
 let updateDialogOpen = false;
@@ -217,7 +219,7 @@ function applyCollapsed(next) {
     }), true);
   } else {
     win.setResizable(true);
-    win.setMinimumSize(320, 600);
+    win.setMinimumSize(320, homeCompact ? 400 : 600);
     const target = fullBounds || {
       ...win.getBounds(),
       width: FULL_DEFAULT.width,
@@ -227,6 +229,25 @@ function applyCollapsed(next) {
   }
 
   collapsed = next;
+}
+
+// The renderer reports its natural home height, not a viewport-dependent value.
+function applyHomeHeight(value) {
+  if (!win || win.isDestroyed() || collapsed || win.isMaximized() || win.isFullScreen()) return;
+  const bounds = win.getBounds();
+  if (value === null) {
+    if (!homeCompact) return;
+    homeCompact = false;
+    win.setMinimumSize(320,600);
+    win.setBounds(clampBounds({...bounds,height:Math.max(600,regularHeight)}));
+    return;
+  }
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return;
+  if (!homeCompact) regularHeight = Math.max(600,bounds.height);
+  homeCompact = true;
+  win.setMinimumSize(320,400);
+  const height = Math.min(regularHeight,Math.max(400,Math.ceil(value)));
+  if (Math.abs(bounds.height-height)>1) win.setBounds(clampBounds({...bounds,height}));
 }
 
 function createWindow() {
@@ -275,6 +296,10 @@ function createWindow() {
     return { action: 'deny' };
   });
 }
+
+ipcMain.on('desk:home-height', (event, height) => {
+  if (win && event.sender === win.webContents) applyHomeHeight(height);
+});
 
 ipcMain.on('desk:set-collapsed', (_event, value) => {
   applyCollapsed(value);

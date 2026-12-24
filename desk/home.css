@@ -182,3 +182,17 @@ html[data-theme="retro98"] .app[data-screen="home"] .dock-apps {border-radius:2p
   .home-app-icon,.home-grid.editing .home-app-icon {width:calc(43px * var(--icon-scale,1));height:calc(43px * var(--icon-scale,1));font-size:calc(26px * var(--icon-scale,1))}
   .layout-line button {padding:4px 5px;font-size:10px}
 }
+
+/* Fit the resting home to its last occupied row. Editing and app screens
+   keep the full-height shell; long layouts still scroll above the dock. */
+.app[data-screen="home"]:not(.is-collapsed):not(:has(.home-grid.editing)) {
+  height:auto;
+  max-height:min(680px,100dvh);
+}
+.app[data-screen="home"]:not(.is-collapsed):not(:has(.home-grid.editing)) .content-panel {
+  flex:0 1 auto;
+}
+.app[data-screen="home"]:not(.is-collapsed):not(:has(.home-grid.editing)) #screen-home {
+  min-height:0;
+  padding-bottom:98px;
+}
