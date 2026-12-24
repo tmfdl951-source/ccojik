@@ -179,14 +179,19 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  const oldFoldSrc=await page.locator('#summary .char-layer.is-on .char-base').getAttribute('src');
  await page.locator('#char-upload').setInputFiles(file);
  await page.waitForFunction(id=>DESK.favorites.activeImageId(DESK.favorites.active())!==id,previousFold);
+ // Auto-cutout is asynchronous; verify the final processed record before folding.
+ await page.waitForFunction(()=>document.querySelector('#img-spin').hidden&&!document.querySelector('#cut-note').hidden);
+ const finalFavorite=await page.evaluate(()=>DESK.favorites.active());
+ assert(finalFavorite.processedImageId,'opaque two-colour test image should be automatically cut out');
+ assert.equal(finalFavorite.activeVersion,'processed');
+
  assert.equal(await page.evaluate(()=>DESK.store.get().home.photoId),homeId);
  assert.equal(await page.locator('#theme-preview-img').getAttribute('src'),homeSrc);
  await page.waitForFunction(src=>{const i=document.querySelector('#summary .char-layer.is-on .char-base');return i?.src.startsWith('blob:')&&i.src!==src&&i.complete&&i.naturalWidth>0;},oldFoldSrc);
  const foldId=await page.evaluate(()=>DESK.favorites.activeImageId(DESK.favorites.active()));
- const image=await page.locator('#summary .char-layer.is-on .char-base').getAttribute('src');
  await page.locator('#fold-btn').click();
  assert(await page.locator('#summary').isVisible());
- assert.equal(await page.locator('#summary .char-layer.is-on .char-base').getAttribute('src'),image);
+ assert.equal(await page.evaluate(()=>DESK.favorites.activeImageId(DESK.favorites.active())),foldId);
  await page.waitForFunction(()=>{const i=document.querySelector('#summary .char-layer.is-on .char-base');return i?.complete&&i.naturalWidth>0;});
  await page.locator('#fold-btn').click();
 
