@@ -267,7 +267,7 @@
     const d = summaryData();
     applyAccent(d.fav);
     renderInto(home, d);
-    DESK.home.tick(d, d.fav ? imageUrl(FAV.activeImageId(d.fav)) : null);
+    DESK.home.tick(d);
   }
 
   // ---- 캘린더 하단 ----
@@ -418,12 +418,12 @@
       label.hidden = !dbOk;
       label.classList.toggle('is-off', full);
       setText(label.childNodes[0],
-        full ? '  최애는 ' + FAV.MAX + '명까지  ' : '  + 최애 이미지 추가  ');
+        full ? '  최애는 ' + FAV.MAX + '명까지  ' : '  + 접기 이미지 추가  ');
     }
   }
 
   // ---- 꾸미기: 현재 이미지 / 배경 제거 ----
-  /** 이미지가 있는 최애에서만 보인다. 없으면 "+ 최애 이미지 추가" 만 남는다 */
+  /** 이미지가 있는 최애에서만 보인다. 없으면 "+ 접기 이미지 추가" 만 남는다 */
   function renderImageTools() {
     const tools = $('#img-tools');
     if (!tools) return;
