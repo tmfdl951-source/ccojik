@@ -382,19 +382,27 @@
       const delta=(target-rotation%360+540)%360-180;
       if(Math.abs(delta)>.001)rotation+=delta;
     }
-    wheel.replaceChildren();wheel.style.transform='rotate('+rotation+'deg)';wheel.dataset.many=String(n>12);
+    const signature=JSON.stringify(menus);
+    if(wheel.dataset.signature!==signature) {
+      wheel.replaceChildren();wheel.dataset.signature=signature;
+      menus.forEach((name,i)=>{
+        const a=(i+.5)*step*Math.PI/180;
+        const label=el('span','wheel-label',n>12?String(i+1):name);
+        label.style.left='calc(50% + '+(Math.sin(a)*80).toFixed(3)+'px)';
+        label.style.top='calc(50% + '+(-Math.cos(a)*80).toFixed(3)+'px)';
+        label.style.transform='translate(-50%,-50%) rotate('+(-rotation)+'deg)';
+        label.title=name;wheel.append(label);
+      });
+    }
+    wheel.style.transform='rotate('+rotation+'deg)';wheel.dataset.many=String(n>12);
+    for(const label of wheel.children)label.style.transform='translate(-50%,-50%) rotate('+(-rotation)+'deg)';
     wheel.style.background=n?'conic-gradient('+menus.map((x,i)=>wheelColors[i%wheelColors.length]+' '+(i*step)+'deg '+((i+1)*step)+'deg').join(',')+')':'#e5e5e2';
-    menus.forEach((name,i)=>{
-      const label=el('span','wheel-label',name.length>8?name.slice(0,7)+'…':name);
-      label.style.transform='translate(-50%,-50%) rotate('+((i+.5)*step)+'deg) translateY(-83px) rotate('+(-(i+.5)*step)+'deg)';
-      label.title=name;wheel.append(label);
-    });
     setText($('#lunch-result'),spinTimer!==null?'고르는 중…':last||'오늘 뭐 먹지?');
     $('#lunch-spin').disabled=!n||spinTimer!==null;
     $('#lunch-add').disabled=n>=24||spinTimer!==null;
     $('#lunch-reset').disabled=spinTimer!==null;
     list.replaceChildren();
-    for(const name of menus){const row=el('li','lunch-item');row.append(el('span','',name));
+    for(const name of menus){const row=el('li','lunch-item');row.append(el('span','',n>12?(menus.indexOf(name)+1)+'. '+name:name));
       const del=btn('×',()=>{update((h,t)=>{t.lunch.menus=t.lunch.menus.filter(x=>x!==name);if(t.lunch.last===name)t.lunch.last='';});rotation=0;renderLunch();},'lunch-delete');
       del.setAttribute('aria-label',name+' 삭제');del.disabled=spinTimer!==null;row.append(del);list.append(row);}
     if(!n)list.append(el('li','sec-note','메뉴를 추가해 주세요.'));
@@ -474,9 +482,43 @@
     if (name==='lunch') renderLunch();
     if (name==='timer') { $('#timer-minutes').value=tools().timer.duration/60; timerTick(); }
   }
+
+  // Export only the visible design, not personal work records or private links.
+  async function exportAppearance() {
+    const button=$('#appearance-export');
+    if(uploading||button.disabled)return;
+    button.disabled=true;
+    try {
+      const s=DESK.store.get(), home=JSON.parse(JSON.stringify(s.home));
+      const allowed=DESK.store.DEFAULTS.home.order;
+      home.order=home.order.filter(id=>allowed.includes(id));
+      home.dock=home.dock.filter(id=>allowed.includes(id));
+      home.positions=Object.fromEntries(Object.entries(layoutPlan(s.home)).filter(([id])=>allowed.includes(id)).map(([id,p])=>[id,{col:p.col,row:p.row}]));
+      for(const key of ['icons','iconOriginals','iconScales','sizes'])home[key]=Object.fromEntries(Object.entries(home[key]||{}).filter(([id])=>allowed.includes(id)));
+      // Only the displayed version is packaged. Unused uploads and originals are private.
+      home.iconOriginals={};
+      const favorite=s.characterSettings.type==='none'?null:DESK.favorites.active();
+      const activeId=favorite&&DESK.favorites.activeImageId(favorite);
+      const activeFavorite=favorite?{name:favorite.name,showName:favorite.showName,accentColor:favorite.accentColor,imageId:activeId||null}:null;
+      const ids=[...new Set([home.wallpaperId,home.photoId,...Object.values(home.icons),activeId].filter(Boolean))];
+      const images={};
+      for(const id of ids) {
+        const record=await DESK.db.get(id);
+        if(!record?.blob)throw new Error('저장된 이미지가 없어요');
+        if(!['image/png','image/jpeg','image/webp'].includes(record.blob.type))throw new Error('지원하지 않는 이미지 형식');
+        images[id]=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(record.blob);});
+      }
+      const payload={format:'ccojik-appearance',version:1,theme:s.theme,home,characterSettings:{...s.characterSettings},favorite:activeFavorite,favoriteSettings:{decoration:s.favoriteSettings.decoration,decorationLevel:s.favoriteSettings.decorationLevel},images};
+      const url=URL.createObjectURL(new Blob([JSON.stringify(payload)],{type:'application/json'}));
+      const a=document.createElement('a');a.href=url;a.download='ccojik-appearance.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+      toast('현재 꾸미기 설정을 내보냈어요');
+    } catch (e) {toast('내보내기 실패: '+(e.message||'이미지를 확인해 주세요'));}
+    finally {button.disabled=false;}
+  }
   function init(show) {
     navigate=show;
     initExtraApps();
+    $('#appearance-export').onclick=exportAppearance;
     $('#home-edit').onclick=()=>edit(!editing);
     $('#home-theme').onchange=e=>{DESK.store.update(s=>s.theme=e.target.value);document.documentElement.dataset.theme=e.target.value;};
     $('#home-edit-done').onclick=()=>edit(false);
@@ -491,7 +533,7 @@
     $('#theme-wall-veil').oninput=e=>{update(h=>h.wallpaperVeil=Number(e.target.value));syncWallpaper();};
     $('#theme-wall-upload').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)replaceImage('wallpaperId',f);};
     $('#theme-wall-reset').onclick=()=>replaceImage('wallpaperId',null,true);
-    $('#home-order-reset').onclick=()=>{update(h=>{h.order=[...DESK.store.DEFAULTS.home.order,...tools().shortcuts.filter(x=>x.pinned).map(x=>x.id)];h.dock=[...DESK.store.DEFAULTS.home.dock];h.positions={};h.sizes={};h.iconScales={};});render();};
+    $('#home-order-reset').onclick=()=>{update(h=>{h.order=[...DESK.store.DEFAULTS.home.order,...tools().shortcuts.filter(x=>x.pinned).map(x=>x.id)];h.dock=[...DESK.store.DEFAULTS.home.dock];h.positions=JSON.parse(JSON.stringify(DESK.store.DEFAULTS.home.positions));h.sizes={};h.iconScales={};});render();};
     $('#home-layout-target').onchange=e=>selectTile(e.target.value);
     $('#home-layout-size').onchange=e=>{
       const value=e.target.value;
