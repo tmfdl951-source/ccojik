@@ -1183,6 +1183,22 @@
     $$('[data-screen]').forEach((btn) => {
       btn.addEventListener('click', () => show(btn.dataset.screen));
     });
+    const help = $('#help-dialog');
+    const helpButton = $('#help-btn');
+    helpButton.addEventListener('click', () => {
+      if (collapsed() || help.open) return;
+      const bounds = $('#app').getBoundingClientRect();
+      help.style.setProperty('--help-width', Math.min(350, bounds.width - 24) + 'px');
+      help.style.setProperty('--help-height', Math.min(560, bounds.height - 28) + 'px');
+      help.showModal();
+      helpButton.setAttribute('aria-expanded', 'true');
+      $('#help-content').scrollTop = 0;
+    });
+    $('#help-close').addEventListener('click', () => help.close());
+    help.addEventListener('close', () => {
+      helpButton.setAttribute('aria-expanded', 'false');
+      helpButton.focus({ preventScroll: true });
+    });
     $('#fold-btn').addEventListener('click', toggleFold);
     $('#settings-form').addEventListener('submit', saveSettings);
     $('#onb-form').addEventListener('submit', finishOnboarding);

@@ -32,6 +32,23 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  assert.equal(await page.locator('#home-dock-apps [data-id]').count(),4);
  assert.equal(await page.locator('#home-photo-img').evaluate(e=>e.complete&&e.naturalWidth>0),true);
  assert(await page.locator('#screen-home').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'home has no horizontal overflow');
+ // The help modal stays within the actual compact window and never mutates user settings.
+ const helpState=await page.evaluate(()=>JSON.stringify(DESK.store.get()));
+ await page.locator('#help-btn').click();
+ assert(await page.getByRole('dialog',{name:'꼬직 DESK 사용법'}).isVisible());
+ assert.equal(await page.locator('#help-btn').getAttribute('aria-expanded'),'true');
+ assert(await page.locator('#help-content').evaluate(e=>e.scrollHeight>e.clientHeight&&e.scrollWidth<=e.clientWidth+1));
+ assert(await page.locator('#help-dialog').evaluate(e=>{const r=e.getBoundingClientRect(),a=document.querySelector('#app').getBoundingClientRect();return r.left>=a.left&&r.right<=a.right&&r.top>=a.top&&r.bottom<=a.bottom;}));
+ await page.locator('#help-content').evaluate(e=>e.scrollTop=e.scrollHeight);
+ assert(await page.locator('#help-close').isVisible());
+ await page.locator('#help-close').click();
+ await page.waitForFunction(()=>document.querySelector('#help-btn').getAttribute('aria-expanded')==='false');
+ assert.equal(await page.evaluate(()=>JSON.stringify(DESK.store.get())),helpState);
+ assert.equal(await page.locator('#app').getAttribute('data-screen'),'home');
+ await page.locator('#help-btn').click();
+ assert.equal(await page.locator('#help-content').evaluate(e=>e.scrollTop),0);
+ await page.keyboard.press('Escape');
+ await page.waitForFunction(()=>!document.querySelector('#help-dialog').open);
  await page.screenshot({path:process.env.DESK_SCREENSHOT||path.join(os.tmpdir(),'desk-home.png')});
  await page.evaluate(()=>{localStorage.setItem('ccojik-desk-v1',JSON.stringify({schemaVersion:8,onboarded:true,theme:'mono',home:{dock:[]},salary:{monthly:4321000},clipboard:[{id:'test',text:'기존 복붙',category:'보고',favorite:true}],favorites:[{id:'fav-dog',name:'꼬직 기본'}]}));});await page.reload();
  await page.waitForSelector('#home-grid .home-tile'); 
@@ -301,6 +318,9 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
      const positions=await page.evaluate(()=>JSON.stringify(DESK.store.get().home.positions));
      await page.locator('#home-edit').click();await page.locator('#home-theme').selectOption(theme);await page.locator('#home-edit').click();
      assert.equal(await page.locator('html').getAttribute('data-theme'),theme);
+     await page.locator('#help-btn').click();
+     assert(await page.locator('#help-dialog').evaluate(e=>{const r=e.getBoundingClientRect(),a=document.querySelector('#app').getBoundingClientRect(),b=document.querySelector('#help-content');return r.left>=a.left&&r.right<=a.right&&r.top>=a.top&&r.bottom<=a.bottom&&b.scrollWidth<=b.clientWidth+1;}),theme+' help bounds '+width);
+     await page.locator('#help-close').click();
      assert.equal(await page.evaluate(()=>JSON.stringify(DESK.store.get().home.positions)),positions);
      assert(await page.locator('#screen-home').evaluate(e=>e.scrollWidth<=e.clientWidth+1),theme+' width '+width);
      assert(await page.locator('.tile-photo img').evaluate(e=>{const p=e.parentElement.getBoundingClientRect(),r=e.getBoundingClientRect();return r.left>=p.left-1&&r.right<=p.right+1&&r.top>=p.top-1&&r.bottom<=p.bottom+1;}),theme+' photo bounds');

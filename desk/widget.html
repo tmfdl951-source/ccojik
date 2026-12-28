@@ -29,6 +29,7 @@
   <header class="app-header">
     <h1 class="app-brand">꼬직 DESK</h1>
     <div class="app-header-actions">
+      <button type="button" class="hbtn" id="help-btn" aria-haspopup="dialog" aria-controls="help-dialog" aria-expanded="false">사용법</button>
       <button type="button" class="hbtn" id="fold-btn" aria-label="위젯 접기">접기</button>
     </div>
   </header>
@@ -543,6 +544,50 @@
     </section>
   </main>
   <footer class="home-dock"><div id="home-dock-apps" class="dock-apps" aria-label="즐겨찾기 앱 독"></div><button type="button" data-screen="home" id="home-return" aria-label="홈 화면으로">⌂ <span>홈</span></button></footer>
+  <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-title">
+    <header class="help-heading"><h2 id="help-title">꼬직 DESK 사용법</h2></header>
+    <div class="help-content" id="help-content" tabindex="0" aria-label="사용법 설명">
+      <section>
+        <h3>처음 설정 · 퇴근 카드</h3>
+        <p>홈에서 <strong>설정</strong> 앱을 열고 월급, 월 근무일, 월급일, 출퇴근·점심시간과 총 연차를 입력한 뒤 저장하세요. 퇴근까지 남은 시간과 오늘 번 돈은 근무시간이 지나면서 계산돼요. 금액은 입력한 월급 기준의 예상치예요.</p>
+      </section>
+      <section>
+        <h3>홈 화면 · 하단 독</h3>
+        <p>아이콘을 누르면 앱이 열리고 하단의 <strong>홈</strong>으로 돌아올 수 있어요. 홈의 <strong>편집</strong>에서 앱을 드래그하거나 이동 버튼으로 위치를 바꾸고, 크기와 독 배치를 설정한 뒤 완료를 누르세요.</p>
+      </section>
+      <section>
+        <h3>배경화면 · 테마 · 아이콘</h3>
+        <p><strong>꾸미기</strong>에서 배경 사진, 글꼴, 테마를 바꿀 수 있어요. 홈 편집에서 앱별 아이콘 사진을 선택하면 자동 배경 제거를 시도해요. 원본이나 기본 아이콘으로 복원할 수도 있어요.</p>
+      </section>
+      <section>
+        <h3>홈 사진 · 접기 캐릭터</h3>
+        <p><strong>꾸미기 → 홈 화면 최애 이미지</strong>에서 사진과 프레임을 바꾸고 미리보세요. <strong>접기 화면 최애 이미지</strong>에서는 접었을 때 표시되는 별도 캐릭터와 근무 현황 이미지를 설정해요.</p>
+        <p>자동 배경 제거 후 남은 배경은 직접 지우기에서 브러시로 지우세요. 복구, 브러시 크기 조절, 실행 취소도 사용할 수 있어요.</p>
+      </section>
+      <section>
+        <h3>접기 · 창 고정</h3>
+        <p>상단의 <strong>접기</strong>를 누르면 작은 화면으로 바뀌어요. 설치형 앱에서는 캐릭터나 말풍선을 누르면 다시 펼쳐져요. <strong>고정</strong>을 켜면 해당 위치에 창이 고정되고 다시 누르면 풀려요.</p>
+      </section>
+      <section>
+        <h3>회사어 · 복붙</h3>
+        <p>회사어 앱에 문장을 입력하고 대상, 상황, 말투를 선택해 변환하세요. 마음에 드는 문장은 복사하거나 복붙함에 저장할 수 있어요. 회사어 변환은 인터넷 없이 사용할 수 있어요.</p>
+      </section>
+      <section>
+        <h3>캘린더 · 연차 · D-Day</h3>
+        <p>캘린더에서 공휴일을 확인하고 날짜를 눌러 연차나 반차를 등록하세요. 설정에서 총 연차를 입력하면 남은 연차가 계산돼요. D-Day 앱에서는 중요한 날을 추가할 수 있어요.</p>
+      </section>
+      <section>
+        <h3>업무 도구</h3>
+        <p>메모장과 할 일은 이 기기에 저장돼요. 타이머는 시간을 설정해 시작하고, 계산기는 숫자와 연산 버튼으로 사용하세요.</p>
+        <p>바로가기에서 웹 주소를 등록해 홈 아이콘으로 추가하거나 수정·삭제할 수 있어요. 점심룰렛에서 메뉴를 추가하고 돌려 오늘의 메뉴를 골라보세요.</p>
+      </section>
+      <section>
+        <h3>데이터 · 업데이트</h3>
+        <p>개인 설정과 사진은 이 기기에 저장돼요. 꾸미기에서 외형 설정 파일을 내보내거나 불러올 수 있어요. Windows 설치형 앱은 정식 업데이트가 다운로드되면 안내창이 표시돼요.</p>
+      </section>
+    </div>
+    <footer class="help-footer"><button type="button" class="btn btn-primary" id="help-close" autofocus>닫기</button></footer>
+  </dialog>
 </div>
 
 <!-- 처음 쓰는 사람용 초기 설정. onboarded 가 참이면 아예 안 뜬다. -->
