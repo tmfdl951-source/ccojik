@@ -78,6 +78,46 @@ const path=require('node:path');
   await page.locator('.mini-bubble').click();
   await wait(s=>s.bounds.width===full.bounds.width&&s.bounds.height===full.bounds.height&&s.resize&&s.min[0]===320);
   assert(await page.locator('.desk-resize').isVisible());
+  // A settled bounds assertion alone missed the transient scrollbar/width
+  // jump in 400x600. Measure the first painted frames, not just the final size.
+  async function checkInstantRoutes() {
+    const failures=await page.evaluate(async()=>{
+      const app=document.querySelector('#app'),panel=document.querySelector('#content-panel');
+      const home=document.querySelector('#screen-home'),grid=document.querySelector('#home-grid');
+      const dock=document.querySelector('#home-dock-apps');
+      const nodes=[...grid.children,...dock.children];
+      const frame=()=>new Promise(requestAnimationFrame);
+      await frame();await frame();
+      const rect=e=>{const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height];};
+      const geometry=()=>[...rect(app),...rect(home),...rect(grid),...rect(dock),panel.clientWidth];
+      const baseline=geometry(),errors=[];
+      const routes=['work','calendar','translator','clip','dday','theme','settings','memo','todo','timer','calc','shortcuts','lunch'];
+      function check(name,i){
+        const screen=document.querySelector('#screen-'+name),s=getComputedStyle(screen);
+        if(s.opacity!=='1'||s.transform!=='none'||s.animationName!=='none')errors.push({name,i,opacity:s.opacity,transform:s.transform,animation:s.animationName});
+        if(name==='home'){
+          const g=geometry();
+          if(g.some((v,j)=>Math.abs(v-baseline[j])>0.5))errors.push({name,i,baseline,g});
+          if(nodes.some((n,j)=>n!==[...grid.children,...dock.children][j]))errors.push({name,i,recreated:true});
+        }
+      }
+      for(const id of routes){
+        const btn=grid.querySelector('.tile-'+id+' .home-app')||dock.querySelector('[data-id="'+id+'"]');
+        btn.click();check(id,0);await frame();check(id,1);
+        document.querySelector('#home-return').click();check('home',0);
+        for(let i=1;i<=16;i++){await frame();check('home',i);}
+      }
+      return errors;
+    });
+    assert.deepEqual(failures,[],'instant navigation must not shift or fade home, create a scrollbar, or rebuild icons');
+  }
+  await electron.evaluate(({BrowserWindow})=>{
+    const w=BrowserWindow.getAllWindows()[0];w.__deskRouteResizes=[];
+    w.on('resize',()=>w.__deskRouteResizes.push(w.getBounds()));
+  });
+  await checkInstantRoutes();
+  assert.deepEqual(await electron.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].__deskRouteResizes),[],'no native resize events during navigation');
+  console.log('PASS: immediate home geometry and persistent launcher nodes on all 13 routes at 400x600');
   // Resize once, then visit every tool. Native window dimensions must not
   // change on entry, return, edit mode, or fold/unfold.
   await electron.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(420,540));

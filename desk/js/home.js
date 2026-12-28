@@ -590,7 +590,12 @@
   }
   function enter(name) {
     if (name!=='home' && editing) edit(false);
-    if (name==='home') render();
+    // Keep the existing launcher and decoded photos mounted between routes.
+    // Appearance changes already render/refresh explicitly at their source.
+    if (name==='home') {
+      if (!$('#home-grid').childElementCount) render();
+      else $('#home-theme').value = DESK.store.get().theme;
+    }
     if (name==='memo') { if(memoDirty)renderMemos();else loadMemoEditor(tools().activeMemoId); }
     if (name==='todo') renderTodos();
     if (name==='shortcuts') renderShortcuts();

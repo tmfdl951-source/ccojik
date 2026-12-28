@@ -145,7 +145,7 @@ jobs:
             if ($draft -ne 'true') { throw 'Release already published; refusing to overwrite it' }
             gh release upload $tag @files --repo $env:GITHUB_REPOSITORY --clobber
           } else {
-            gh release create $tag @files --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title "꼬직 DESK $version" --notes "v1.1.10: 홈과 모든 기능 화면에서 창 크기 유지. 펼침 상태 기본 400×600, 사용자 수동 크기 조절 및 접기·펼치기 유지. 자동 홈 높이 조절 제거, 긴 화면은 내부 스크롤. 기존 기능과 사용자 데이터 및 자동 업데이트 유지."
+            gh release create $tag @files --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title "꼬직 DESK $version" --notes "v1.1.11: 앱 진입 및 홈 복귀 순간의 화면 이동 애니메이션 제거, 일시적 스크롤바로 인한 홈 폭 변화 방지, 아이콘 및 사진 유지. 창 크기와 위치, 사용자 설정 및 자동 업데이트 유지."
           }
           if ($LASTEXITCODE -ne 0) { throw 'Release assets upload failed' }
           gh release edit $tag --repo $env:GITHUB_REPOSITORY --draft=false --latest

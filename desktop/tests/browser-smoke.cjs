@@ -32,6 +32,30 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  assert.equal(await page.locator('#home-dock-apps [data-id]').count(),4);
  assert.equal(await page.locator('#home-photo-img').evaluate(e=>e.complete&&e.naturalWidth>0),true);
  assert(await page.locator('#screen-home').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'home has no horizontal overflow');
+ // Verify the exact reported transient: the home screen used to translate 4px,
+ // creating overflow and narrowing its grid until the 200ms animation ended.
+ await page.setViewportSize({width:400,height:600});
+ const routeFrames=await page.evaluate(async()=>{
+   const home=document.querySelector('#screen-home'),grid=document.querySelector('#home-grid'),panel=document.querySelector('#content-panel'),dock=document.querySelector('#home-dock-apps');
+   const raf=()=>new Promise(requestAnimationFrame);
+   await raf();await raf();
+   const original=grid.firstElementChild,photo=document.querySelector('#home-photo-img');
+   const dims=()=>[home.getBoundingClientRect().width,home.getBoundingClientRect().top,grid.getBoundingClientRect().width,panel.clientWidth,panel.scrollHeight];
+   const before=dims(),frames=[];
+   for(const id of ['shortcuts','theme','lunch','memo']){
+     (grid.querySelector('.tile-'+id+' .home-app')||dock.querySelector('[data-id="'+id+'"]')).click();
+     document.querySelector('#home-return').click();
+     for(let i=0;i<18;i++){
+       const css=getComputedStyle(home);
+       frames.push({id,frame:i,geometry:dims(),opacity:css.opacity,transform:css.transform,reused:grid.firstElementChild===original&&document.querySelector('#home-photo-img')===photo});
+       await raf();
+     }
+   }
+   return frames.filter(f=>f.geometry.some((v,j)=>Math.abs(v-before[j])>0.5)||f.opacity!=='1'||f.transform!=='none'||!f.reused);
+ });
+ assert.deepEqual(routeFrames,[],'home must have stable geometry from its first frame and preserve image nodes');
+ await page.setViewportSize({width:400,height:720});
+ console.log('PASS: no transient home width change, fade or image reconstruction');
  // The help modal stays within the actual compact window and never mutates user settings.
  const helpState=await page.evaluate(()=>JSON.stringify(DESK.store.get()));
  await page.locator('#help-btn').click();
