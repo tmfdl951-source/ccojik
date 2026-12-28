@@ -89,6 +89,7 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  });
  assert.deepEqual(geometry,[],'all launcher and dock label lines must fit across fonts, themes and icon sizes at '+viewport.width);
  }
+ console.log('PASS: 288 theme/font/scale/viewport combinations; all built-in launcher and dock label lines fit');
  await page.setViewportSize({width:400,height:720});
  await page.screenshot({path:process.env.DESK_SCREENSHOT||path.join(os.tmpdir(),'desk-home.png')});
  await page.evaluate(()=>{localStorage.setItem('ccojik-desk-v1',JSON.stringify({schemaVersion:8,onboarded:true,theme:'mono',home:{dock:[]},salary:{monthly:4321000},clipboard:[{id:'test',text:'기존 복붙',category:'보고',favorite:true}],favorites:[{id:'fav-dog',name:'꼬직 기본'}]}));});await page.reload();
