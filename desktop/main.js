@@ -6,7 +6,8 @@ const path = require('node:path');
 const fs = require('node:fs');
 const http = require('node:http');
 
-const FULL_DEFAULT = { width: 400, height: 720 };
+const FULL_DEFAULT = { width: 400, height: 600 };
+const FULL_MIN = { width: 320, height: 400 };
 const COLLAPSED = { width: 270, height: 285 };
 const LOCAL_HOST = '127.0.0.1';
 const LOCAL_PORT = 43119;
@@ -17,8 +18,6 @@ if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
 let win = null;
 let fullBounds = null;
 let collapsed = false;
-let homeCompact = false;
-let regularHeight = FULL_DEFAULT.height;
 let server = null;
 let updateTimer = null;
 let updateDialogOpen = false;
@@ -262,7 +261,7 @@ function applyCollapsed(next) {
     }), true);
   } else {
     win.setResizable(true);
-    win.setMinimumSize(320, homeCompact ? 400 : 600);
+    win.setMinimumSize(FULL_MIN.width, FULL_MIN.height);
     const target = fullBounds ? {...fullBounds,x:win.getBounds().x,y:win.getBounds().y} : {
       ...win.getBounds(),
       width: FULL_DEFAULT.width,
@@ -276,25 +275,6 @@ function applyCollapsed(next) {
   win.setIgnoreMouseEvents(false);
 }
 
-// The renderer reports its natural home height, not a viewport-dependent value.
-function applyHomeHeight(value) {
-  if (!win || win.isDestroyed() || collapsed || win.isMaximized() || win.isFullScreen()) return;
-  const bounds = win.getBounds();
-  if (value === null) {
-    if (!homeCompact) return;
-    homeCompact = false;
-    win.setMinimumSize(320,600);
-    win.setBounds(positionedBounds({...bounds,height:Math.max(600,regularHeight)}));
-    return;
-  }
-  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return;
-  if (!homeCompact) regularHeight = Math.max(600,bounds.height);
-  homeCompact = true;
-  win.setMinimumSize(320,400);
-  const height = Math.min(regularHeight,Math.max(400,Math.ceil(value)));
-  if (Math.abs(bounds.height-height)>1) win.setBounds(positionedBounds({...bounds,height}));
-}
-
 function createWindow() {
   pinAnchor=loadPin();
   win = new BrowserWindow({
@@ -302,8 +282,8 @@ function createWindow() {
     width: FULL_DEFAULT.width,
     height: FULL_DEFAULT.height,
     icon: iconPath(),
-    minWidth: 320,
-    minHeight: 600,
+    minWidth: FULL_MIN.width,
+    minHeight: FULL_MIN.height,
     maxWidth: 700,
     maxHeight: 1000,
     frame: false,
@@ -356,10 +336,6 @@ function createWindow() {
   });
 }
 
-ipcMain.on('desk:home-height', (event, height) => {
-  if (win && event.sender === win.webContents) applyHomeHeight(height);
-});
-
 ipcMain.on('desk:set-collapsed', (event, value) => {
   if (win && event.sender === win.webContents) applyCollapsed(value);
 });
@@ -378,7 +354,7 @@ ipcMain.on('desk:window-gesture', (event, payload) => {
   if (kind === 'move' && collapsed) {
     win.setBounds(positionedBounds({...b,x:Math.round(b.x+dx),y:Math.round(b.y+dy)}));
   } else if (kind === 'resize' && !collapsed) {
-    win.setBounds(positionedBounds({...b,width:Math.max(320,Math.min(700,Math.round(b.width+dx))),height:Math.max(homeCompact?400:600,Math.min(1000,Math.round(b.height+dy)))}));
+    win.setBounds(positionedBounds({...b,width:Math.max(FULL_MIN.width,Math.min(700,Math.round(b.width+dx))),height:Math.max(FULL_MIN.height,Math.min(1000,Math.round(b.height+dy)))}));
   }
 });
 

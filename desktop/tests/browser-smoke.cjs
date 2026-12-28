@@ -113,11 +113,14 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  await page.locator('#home-return').click();assert.deepEqual(await noFrameStyle(),['rgba(0, 0, 0, 0)','contain','none']);
  assert.equal(await page.locator('#home-grid .home-tile').count(),14);
  assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('#home-grid')).gridTemplateColumns.split(' ').length),4);
- const homeHeight=await page.locator('#app').evaluate(e=>e.getBoundingClientRect().height);assert(homeHeight<680,'home must fit its content');
- const dockGap=()=>page.evaluate(()=>document.querySelector('#home-dock-apps').getBoundingClientRect().top-document.querySelector('#home-grid').getBoundingClientRect().bottom);
- assert((await dockGap())>=0&&(await dockGap())<30,'dock must follow the last grid row');
+ const shellSize=()=>page.locator('#app').evaluate(e=>{const r=e.getBoundingClientRect();return [r.width,r.height];});
+ const homeSize=await shellSize();assert.equal(homeSize[1],680,'home uses the same expanded shell as apps');
+ const dockGap=()=>page.evaluate(()=>{const p=document.querySelector('#content-panel');p.scrollTop=p.scrollHeight;return document.querySelector('#home-dock-apps').getBoundingClientRect().top-document.querySelector('#home-grid').getBoundingClientRect().bottom;});
+ assert((await dockGap())>=-1,'last row must be scrollable above the dock');await page.locator('#content-panel').evaluate(e=>e.scrollTop=0);
+ await page.locator('#home-edit').click();assert.deepEqual(await shellSize(),homeSize);await page.locator('#home-edit').click();assert.deepEqual(await shellSize(),homeSize);
  for(const id of ['work','calendar','translator','clip','dday','theme','settings','memo','todo','timer','calc','shortcuts','lunch']){
   await page.locator('.tile-'+id+' .home-app').click(); assert(await page.locator('#screen-'+id).isVisible());
+  assert.deepEqual(await shellSize(),homeSize,id+' changed the expanded shell');
   if(id==='translator'){
    assert.equal(await page.locator('#app').evaluate(e=>e.getBoundingClientRect().height),680);
    await page.locator('#tr-input').fill('오늘 3시까지 50만원 입금 확인해줘');
@@ -216,6 +219,7 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
    await page.setViewportSize({width:400,height:720});
    for(const k of ['7','×','8','='])await page.locator('#calc-keys button').filter({hasText:new RegExp('^'+k.replace(/[.*+?^$${}()|[\]\\]/g,'\\$&')+'$')}).click();assert.equal(await page.locator('#calc-display').textContent(),'56');}
   await page.locator('#home-return').click();
+  assert.deepEqual(await shellSize(),homeSize,id+' changed the home size upon return');
  }
  // Add, pin and execute a personal link without leaving the testing context.
  await page.locator('.tile-shortcuts .home-app').click();await page.locator('#shortcut-name').fill('회의 노션');await page.locator('#shortcut-url').fill('https://example.com/notes');await page.locator('#shortcut-save').click();

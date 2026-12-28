@@ -30,7 +30,7 @@ const path=require('node:path');
   assert.equal(await page.locator('html').getAttribute('data-theme'),'mocha');
   const snapshot=()=>electron.evaluate(({BrowserWindow})=>{const w=BrowserWindow.getAllWindows()[0];return {bounds:w.getBounds(),min:w.getMinimumSize(),resize:w.isResizable(),pin:w.isAlwaysOnTop(),movable:w.isMovable(),minimized:w.isMinimized()};});
   const wait=async predicate=>{for(let i=0;i<40;i++){const s=await snapshot();if(predicate(s))return s;await new Promise(r=>setTimeout(r,150));}throw Error('window state did not change: '+JSON.stringify(await snapshot()));};
-  const full=await wait(s=>s.bounds.height<720&&s.min[1]===400);
+  const full=await wait(s=>s.bounds.height===600&&s.min[1]===400);
   // Check the original screenshot failure inside the real packaged Electron window.
   const dockErrors=await page.evaluate(()=>{
     const root=document.documentElement,oldTheme=root.dataset.theme;root.dataset.theme='retro98';
@@ -47,7 +47,7 @@ const path=require('node:path');
   assert.deepEqual((await snapshot()).bounds,full.bounds);
   await page.locator('#help-close').click();
   assert.equal(await page.locator('#app').getAttribute('data-screen'),'home');
-  await page.locator('#home-dock-apps [data-id=memo]').click();await wait(s=>s.bounds.height>=600&&s.min[1]===600);
+  await page.locator('#home-dock-apps [data-id=memo]').click();await wait(s=>s.bounds.height===full.bounds.height&&s.min[1]===400);
   await page.locator('#memo-new').click();
   await page.locator('#memo-title').fill('첫 메모');await page.locator('#memo-text').fill('첫 메모 내용');await page.locator('#memo-save').click();
   await page.locator('#memo-new').click();await page.locator('#memo-text').fill('둘째 메모 내용');await page.locator('#memo-save').click();
@@ -78,13 +78,35 @@ const path=require('node:path');
   await page.locator('.mini-bubble').click();
   await wait(s=>s.bounds.width===full.bounds.width&&s.bounds.height===full.bounds.height&&s.resize&&s.min[0]===320);
   assert(await page.locator('.desk-resize').isVisible());
+  // Resize once, then visit every tool. Native window dimensions must not
+  // change on entry, return, edit mode, or fold/unfold.
+  await electron.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(420,540));
+  const custom=await wait(s=>s.bounds.width===420&&s.bounds.height===540);
+  async function sameSize(label){
+    await page.waitForTimeout(80);
+    const s=await snapshot();
+    assert.deepEqual([s.bounds.width,s.bounds.height],[custom.bounds.width,custom.bounds.height],label);
+    assert.equal(s.min[1],400,label+' minHeight');
+  }
+  for(const id of ['work','calendar','translator','clip','dday','theme','settings','memo','todo','timer','calc','shortcuts','lunch']){
+    await page.locator('#home-grid .tile-'+id+' .home-app,#home-dock-apps [data-id="'+id+'"]').click();
+    await page.locator('#screen-'+id).waitFor({state:'visible'});await sameSize(id+' open');
+    await page.locator('#home-return').click();await sameSize(id+' home');
+  }
+  await page.locator('#home-edit').click();await sameSize('edit');await page.locator('#home-edit').click();await sameSize('edit done');
+  await page.locator('#fold-btn').click();await wait(s=>s.bounds.width===270&&s.bounds.height===285);
+  await page.locator('.mini-bubble').click();await wait(s=>s.bounds.width===420&&s.bounds.height===540);
+  await sameSize('unfold');
+  await electron.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(400,600));
+  await wait(s=>s.bounds.width===400&&s.bounds.height===600);
+  console.log('PASS: fixed expanded window size on 13 app routes, edit and fold/unfold');
   await page.locator('#desktop-pin-btn').click();const locked=await wait(s=>s.pin!==full.pin);
   const pos=s=>[s.bounds.x,s.bounds.y];
   assert.equal(await page.locator('#desktop-pin-btn').getAttribute('aria-pressed'),'true');
   assert.equal(await page.locator('.app-header').evaluate(e=>getComputedStyle(e).webkitAppRegion),'no-drag');
   if(process.platform==='win32')assert.equal(locked.movable,false);
   // Full window and folded character must keep the same anchor even during layout changes.
-  await page.locator('#home-dock-apps [data-id=memo]').click();const expanded=await wait(s=>s.bounds.height>=600);
+  await page.locator('#home-dock-apps [data-id=memo]').click();const expanded=await wait(s=>s.bounds.height===full.bounds.height&&s.min[1]===400);
   assert.deepEqual(pos(expanded),pos(locked));
   await page.locator('#home-return').click();await wait(s=>s.bounds.height===full.bounds.height);
   await page.locator('#fold-btn').click();const mini=await wait(s=>s.bounds.width===270&&s.bounds.height===285);

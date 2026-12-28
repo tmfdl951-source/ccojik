@@ -141,26 +141,5 @@ window.addEventListener('DOMContentLoaded', async () => {
   });
   new MutationObserver(()=>{if(!app.classList.contains('is-collapsed'))passThrough=false;}).observe(app,{attributes:true,attributeFilter:['class']});
 
-  const home = document.getElementById('screen-home');
-  const grid = document.getElementById('home-grid');
-  const header = document.querySelector('.app-header');
-  if (!home || !grid || !header) return;
-  let frame = 0, previous;
-  function syncHomeHeight() {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => {
-      if (app.classList.contains('is-collapsed')) { previous=undefined; return; }
-      const isHome = app.dataset.screen === 'home' && !grid.classList.contains('editing') && !home.hidden;
-      const height = isHome ? Math.ceil(home.scrollHeight + header.offsetHeight + 2) : null;
-      if (height !== previous) { previous=height; ipcRenderer.send('desk:home-height',height); }
-    });
-  }
-  const resize = new ResizeObserver(syncHomeHeight);
-  resize.observe(home);
-  resize.observe(header);
-  resize.observe(grid);
-  const changes = new MutationObserver(syncHomeHeight);
-  changes.observe(app,{attributes:true,attributeFilter:['class','data-screen']});
-  changes.observe(grid,{attributes:true,attributeFilter:['class']});
-  syncHomeHeight();
+  // Expanded window dimensions belong to the user, never to the active screen.
 });
