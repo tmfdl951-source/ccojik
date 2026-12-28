@@ -145,8 +145,30 @@ jobs:
             if ($draft -ne 'true') { throw 'Release already published; refusing to overwrite it' }
             gh release upload $tag @files --repo $env:GITHUB_REPOSITORY --clobber
           } else {
-            gh release create $tag @files --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title "꼬직 DESK $version" --notes "v1.1.6: 홈 사진 프레임 전체 무문구, 달력·계산기 창 높이에 맞춤, 대한민국 공휴일·명절·대체공휴일(2024~2027 확정 자료), 창 위치 잠금·접기 유지 및 재실행 시 잠금 복원. 기존 글꼴과 사용자 데이터 유지."
+            gh release create $tag @files --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title "꼬직 DESK $version" --notes "v1.1.7: 사용법 안내창 추가(테마별 적용·스크롤·닫기), 회사어 확인·요청·재촉·보고·거절·사과 상황별 변환 및 대상·말투 독립 적용 강화. 기존 홈 꾸미기, 급여·연차, 이미지, 사용자 설정과 자동 업데이트 유지."
           }
           if ($LASTEXITCODE -ne 0) { throw 'Release assets upload failed' }
           gh release edit $tag --repo $env:GITHUB_REPOSITORY --draft=false --latest
           if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }
+
+          # Confirm the stable feed consumed by earlier installed versions actually points to this release.
+          $isLatest = $false
+          for ($attempt = 0; $attempt -lt 12; $attempt++) {
+            $latestTag = gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" --jq '.tag_name'
+            if ($LASTEXITCODE -eq 0 -and $latestTag -eq $tag) { $isLatest = $true; break }
+            Start-Sleep -Seconds 5
+          }
+          if (-not $isLatest) { throw 'Latest stable release endpoint has not switched to the new version' }
+          $release = gh release view $tag --repo $env:GITHUB_REPOSITORY --json isDraft,isPrerelease,assets | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $release.isDraft -or $release.isPrerelease) { throw 'Stable release not available' }
+          $names = @($release.assets | ForEach-Object { $_.name })
+          foreach ($required in @("ccojik-desk-windows-setup-$version.exe","ccojik-desk-windows-setup-$version.exe.blockmap","ccojik-desk-windows-portable-$version.exe","latest.yml")) {
+            if ($names -notcontains $required) { throw "Published update asset missing: $required" }
+          }
+          $verifyDir = Join-Path $env:RUNNER_TEMP "ccojik-release-metadata-$version"
+          New-Item -ItemType Directory -Force -Path $verifyDir | Out-Null
+          gh release download $tag --repo $env:GITHUB_REPOSITORY --pattern 'latest.yml' --dir $verifyDir --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'Published metadata download failed' }
+          $published = Get-Item (Join-Path $verifyDir 'latest.yml') -ErrorAction Stop
+          if ((Get-FileHash $published.FullName -Algorithm SHA256).Hash -ne (Get-FileHash 'dist/latest.yml' -Algorithm SHA256).Hash) { throw 'Published metadata differs from verified build' }
+          Write-Host "Stable update feed verified: $tag"
