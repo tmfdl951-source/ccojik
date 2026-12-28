@@ -49,6 +49,47 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  assert.equal(await page.locator('#help-content').evaluate(e=>e.scrollTop),0);
  await page.keyboard.press('Escape');
  await page.waitForFunction(()=>!document.querySelector('#help-dialog').open);
+ // Reproduce the reported 4-icon dock in a compact window. Checking the text
+ // line itself (not just the outer grid) catches the old retro border/flex shrink bug.
+ for(const viewport of [{width:320,height:560},{width:400,height:720}]){
+ await page.setViewportSize(viewport);
+ const geometry = await page.evaluate(async()=>{
+   const fonts=['moduBold','moduLight','saeum','tteunteun','system','hyunok'];
+   const themes=['mono','retro98','lavender','cream-pink','mint','butter','sky','mocha'];
+   const root=document.documentElement,oldTheme=root.dataset.theme,oldFont=root.dataset.deskFont;
+   const buttons=[...document.querySelectorAll('.home-grid .home-tile:not(.tile-widget) > .home-app,.dock-app')];
+   const scaleNodes=buttons.map(b=>b.classList.contains('dock-app')?b:b.parentElement);
+   const oldScales=scaleNodes.map(n=>n.style.getPropertyValue('--icon-scale'));
+   const errors=[];
+   try {
+     for(const font of fonts){
+       window.CCOJIK_FONTS.set(font);
+       await new Promise(requestAnimationFrame);await document.fonts.ready;
+       for(const theme of themes){
+         root.dataset.theme=theme;
+         for(const scale of ['0.75','1','1.15']){
+           scaleNodes.forEach(n=>n.style.setProperty('--icon-scale',scale));
+           for(const b of buttons){
+             const label=b.querySelector('.home-app-label'),icon=b.querySelector('.home-app-icon');
+             const l=label.getBoundingClientRect(),i=icon.getBoundingClientRect(),p=b.getBoundingClientRect(),cs=getComputedStyle(label);
+             const line=parseFloat(cs.lineHeight)+parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom);
+             const range=document.createRange();range.selectNodeContents(label);const ink=range.getBoundingClientRect();
+             if(l.height+1<line||label.scrollHeight>label.clientHeight+1||label.scrollWidth>label.clientWidth+1||l.bottom>p.bottom+1||l.top<p.top-1||i.bottom>l.top+1||i.height<12||ink.bottom>l.bottom+1||ink.top<l.top-1){
+               errors.push({font,theme,scale,app:label.textContent,labelHeight:l.height,line,scroll:label.scrollHeight,client:label.clientHeight,labelWidth:l.width,scrollWidth:label.scrollWidth,iconHeight:i.height,inkTop:ink.top-l.top,inkBottom:ink.bottom-l.bottom});
+             }
+           }
+         }
+       }
+     }
+   }finally{
+     root.dataset.theme=oldTheme;window.CCOJIK_FONTS.set(oldFont);
+     scaleNodes.forEach((n,i)=>n.style.setProperty('--icon-scale',oldScales[i]));
+   }
+   return errors;
+ });
+ assert.deepEqual(geometry,[],'all launcher and dock label lines must fit across fonts, themes and icon sizes at '+viewport.width);
+ }
+ await page.setViewportSize({width:400,height:720});
  await page.screenshot({path:process.env.DESK_SCREENSHOT||path.join(os.tmpdir(),'desk-home.png')});
  await page.evaluate(()=>{localStorage.setItem('ccojik-desk-v1',JSON.stringify({schemaVersion:8,onboarded:true,theme:'mono',home:{dock:[]},salary:{monthly:4321000},clipboard:[{id:'test',text:'기존 복붙',category:'보고',favorite:true}],favorites:[{id:'fav-dog',name:'꼬직 기본'}]}));});await page.reload();
  await page.waitForSelector('#home-grid .home-tile'); 

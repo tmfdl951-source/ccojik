@@ -31,6 +31,17 @@ const path=require('node:path');
   const snapshot=()=>electron.evaluate(({BrowserWindow})=>{const w=BrowserWindow.getAllWindows()[0];return {bounds:w.getBounds(),min:w.getMinimumSize(),resize:w.isResizable(),pin:w.isAlwaysOnTop(),movable:w.isMovable(),minimized:w.isMinimized()};});
   const wait=async predicate=>{for(let i=0;i<40;i++){const s=await snapshot();if(predicate(s))return s;await new Promise(r=>setTimeout(r,150));}throw Error('window state did not change: '+JSON.stringify(await snapshot()));};
   const full=await wait(s=>s.bounds.height<720&&s.min[1]===400);
+  // Check the original screenshot failure inside the real packaged Electron window.
+  const dockErrors=await page.evaluate(()=>{
+    const root=document.documentElement,oldTheme=root.dataset.theme;root.dataset.theme='retro98';
+    try{
+      return [...document.querySelectorAll('.dock-app')].filter(b=>{
+        const l=b.querySelector('.home-app-label'),i=b.querySelector('.home-app-icon'),r=l.getBoundingClientRect(),p=b.getBoundingClientRect(),s=getComputedStyle(l);
+        return r.height+1<parseFloat(s.lineHeight)+parseFloat(s.paddingTop)+parseFloat(s.paddingBottom)||l.scrollHeight>l.clientHeight+1||l.scrollWidth>l.clientWidth+1||r.bottom>p.bottom+1||i.getBoundingClientRect().bottom>r.top+1;
+      }).map(b=>b.textContent);
+    }finally{root.dataset.theme=oldTheme;}
+  });
+  assert.deepEqual(dockErrors,[],'Retro 98 dock labels must not clip in Electron');
   await page.locator('#help-btn').click();
   assert(await page.getByRole('dialog',{name:'꼬직 DESK 사용법'}).isVisible());
   assert.deepEqual((await snapshot()).bounds,full.bounds);

@@ -145,7 +145,7 @@ jobs:
             if ($draft -ne 'true') { throw 'Release already published; refusing to overwrite it' }
             gh release upload $tag @files --repo $env:GITHUB_REPOSITORY --clobber
           } else {
-            gh release create $tag @files --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title "꼬직 DESK $version" --notes "v1.1.7: 사용법 안내창 추가(테마별 적용·스크롤·닫기), 회사어 확인·요청·재촉·보고·거절·사과 상황별 변환 및 대상·말투 독립 적용 강화. 기존 홈 꾸미기, 급여·연차, 이미지, 사용자 설정과 자동 업데이트 유지."
+            gh release create $tag @files --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title "꼬직 DESK $version" --notes "v1.1.8: Retro 98 등 모든 테마의 홈 앱·하단 독 텍스트 잘림 수정. 글꼴·아이콘 크기·작은 창에서도 라벨 영역을 확보하도록 레이아웃 개선. 기존 사용법, 회사어, 꾸미기, 사용자 데이터 및 자동 업데이트 유지."
           }
           if ($LASTEXITCODE -ne 0) { throw 'Release assets upload failed' }
           gh release edit $tag --repo $env:GITHUB_REPOSITORY --draft=false --latest
