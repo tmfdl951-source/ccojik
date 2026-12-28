@@ -81,3 +81,38 @@ test('recipient and tone independently change recommended and brief workplace me
  const phrases=recipients.map(relation=>desk.translator.translateOfficeText({text:samples[0][0],relation,tone:'soft',intent:'요청'}).recommended);
  [/번거로우시겠지만/,/혹시/,/확인해 줄/,/안내해 주시면/].forEach((pattern,i)=>assert.match(phrases[i],pattern));
 });
+
+test('all six explicit situations change the same message independently for every recipient and tone',()=>{
+ const cases=['클린본 언제까지 받을 수 있나요','계약서 검토해주세요','오늘 3시까지 50만원 입금 확인해줘','자료 부탁드립니다','보고서 작업 완료했어','자료 아직 안왔어요','내일까지 보내기 어려울 것 같아','회신 늦어서 미안해','수정본은 금요일까지 발송할 예정입니다','회의 일정','광고 소재 언제 완료돼요?','파일 업로드해주세요','이 건 진행 상황 어떻게 됐나요','일정이 맞나요?'];
+ const intents=['확인','요청','재촉','보고','거절','사과'];
+ for(const text of cases)for(const relation of ['상사','동료','후배','거래처'])for(const tone of ['soft','base','firm']){
+  const results=intents.map(intent=>desk.translator.translateOfficeText({text,relation,tone,intent}));
+  for(const field of ['recommended','short']){
+   assert.equal(new Set(results.map(r=>r[field])).size,6,text+' '+relation+' '+tone+' '+field+' '+JSON.stringify(results));
+   for(const r of results){assert(r.changed,text);assert(r[field].trim());if(text.includes('50만원')){assert.match(r[field],/50만원/);assert.match(r[field],/오늘 3시까지/);}}
+  }
+  for(let j=0;j<intents.length;j++)assert.equal(results[j].intent,intents[j]);
+ }
+});
+test('situations express their actual purpose and automatic detection separates a normal date inquiry from urgency',()=>{
+ const text='클린본 언제까지 받을 수 있나요';
+ const get=(intent,source=text)=>desk.translator.translateOfficeText({text:source,relation:'동료',tone:'base',intent});
+ assert.match(get('확인').recommended,/확인 부탁/);
+ assert.match(get('요청').recommended,/공유 부탁/);
+ assert.match(get('재촉').recommended,/빠른|신속|바로/);
+ assert.match(get('보고').recommended,/확인이 필요한 사항/);
+ assert.match(get('거절').recommended,/확답.*어려/);
+ assert.match(get('사과').recommended,/미안|죄송/);
+ assert.equal(get('자동').intent,'확인');
+ assert.equal(get('자동','자료 아직 안왔어요').intent,'재촉');
+ assert.equal(get('자동','금요일까지 발송할 예정입니다').intent,'보고');
+ for(const intent of ['확인','요청','재촉','보고','거절','사과']){
+  const r=get(intent);
+  assert(!/완료했습니다|받았습니다|전달했습니다/.test(r.recommended));
+  assert.match(r.recommended,/클린본/);
+ }
+ assert.match(get('요청','금요일까지 발송할 예정입니다').recommended,/금요일까지 발송할 예정입니다/);
+ assert.doesNotMatch(get('거절','이번에는 진행이 어려워요').recommended,/진행이 진행/);
+ assert.match(get('거절','내일까지 보내기 어려울 것 같아').recommended,/내일까지 보내기/);
+ assert.match(get('거절','자료 보내줘').comment,/초안/);
+});

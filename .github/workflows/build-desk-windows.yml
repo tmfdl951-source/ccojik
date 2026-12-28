@@ -8,6 +8,7 @@ on:
       - desk-windows-app
       - desk-phone-home-test
       - feature/desk-113-improvements
+      - desk-release-candidate-117
     tags:
       - 'v*'
     paths:
@@ -20,7 +21,7 @@ permissions:
 
 jobs:
   browser-regression:
-    if: "github.ref == 'refs/heads/desk-phone-home-test' || github.ref == 'refs/heads/feature/desk-113-improvements' || startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release-desk]')"
+    if: "github.ref == 'refs/heads/desk-release-candidate-117' || github.ref == 'refs/heads/desk-phone-home-test' || github.ref == 'refs/heads/feature/desk-113-improvements' || startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release-desk]')"
     runs-on: windows-latest
     defaults:
       run:
@@ -81,7 +82,7 @@ jobs:
         run: npm run dist
 
       - name: Installed Windows EXE smoke
-        if: "github.ref == 'refs/heads/desk-phone-home-test' || github.ref == 'refs/heads/feature/desk-113-improvements' || startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release-desk]')"
+        if: "github.ref == 'refs/heads/desk-release-candidate-117' || github.ref == 'refs/heads/desk-phone-home-test' || github.ref == 'refs/heads/feature/desk-113-improvements' || startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release-desk]')"
         shell: pwsh
         run: |
           npm install --no-save playwright@1.56.1
@@ -102,7 +103,8 @@ jobs:
         run: |
           $version = node -p "require('./package.json').version"
           $setup = Get-Item "dist/ccojik-desk-windows-setup-$version.exe" -ErrorAction Stop
-          $metadata = Get-Content 'dist/latest.yml' -Raw -ErrorAction Stop
+          $metadataFile = if (Test-Path 'dist/latest.yml') { 'dist/latest.yml' } elseif ($version -match '-rc\.' -and (Test-Path 'dist/rc.yml')) { 'dist/rc.yml' } else { throw 'Update metadata missing' }
+          $metadata = Get-Content $metadataFile -Raw -ErrorAction Stop
           if ($metadata -notmatch [regex]::Escape($setup.Name)) { throw 'latest.yml does not reference the installer' }
           $sha = [Convert]::ToBase64String([Convert]::FromHexString((Get-FileHash $setup.FullName -Algorithm SHA512).Hash))
           if (-not $metadata.Contains($sha)) { throw 'Installer SHA512 mismatch' }
@@ -115,12 +117,13 @@ jobs:
           path: |
             desktop/dist/*.exe
             desktop/dist/latest.yml
+            desktop/dist/rc.yml
             desktop/dist/*.blockmap
           if-no-files-found: error
           retention-days: 30
 
       - name: Publish complete GitHub Release
-        if: "github.ref != 'refs/heads/desk-phone-home-test' && github.ref != 'refs/heads/feature/desk-113-improvements' && (startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release-desk]'))"
+        if: "github.ref != 'refs/heads/desk-release-candidate-117' && github.ref != 'refs/heads/desk-phone-home-test' && github.ref != 'refs/heads/feature/desk-113-improvements' && (startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release-desk]'))"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: pwsh

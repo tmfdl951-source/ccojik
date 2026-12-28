@@ -93,6 +93,21 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
     }
     for(let i=0;i<2;i++)assert.equal(new Set(outputs.map(r=>r[i])).size,4,label+' '+JSON.stringify(outputs));
    }
+   // Selecting situation alone updates both result cards without changing recipient or tone.
+   for(const relation of ['상사','동료','후배','거래처']){
+    const recipient=page.locator('#chips-relation').getByRole('button',{name:relation,exact:true});await recipient.click();
+    for(const tone of ['부드럽게','기본','단호하게']){
+     const toneBtn=page.locator('#chips-tone').getByRole('button',{name:tone,exact:true});await toneBtn.click();
+     const results=[];
+     for(const intent of ['확인','요청','재촉','보고','거절','사과']){
+      await page.locator('#chips-intent').getByRole('button',{name:intent,exact:true}).click();
+      assert.equal(await recipient.getAttribute('aria-pressed'),'true');assert.equal(await toneBtn.getAttribute('aria-pressed'),'true');
+      const pair=await page.locator('#tr-results .result-text').allTextContents();
+      assert.equal(pair.length,2);pair.forEach(t=>assert.match(t,/클린본/));results.push(pair);
+     }
+     for(let i=0;i<2;i++)assert.equal(new Set(results.map(p=>p[i])).size,6,relation+' '+tone+' '+JSON.stringify(results));
+    }
+   }
    assert(Number.parseFloat(await page.locator('#tr-results .result-text').first().evaluate(e=>getComputedStyle(e).fontSize))>=16);
 
   }

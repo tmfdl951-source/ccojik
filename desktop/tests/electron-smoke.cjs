@@ -83,6 +83,19 @@ const path=require('node:path');
   await page.getByRole('button',{name:'최소화',exact:true}).click();await wait(s=>s.minimized);
   await electron.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].restore());await wait(s=>!s.minimized);
   assert(await page.locator('#screen-home').isVisible());
+  // On the real installed application, switching only the situation must re-render both cards.
+  await page.locator('.tile-translator .home-app').click();
+  await page.locator('#tr-input').fill('클린본 언제까지 받을 수 있나요');await page.locator('#tr-run').click();
+  await page.locator('#chips-relation').getByRole('button',{name:'거래처',exact:true}).click();
+  await page.locator('#chips-tone').getByRole('button',{name:'기본',exact:true}).click();
+  const situationResults=[];
+  for(const intent of ['확인','요청','재촉','보고','거절','사과']){
+    await page.locator('#chips-intent').getByRole('button',{name:intent,exact:true}).click();
+    const pair=await page.locator('#tr-results .result-text').allTextContents();
+    assert.equal(pair.length,2);pair.forEach(t=>assert.match(t,/클린본/));situationResults.push(pair);
+  }
+  for(let i=0;i<2;i++)assert.equal(new Set(situationResults.map(p=>p[i])).size,6);
+  await page.locator('#home-return').click();
   // Use a real uploaded favourite and ensure the exact image survives collapse/reopen.
   await page.locator('.tile-theme .home-app').click();
   const b64=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=30;c.height=30;const x=c.getContext('2d');x.fillStyle='#e04080';x.fillRect(3,3,24,24);return c.toDataURL('image/png').split(',')[1]});
