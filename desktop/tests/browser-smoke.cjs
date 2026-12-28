@@ -92,7 +92,7 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  console.log('PASS: 288 theme/font/scale/viewport combinations; all built-in launcher and dock label lines fit');
  await page.setViewportSize({width:400,height:720});
  await page.screenshot({path:process.env.DESK_SCREENSHOT||path.join(os.tmpdir(),'desk-home.png')});
- await page.evaluate(()=>{localStorage.setItem('ccojik-desk-v1',JSON.stringify({schemaVersion:8,onboarded:true,theme:'mono',home:{dock:[]},salary:{monthly:4321000},clipboard:[{id:'test',text:'기존 복붙',category:'보고',favorite:true}],favorites:[{id:'fav-dog',name:'꼬직 기본'}]}));});await page.reload();
+ await page.evaluate(()=>{localStorage.setItem('ccojik-desk-v1',JSON.stringify({schemaVersion:8,onboarded:true,theme:'mono',home:{dock:[]},tools:{memo:'이전 메모 내용'},salary:{monthly:4321000},clipboard:[{id:'test',text:'기존 복붙',category:'보고',favorite:true}],favorites:[{id:'fav-dog',name:'꼬직 기본'}]}));});await page.reload();
  await page.waitForSelector('#home-grid .home-tile'); 
  const noFrameStyle=()=>page.locator('#home-photo-img').evaluate(e=>{const s=getComputedStyle(e);return [s.backgroundColor,s.objectFit,s.clipPath]});
  assert.deepEqual(await noFrameStyle(),['rgba(0, 0, 0, 0)','contain','none']);
@@ -188,7 +188,25 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
    await page.setViewportSize({width:400,height:720});
   }
   if(id==='clip') assert(await page.getByText('기존 복붙').isVisible());
-  if(id==='memo') await page.locator('#memo-text').fill('persist me');
+  if(id==='memo'){
+   assert.equal(await page.locator('#memo-text').inputValue(),'이전 메모 내용');
+   assert.equal(await page.locator('#memo-list .memo-row').count(),1);
+   await page.locator('#memo-title').fill('첫 번째 메모');
+   await page.locator('#memo-text').fill('persist me');
+   await page.locator('#memo-save').click();
+   await page.locator('#memo-new').click();
+   assert.equal(await page.locator('#memo-text').inputValue(),'');
+   assert.equal(await page.locator('#memo-title').inputValue(),'');
+   await page.locator('#memo-title').fill('두 번째 메모');
+   await page.locator('#memo-text').fill('다른 메모 내용');
+   await page.locator('#memo-save').click();
+   assert.equal(await page.locator('#memo-list .memo-row').count(),2);
+   await page.getByRole('button',{name:'첫 번째 메모 열기',exact:true}).click();
+   assert.equal(await page.locator('#memo-text').inputValue(),'persist me');
+   await page.locator('#memo-new').click();
+   assert.equal(await page.locator('#memo-list .memo-row').count(),2);
+   await page.getByRole('button',{name:'첫 번째 메모 열기',exact:true}).click();
+  }
   if(id==='todo'){await page.locator('#todo-text').fill('weekly report');await page.locator('#todo-form button').click();await page.locator('#todo-list input').check();}
   if(id==='timer'){await page.locator('#timer-minutes').fill('1');await page.locator('#timer-minutes').dispatchEvent('change');await page.locator('#timer-start').click();assert.equal(await page.locator('#timer-start').textContent(),'일시정지');}
   if(id==='calc'){
@@ -277,7 +295,13 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  await page.locator('#home-edit-done').click();await page.locator('#fold-btn').click();assert(await page.locator('#app').evaluate(e=>e.classList.contains('is-collapsed')));assert(await page.locator('#summary').isVisible());assert(!(await page.locator('#content-panel').isVisible()));await page.locator('#fold-btn').click();
  await page.reload();await page.waitForSelector('.tile-memo img');assert(await page.locator('.tile-'+linkId).count());assert.equal(await page.evaluate(()=>DESK.store.get().tools.lunch.last),result);
  await page.locator('.tile-lunch .home-app').click();assert.equal(await page.locator('#lunch-result').innerText(),result);assert(await page.evaluate(()=>{const x=DESK.store.get().tools.lunch,angle=parseFloat(document.querySelector('#lunch-wheel').style.transform.slice(7));const index=Math.floor(((360-angle%360)%360)/(360/x.menus.length));return x.menus[index]===x.last;}));await page.locator('#home-return').click();assert(await page.locator('.tile-photo .frame-flower').isVisible());assert.deepEqual(await page.evaluate(()=>DESK.store.get().home.positions.memo),memoPos);assert.equal(await page.evaluate(()=>DESK.store.get().home.iconScales.memo),1.15);
- await page.locator('.tile-memo .home-app').click();assert.equal(await page.locator('#memo-text').inputValue(),'persist me');await page.locator('#home-return').click();
+ await page.locator('.tile-memo .home-app').click();assert.equal(await page.locator('#memo-text').inputValue(),'persist me');
+ assert.equal(await page.locator('#memo-list .memo-row').count(),2);
+ await page.getByRole('button',{name:'두 번째 메모 열기',exact:true}).click();assert.equal(await page.locator('#memo-text').inputValue(),'다른 메모 내용');
+ await page.getByRole('button',{name:'첫 번째 메모 열기',exact:true}).click();assert.equal(await page.locator('#memo-text').inputValue(),'persist me');
+ page.once('dialog',d=>d.dismiss());await page.getByRole('button',{name:'두 번째 메모 삭제',exact:true}).click();assert.equal(await page.locator('#memo-list .memo-row').count(),2);
+ page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'두 번째 메모 삭제',exact:true}).click();assert.equal(await page.locator('#memo-list .memo-row').count(),1);
+ await page.locator('#home-return').click();
  await page.locator('.tile-todo .home-app').click();assert(await page.locator('#todo-list input').isChecked());await page.locator('#home-return').click();
  await page.locator('#home-edit').click();await page.locator('.tile-memo .tile-icon-reset').click();await page.waitForFunction(()=>!DESK.store.get().home.icons.memo);await page.waitForFunction(()=>!document.querySelector('.tile-memo img'));assert(!(await page.locator('.tile-memo .home-app-icon').evaluate(e=>e.classList.contains('is-custom'))));
  await page.locator('#home-edit-done').click();

@@ -537,10 +537,61 @@
     const quote=$('#home-quote'); quote.hidden=!d.isQuote; setText(quote,d.isQuote?d.status:'');
     syncPhoto(); timerTick();
   }
+  // Auto-save on input, with an explicit Save button and a separate new draft.
+  // Keep unsaved text in the editor when storage is full; never switch over it.
+  let memoId=null,memoDirty=false;
+  function memoTitle(note) {
+    return note.title.trim() || note.text.split(/\r?\n/).find(line=>line.trim())?.trim().slice(0,60) || '제목 없음';
+  }
+  function memoStatus(text,error=false) {
+    const node=$('#memo-status');node.textContent=text;node.dataset.error=String(error);
+  }
+  function renderMemos() {
+    const list=$('#memo-list'),notes=tools().memos;
+    list.replaceChildren();setText($('#memo-count'),notes.length+'개');$('#memo-empty').hidden=notes.length>0;
+    notes.forEach(note=>{
+      const title=memoTitle(note);
+      const row=el('li','memo-row'+(note.id===memoId?' is-active':''));
+      row.dataset.id=note.id;
+      const open=btn('',()=>openMemo(note.id),'memo-open');
+      open.setAttribute('aria-label',title+' 열기');open.title=title;
+      if(note.id===memoId)open.setAttribute('aria-current','true');
+      open.append(el('strong','',title),el('span','',note.text.replace(/\s+/g,' ').trim().slice(0,100)||'내용 없음'));
+      const del=btn('삭제',()=>{
+        if(!confirm('“'+title+'” 메모를 삭제할까요?'))return;
+        if(!DESK.store.memoRemove(note.id)){memoStatus('삭제하지 못했어요. 저장 공간을 확인해주세요.',true);return;}
+        if(memoId===note.id){memoId=null;memoDirty=false;$('#memo-title').value='';$('#memo-text').value='';memoStatus('메모를 삭제했어요.');}
+        renderMemos();
+      },'btn btn-ghost btn-sm memo-delete');
+      del.setAttribute('aria-label',title+' 삭제');row.append(open,del);list.append(row);
+    });
+  }
+  function saveMemo(explicit=false) {
+    const title=$('#memo-title').value,text=$('#memo-text').value;
+    const result=DESK.store.memoWrite(memoId,title,text);
+    if(!result.ok){memoDirty=true;memoStatus('저장하지 못했어요. 다른 메모를 지워 공간을 확보하거나 내용을 복사해두세요.',true);return false;}
+    memoId=result.id;memoDirty=false;
+    memoStatus(memoId?(explicit?'저장했어요.':'이 기기에 자동 저장했습니다.'):'제목이나 내용을 입력해 주세요.');
+    renderMemos();
+    return true;
+  }
+  function loadMemoEditor(id) {
+    const note=tools().memos.find(n=>n.id===id);
+    memoId=note?.id||null;memoDirty=false;
+    $('#memo-title').value=note?.title||'';$('#memo-text').value=note?.text||'';
+    memoStatus('이 기기에 자동 저장됩니다.');renderMemos();
+  }
+  function openMemo(id) {
+    if(memoDirty&&!saveMemo())return;
+    if(!DESK.store.memoSelect(id)){memoStatus('메모를 열지 못했어요. 저장 공간을 확인해주세요.',true);return;}
+    loadMemoEditor(id);
+    $('#content-panel').scrollTop=0;
+    if(id===null)$('#memo-title').focus();
+  }
   function enter(name) {
     if (name!=='home' && editing) edit(false);
     if (name==='home') render();
-    if (name==='memo') $('#memo-text').value=tools().memo;
+    if (name==='memo') { if(memoDirty)renderMemos();else loadMemoEditor(tools().activeMemoId); }
     if (name==='todo') renderTodos();
     if (name==='shortcuts') renderShortcuts();
     if (name==='lunch') renderLunch();
@@ -623,7 +674,9 @@
       $('#home-'+prefix+'-upload').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f){if(prefix==='icon')updateIcon($('#home-icon-target').value,f);else replaceImage(key(),f);}};
       $('#home-'+prefix+'-reset').onclick=()=>replaceImage(key(),null);
     }
-    $('#memo-text').oninput=e=>update((h,t)=>t.memo=e.target.value);
+    $('#memo-title').oninput=$('#memo-text').oninput=()=>{memoDirty=true;saveMemo();};
+    $('#memo-new').onclick=()=>openMemo(null);
+    $('#memo-save').onclick=()=>saveMemo(true);
     $('#todo-form').onsubmit=e=>{e.preventDefault();const input=$('#todo-text'),text=input.value.trim();if(!text)return;update((h,t)=>t.todos.push({id:DESK.store.makeId(),text,done:false}));input.value='';renderTodos();};
     $('#timer-minutes').onchange=e=>{const v=Number(e.target.value);if(!Number.isFinite(v)||v<1||v>1440){e.target.value=tools().timer.duration/60;return;}update((h,t)=>{t.timer.duration=Math.round(v*60);t.timer.remaining=t.timer.duration;t.timer.deadline=null;});timerTick();};
     $('#timer-start').onclick=()=>{update((h,t)=>{const x=t.timer;if(x.deadline){x.remaining=seconds(x);x.deadline=null;}else{x.remaining=x.remaining||x.duration;x.deadline=Date.now()+x.remaining*1000;}});timerTick();};
@@ -631,6 +684,6 @@
     for(const key of ['C','⌫','±','÷','7','8','9','×','4','5','6','−','1','2','3','+','0','.','=']) $('#calc-keys').append(btn(key,()=>calculator(key),'calc-key'));
     refresh();
   }
-  function reset() { if(spinTimer!==null)clearTimeout(spinTimer);spinTimer=null;rotation=0;resetLinkForm();editing=false; $('#home-layout-controls').hidden=true; $('#home-editor').hidden=true; $('#home-edit').textContent='편집'; calc='0';acc=null;op=null;fresh=true;setText($('#calc-display'),'0');refresh(); }
+  function reset() { memoId=null;memoDirty=false; if(spinTimer!==null)clearTimeout(spinTimer);spinTimer=null;rotation=0;resetLinkForm();editing=false; $('#home-layout-controls').hidden=true; $('#home-editor').hidden=true; $('#home-edit').textContent='편집'; calc='0';acc=null;op=null;fresh=true;setText($('#calc-display'),'0');refresh(); }
   DESK.home={init,enter,tick,reset};
 })(window.DESK);

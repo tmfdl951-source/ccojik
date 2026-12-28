@@ -4,7 +4,7 @@
 
   const KEY = 'ccojik-desk-v1';
 
-  const SCHEMA_VERSION = 14;
+  const SCHEMA_VERSION = 15;
   const CCOJIK_LINK = {id:'link-ccojik',name:'꼬직',url:'https://www.instagram.com/ccojik.dh/',pinned:false};
 
   // 기본 캐릭터도 최애 프로필 하나로 다룬다 — 이름/한마디를 똑같이 쓸 수 있게.
@@ -157,7 +157,7 @@
     onboarded: false,
     theme: 'mono',
     home: { order: ['work','shortcuts','lunch','todo','theme','clip','translator','photo','calc','dday','calendar','memo','settings','timer'], dock: ['calendar','memo','settings','timer'], positions: {work:{col:1,row:1},shortcuts:{col:3,row:1},lunch:{col:4,row:1},todo:{col:3,row:2},theme:{col:4,row:2},clip:{col:1,row:3},translator:{col:2,row:3},photo:{col:3,row:3},calc:{col:1,row:4},dday:{col:2,row:4}}, sizes: {}, iconScales: {}, icons: {}, iconOriginals: {}, iconAuto: true, iconSet: 'soft', photoFrame: 'none', photoId: null, photoOriginalId: null, wallpaperId: null, background: '#f5f5f3', wallpaperFit: 'cover', wallpaperVeil: 0 },
-    tools: { memo: '', todos: [], timer: { duration: 1500, remaining: 1500, deadline: null }, shortcuts: [{...CCOJIK_LINK}], lunch: { menus: ['김치찌개','돈까스','비빔밥','제육볶음','국밥','쌀국수','햄버거','샐러드'], last: '' } },
+    tools: { memos: [], activeMemoId: null, todos: [], timer: { duration: 1500, remaining: 1500, deadline: null }, shortcuts: [{...CCOJIK_LINK}], lunch: { menus: ['김치찌개','돈까스','비빔밥','제육볶음','국밥','쌀국수','햄버거','샐러드'], last: '' } },
     // taxMode 는 입력한 월급이 세전인지 세후인지를 기록한다 (금액 자체는 그대로 쓴다)
     salary: { monthly: 3000000, workDays: 21, payday: 25, taxMode: 'gross' },
     work: { start: '09:00', end: '18:00', lunchStart: '12:00', lunchEnd: '13:00' },
@@ -336,7 +336,22 @@
     next.home.wallpaperVeil = Math.min(60,Math.max(0,Math.round(next.home.wallpaperVeil)));
     for (const key of ['photoId','photoOriginalId','wallpaperId']) if (typeof next.home[key] !== 'string') next.home[key] = null;
     const menus = Array.isArray(t.lunch?.menus) ? [...new Set(t.lunch.menus.filter(x=>typeof x==='string').map(x=>x.trim().slice(0,30)).filter(Boolean))].slice(0,24) : base.tools.lunch.menus;
-    next.tools = { memo: typeof t.memo === 'string' ? t.memo : '', todos: Array.isArray(t.todos) ? t.todos.filter(x => x && typeof x.id === 'string' && typeof x.text === 'string') : [],
+    // v15: migrate the previous single memo exactly once. An empty new array
+    // is intentional (e.g. all notes deleted), so never resurrect old text.
+    const memos = [], memoIds = new Set();
+    if (Array.isArray(t.memos)) {
+      for (const note of t.memos) {
+        if (!note || typeof note.id !== 'string' || !note.id || memoIds.has(note.id) || typeof note.text !== 'string') continue;
+        memoIds.add(note.id);
+        memos.push({id:note.id, title:typeof note.title==='string'?note.title.slice(0,80):'', text:note.text,
+          updatedAt:Number.isFinite(note.updatedAt)&&note.updatedAt>=0&&note.updatedAt<=8640000000000000?note.updatedAt:0});
+      }
+    } else if (typeof t.memo === 'string' && t.memo.length) {
+      memos.push({id:'legacy-memo',title:'기존 메모',text:t.memo,updatedAt:0});
+      memoIds.add('legacy-memo');
+    }
+    const activeMemoId = memoIds.has(t.activeMemoId)?t.activeMemoId:(!Array.isArray(t.memos)&&memos.length?memos[0].id:null);
+    next.tools = { memos, activeMemoId, todos: Array.isArray(t.todos) ? t.todos.filter(x => x && typeof x.id === 'string' && typeof x.text === 'string') : [],
       timer: { ...base.tools.timer, ...(t.timer || {}) }, shortcuts, lunch: {menus,last:menus.includes(t.lunch?.last)?t.lunch.last:''} };
     const tm = next.tools.timer;
     for (const key of ['duration','remaining']) if (!Number.isFinite(tm[key]) || tm[key] < (key==='duration'?60:0) || tm[key] > 86400) tm[key] = base.tools.timer[key]; else tm[key]=Math.round(tm[key]);
@@ -464,8 +479,9 @@
   function save() {
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
+      return true;
     } catch (err) {
-      /* 용량 초과·프라이빗 모드 등: 저장만 건너뛴다 */
+      return false;
     }
   }
 
@@ -476,6 +492,36 @@
   function update(fn) {
     fn(get());
     save();
+  }
+
+  // Memo-only transaction: do not report a successful write when storage is full.
+  function commitMemos(memos, activeMemoId) {
+    const t=get().tools, old=t.memos, selected=t.activeMemoId;
+    t.memos=memos;t.activeMemoId=activeMemoId;
+    if (save()) return true;
+    t.memos=old;t.activeMemoId=selected;
+    return false;
+  }
+  function memoWrite(id,title,text) {
+    const t=get().tools, existing=t.memos.find(n=>n.id===id);
+    if (id && !existing) return {ok:false,id};
+    title=String(title||'').slice(0,80);text=String(text||'');
+    if (!existing && !title.trim() && !text.trim()) return {ok:true,id:null};
+    if (existing && existing.title===title && existing.text===text) return {ok:true,id};
+    if (!existing) { do { id=makeId(); } while(t.memos.some(n=>n.id===id)); }
+    const note={id,title,text,updatedAt:Date.now()};
+    const memos=[note,...t.memos.filter(n=>n.id!==id)];
+    return {ok:commitMemos(memos,id),id};
+  }
+  function memoSelect(id) {
+    const t=get().tools;
+    if (id!==null && !t.memos.some(n=>n.id===id)) return false;
+    return id===t.activeMemoId || commitMemos(t.memos,id);
+  }
+  function memoRemove(id) {
+    const t=get().tools;
+    if(!t.memos.some(n=>n.id===id))return false;
+    return commitMemos(t.memos.filter(n=>n.id!==id),t.activeMemoId===id?null:t.activeMemoId);
   }
 
   function reset() {
@@ -489,7 +535,7 @@
   }
 
   DESK.store = {
-    load, save, get, update, reset, makeId, monthKey,
+    load, save, get, update, reset, makeId, monthKey, memoWrite, memoSelect, memoRemove,
     DEFAULTS, BASE_ID, blankFavorite, layoutPlan, placeTile, dimensions, isWidget, shortcutUrl,
   };
 })(window.DESK);
