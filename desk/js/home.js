@@ -525,6 +525,35 @@
     }
     setText($('#calc-display'),calc);
   }
+  // Use the same calculation path for clicks, main keyboard and physical numpad.
+  // Numpad scan codes also work when Num Lock is off (only in the calculator).
+  const calcNumpad = Object.freeze({
+    NumpadAdd:'+', NumpadSubtract:'−', NumpadMultiply:'×', NumpadDivide:'÷',
+    NumpadDecimal:'.', NumpadComma:'.', NumpadEnter:'=', NumpadEqual:'='
+  });
+  const calcKeyboard = Object.freeze({
+    '+':'+', '-':'−', '−':'−', '*':'×', '×':'×', '/':'÷', '÷':'÷',
+    '.':'.', ',':'.', '=':'=', Enter:'=', Backspace:'⌫',
+    Delete:'C', Escape:'C', c:'C', C:'C'
+  });
+  function calculatorKeydown(event) {
+    const app=$('#app'), screen=$('#screen-calc');
+    if (app.dataset.screen!=='calc' || screen.hidden || app.classList.contains('is-collapsed')) return;
+    if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (document.querySelector('dialog[open], [aria-modal="true"]:not([hidden])') || !$('#onb').hidden) return;
+    const target=event.target;
+    if (target instanceof Element && (target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])') || target.isContentEditable)) return;
+    // Let Enter activate navigation/header buttons if focus was deliberately moved there.
+    if (event.key==='Enter' && target instanceof Element && target.closest('button') && !screen.contains(target) && target.getClientRects().length) return;
+    const digit=/^Numpad([0-9])$/.exec(event.code);
+    const key=digit ? digit[1] : Object.hasOwn(calcNumpad,event.code) ? calcNumpad[event.code] :
+      /^[0-9]$/.test(event.key) ? event.key : Object.hasOwn(calcKeyboard,event.key) ? calcKeyboard[event.key] : '';
+    if (!key) return;
+    // Prevent Enter from also clicking the currently focused key, and stop
+    // Backspace/number-pad navigation keys from acting on the page.
+    event.preventDefault();
+    calculator(key);
+  }
   let lastData = null;
   function tick(d) {
     lastData=d;
@@ -687,6 +716,7 @@
     $('#timer-start').onclick=()=>{update((h,t)=>{const x=t.timer;if(x.deadline){x.remaining=seconds(x);x.deadline=null;}else{x.remaining=x.remaining||x.duration;x.deadline=Date.now()+x.remaining*1000;}});timerTick();};
     $('#timer-reset').onclick=()=>{update((h,t)=>{t.timer.remaining=t.timer.duration;t.timer.deadline=null;});timerTick();};
     for(const key of ['C','⌫','±','÷','7','8','9','×','4','5','6','−','1','2','3','+','0','.','=']) $('#calc-keys').append(btn(key,()=>calculator(key),'calc-key'));
+    document.addEventListener('keydown',calculatorKeydown);
     refresh();
   }
   function reset() { memoId=null;memoDirty=false; if(spinTimer!==null)clearTimeout(spinTimer);spinTimer=null;rotation=0;resetLinkForm();editing=false; $('#home-layout-controls').hidden=true; $('#home-editor').hidden=true; $('#home-edit').textContent='편집'; calc='0';acc=null;op=null;fresh=true;setText($('#calc-display'),'0');refresh(); }

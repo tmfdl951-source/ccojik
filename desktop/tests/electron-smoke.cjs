@@ -131,6 +131,13 @@ const path=require('node:path');
   for(const id of ['work','calendar','translator','clip','dday','theme','settings','memo','todo','timer','calc','shortcuts','lunch']){
     await page.locator('#home-grid .tile-'+id+' .home-app,#home-dock-apps [data-id="'+id+'"]').click();
     await page.locator('#screen-'+id).waitFor({state:'visible'});await sameSize(id+' open');
+    if(id==='calc'){
+      for(const key of ['Escape','Numpad1','Numpad2','NumpadDecimal','Numpad5','NumpadMultiply','Numpad2','NumpadEnter'])await page.keyboard.press(key);
+      assert.equal(await page.locator('#calc-display').textContent(),'25');
+      for(const key of ['Delete','3','0','Backspace','6','/','4','Enter'])await page.keyboard.press(key);
+      assert.equal(await page.locator('#calc-display').textContent(),'9');
+      console.log('PASS: calculator numpad and keyboard in Electron');
+    }
     await page.locator('#home-return').click();await sameSize(id+' home');
   }
   await page.locator('#home-edit').click();await sameSize('edit');await page.locator('#home-edit').click();await sameSize('edit done');

@@ -241,7 +241,30 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
    let shape=await checkCalc();assert(shape.ratio>.60&&shape.height>=65&&!shape.overflow&&shape.scroll<=3,JSON.stringify(shape));
    await page.setViewportSize({width:320,height:600});shape=await checkCalc();assert(shape.height>=48&&!shape.overflow,JSON.stringify(shape));
    await page.setViewportSize({width:400,height:720});
-   for(const k of ['7','×','8','='])await page.locator('#calc-keys button').filter({hasText:new RegExp('^'+k.replace(/[.*+?^$${}()|[\]\\]/g,'\\$&')+'$')}).click();assert.equal(await page.locator('#calc-display').textContent(),'56');}
+   for(const k of ['7','×','8','='])await page.locator('#calc-keys button').filter({hasText:new RegExp('^'+k.replace(/[.*+?^$${}()|[\]\\]/g,'\\$&')+'$')}).click();assert.equal(await page.locator('#calc-display').textContent(),'56');
+   const display=()=>page.locator('#calc-display').textContent();
+   const keys=async(seq,expected)=>{for(const key of seq)await page.keyboard.press(key);assert.equal(await display(),expected,seq.join(' '));};
+   // Physical numpad codes, including navigation-mode digits and decimal.
+   await keys(['Escape','Numpad1','Numpad2','NumpadDecimal','Numpad5','NumpadAdd','Numpad7','NumpadEnter'],'19.5');
+   await keys(['Delete','Numpad8','NumpadMultiply','Numpad6','NumpadEnter'],'48');
+   await keys(['Escape','Numpad9','NumpadSubtract','Numpad3','NumpadEnter'],'6');
+   await keys(['Escape','Numpad8','NumpadDivide','Numpad2','NumpadEnter'],'4');
+   await keys(['Escape','1','2','Backspace','3','+','4','Enter'],'17');
+   await page.locator('#calc-keys button').filter({hasText:/^C$/}).click();
+   await keys(['Numpad5','NumpadAdd','Numpad5','NumpadEnter'],'10'); // Enter must not also activate focused C.
+   await page.locator('#help-btn').click();
+   await page.keyboard.press('Numpad9');assert.equal(await display(),'10');
+   await page.locator('#help-close').click();
+   await page.locator('#home-return').click();
+   await page.locator('.tile-memo .home-app,#home-dock-apps [data-id=memo]').click();
+   const oldMemo=await page.locator('#memo-text').inputValue();
+   await page.locator('#memo-text').fill('');await page.keyboard.type('123+45');assert.equal(await page.locator('#memo-text').inputValue(),'123+45');
+   assert.equal(await display(),'10','calculator keys must not intercept other apps');
+   await page.locator('#memo-text').fill(oldMemo);
+   await page.locator('#home-return').click();await page.locator('.tile-calc .home-app,#home-dock-apps [data-id=calc]').click();
+   await keys(['Escape','Numpad0','Numpad1','Numpad4','NumpadEnter'],'14');
+   console.log('PASS: calculator numpad, main keyboard, mixed click, modal and memo isolation');
+  }
   await page.locator('#home-return').click();
   assert.deepEqual(await shellSize(),homeSize,id+' changed the home size upon return');
  }
