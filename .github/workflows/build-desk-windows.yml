@@ -145,7 +145,7 @@ jobs:
             if ($draft -ne 'true') { throw 'Release already published; refusing to overwrite it' }
             gh release upload $tag @files --repo $env:GITHUB_REPOSITORY --clobber
           } else {
-            gh release create $tag @files --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title "꼬직 DESK $version" --notes "v1.1.12: 계산기에서 텐키 및 일반 키보드 입력 지원. 숫자, 사칙연산, 소수점, Enter, Backspace, Esc/Delete 초기화. 기존 클릭 입력, 화면 크기, 다른 앱 입력 및 사용자 설정 유지."
+            gh release create $tag @files --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title "꼬직 DESK $version" --notes "v1.1.13: 처음 배포된 꾸미기 복원 기능. 기본 배경, 캐릭터 아이콘, 홈 배치와 독, 크기, 사진, 테마 및 글꼴 복원. 메모, 일정, 급여 및 업무 데이터 유지. 배치 초기화와 기본 배경 복원 개선."
           }
           if ($LASTEXITCODE -ne 0) { throw 'Release assets upload failed' }
           gh release edit $tag --repo $env:GITHUB_REPOSITORY --draft=false --latest

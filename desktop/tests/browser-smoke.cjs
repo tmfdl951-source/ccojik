@@ -359,9 +359,9 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
  await page.locator('.tile-theme .home-app').click();
  await page.locator('#theme-wallpaper-section summary').click();
  await page.locator('#theme-wall-reset').click();
- await page.waitForFunction(()=>!DESK.store.get().home.wallpaperId&&!document.querySelector('#screen-home').style.backgroundImage);
+ await page.waitForFunction(()=>DESK.store.get().home.wallpaperId==='preset-v1-wallpaper'&&document.querySelector('#screen-home').style.backgroundImage.includes('blob:')&&!DESK.home.isBusy());
  await page.locator('#theme-wall-upload').setInputFiles(file);
- await waitId('wallpaperId');await page.waitForFunction(()=>document.querySelector('#theme-wallpaper-preview').style.backgroundImage.includes('blob:'));
+ await page.waitForFunction(()=>DESK.store.get().home.wallpaperId&&DESK.store.get().home.wallpaperId!=='preset-v1-wallpaper'&&!DESK.home.isBusy());await page.waitForFunction(()=>document.querySelector('#theme-wallpaper-preview').style.backgroundImage.includes('blob:'));
  assert.equal(await page.locator('#theme-wallpaper-preview').evaluate(e=>e.style.backgroundImage),await page.locator('#screen-home').evaluate(e=>e.style.backgroundImage));
  await page.locator('#theme-wall-fit').selectOption('contain');await page.locator('#theme-wall-veil').fill('25');
  assert.equal(await page.locator('#screen-home').evaluate(e=>e.style.backgroundSize),'cover, contain');
@@ -443,5 +443,21 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
      assert(await page.locator('.tile-photo img').evaluate(e=>{const p=e.parentElement.getBoundingClientRect(),r=e.getBoundingClientRect();return r.left>=p.left-1&&r.right<=p.right+1&&r.top>=p.top-1&&r.bottom<=p.bottom+1;}),theme+' photo bounds');
    }
  }
+ // Restore the actual creator appearance, including its bundled images, without clearing user data.
+ const appearanceBefore=await page.evaluate(()=>JSON.stringify({memos:DESK.store.get().tools.memos,favorites:DESK.store.get().favorites.filter(f=>f.id!==DESK.store.BASE_ID),salary:DESK.store.get().salary}));
+ await page.locator('#home-edit').click();
+ await page.locator('#home-order-reset').click();
+ assert.deepEqual(await page.evaluate(()=>DESK.store.get().home.dock),['calendar','memo','settings','timer']);
+ await page.locator('#home-appearance-reset').scrollIntoViewIfNeeded();
+ page.once('dialog',d=>d.accept());
+ await page.locator('#home-appearance-reset').click();
+ await page.waitForFunction(()=>document.querySelector('#screen-home').style.backgroundImage.includes('blob:')&&JSON.stringify(DESK.store.get().home)===JSON.stringify(DESK.store.firstRunAppearance().home)&&document.querySelector('#home-editor').hidden&&document.querySelectorAll('.home-app-icon.is-custom img').length===12&&[...document.querySelectorAll('.home-app-icon.is-custom img')].every(x=>x.complete&&x.naturalWidth>0));
+ assert.equal(await page.locator('html').getAttribute('data-theme'),'mocha');
+ assert.equal(await page.locator('html').getAttribute('data-desk-font'),'moduBold');
+ assert.equal(await page.evaluate(()=>JSON.stringify({memos:DESK.store.get().tools.memos,favorites:DESK.store.get().favorites.filter(f=>f.id!==DESK.store.BASE_ID),salary:DESK.store.get().salary})),appearanceBefore);
+ assert(await page.evaluate(async()=>!!(await DESK.db.get('preset-v1-wallpaper'))));
+ await page.reload();
+ await page.waitForFunction(()=>document.querySelector('#screen-home').style.backgroundImage.includes('blob:')&&DESK.store.get().home.wallpaperId==='preset-v1-wallpaper');
+ assert.deepEqual(await page.evaluate(()=>DESK.store.get().home),await page.evaluate(()=>DESK.store.firstRunAppearance().home));
  assert.deepEqual(errors,[]);console.log('PASS: launcher, 11 app routes, v8 migration, memo/todo/timer/calc, free positions, widget sizes, icon sizes, dock persistence, 3 IndexedDB uploads, brush erase/restore/undo/save, custom icon transparency/default restoration, reload, fold, retro theme; no page errors');await browser.close();server.close();
 })().catch(e=>{console.error(e);process.exit(1)});

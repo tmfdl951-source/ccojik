@@ -919,17 +919,20 @@
     $('#char-adjust').classList.toggle('is-off', charSettings().type === 'none');
   }
 
-  function resetDressUp() {
-    const fav = editing();
-    if (fav) FAV.update(fav.id, (f) => { f.accentColor = ''; });
-    DESK.store.update((st) => {
-      st.favoriteSettings.decoration = 'none';
-      st.favoriteSettings.decorationLevel = 'few';
-    });
+  async function resetDressUp() {
+    if (busy || DESK.home.isBusy()) { toast('이미지 편집이 끝난 뒤 다시 시도해주세요'); return; }
+    if (!window.confirm('처음 배포된 기본 테마로 돌아갈까요? 아이콘, 배경, 배치, 독, 사진, 글꼴이 복원됩니다. 메모, 할 일, 급여 등 업무 데이터와 등록한 최애는 유지됩니다.')) return;
+    if (!DESK.store.restoreAppearance()) { toast('저장하지 못했어요. 저장 공간을 확인해주세요'); return; }
+    window.CCOJIK_FONTS?.reset();
+    document.documentElement.dataset.theme = DESK.store.get().theme;
+    lastAccent = 'x';
     swatches = [];
+    cutAck = null;
+    await DESK.home.refreshAppearance();
     renderDressUp();
     renderSummary();
-    toast('꾸미기를 되돌렸어요');
+    show('home');
+    toast('처음 꾸미기로 복원했어요');
   }
 
   // ---- 처음 쓰는 사람 초기 설정 ----
@@ -1084,7 +1087,7 @@
   }
 
   function resetAll() {
-    if (!window.confirm('저장한 설정과 복붙 문구, 올린 최애 이미지가 모두 사라집니다. 초기화할까요?')) return;
+    if (!window.confirm('급여 설정, 메모, 할 일, 일정, 복붙 문구, 올린 이미지 등 모든 사용자 데이터가 삭제됩니다. 전체 초기화할까요?')) return;
     if (busy) { toast('배경을 제거하는 중이에요'); return; }
     // 올린 이미지(원본/누끼/보정본)를 먼저 비우고 설정을 지운다.
     // 순서가 반대면 어떤 이미지가 쓰이던 것인지 알 수 없어 고아 blob 이 남는다.
@@ -1205,7 +1208,7 @@
     $('#install-btn').addEventListener('click', clickInstall);
     $('#share-btn').addEventListener('click', clickShare);
     $('#reset-btn').addEventListener('click', resetAll);
-    $('#dressup-reset').addEventListener('click', resetDressUp);
+    for (const id of ['dressup-reset','home-appearance-reset','settings-appearance-reset']) $('#'+id).addEventListener('click', resetDressUp);
 
     $('#char-upload').addEventListener('change', (e) => {
       handleUpload(e.target.files && e.target.files[0]);

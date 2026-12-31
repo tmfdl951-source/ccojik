@@ -116,3 +116,28 @@ test('memo storage failure leaves previously saved notes and active selection in
  assert.equal(store.memoSelect(null),false);assert.equal(store.memoRemove('a'),false);
  assert.equal(store.get().tools.memos[0].text,'keep');assert.equal(store.get().tools.memos.length,1);assert.equal(store.get().tools.activeMemoId,'a');
 });
+
+test('appearance reset restores creator preset and retains work and favorite data on reload',()=>{
+ const fresh=load().state;
+ const {store,data}=load();
+ store.update(s=>{
+   s.onboarded=true;s.theme='retro98';s.home.wallpaperId='wall';s.home.icons={memo:'custom'};s.home.photoId='photo';s.home.photoFrame='heart';s.home.dock=['todo'];s.home.positions={memo:{col:1,row:1}};s.home.sizes={photo:'wide'};s.home.iconScales={memo:0.75};
+   s.salary.monthly=4500000;s.work.start='08:00';s.ddays=[{id:'d1',title:'휴가'}];s.leaveByYear={2026:{total:12,entries:[]}};
+   s.tools.todos=[{id:'t',text:'task',done:true}];s.tools.lunch={menus:['국밥'],last:'국밥'};s.tools.timer={duration:600,remaining:300,deadline:null};s.tools.shortcuts.push({id:'link-work',name:'업무',url:'https://example.com/',pinned:true});s.home.order.push('link-work');
+   s.favorites.push(store.blankFavorite({id:'fav-user',name:'내 최애',originalImageId:'my-photo'}));s.favoriteSettings.activeFavoriteId='fav-user';s.favoriteSettings.rotationMode='daily';s.characterSettings.scale=1.2;
+ });
+ assert(store.memoWrite(null,'','private memo').ok);
+ const before=JSON.parse(JSON.stringify(store.get()));
+ assert(store.restoreAppearance());
+ const after=load(JSON.parse(data.get('ccojik-desk-v1'))).state;
+ assert.deepEqual(after.home,fresh.home);assert.equal(after.theme,fresh.theme);assert.deepEqual(after.characterSettings,fresh.characterSettings);
+ assert.equal(after.favoriteSettings.activeFavoriteId,fresh.favoriteSettings.activeFavoriteId);assert.equal(after.favoriteSettings.rotationMode,'fixed');
+ assert.deepEqual(after.favorites[1],before.favorites[1]);assert.equal(after.favorites[0].accentColor,fresh.favorites[0].accentColor);
+ for(const k of ['salary','work','ddays','leaveByYear','clipboard','onboarded'])assert.deepEqual(after[k],before[k]);
+ for(const k of ['memos','todos','lunch','timer','activeMemoId'])assert.deepEqual(after.tools[k],before.tools[k]);
+ assert.deepEqual(after.tools.shortcuts,before.tools.shortcuts.map(x=>({...x,pinned:false})));
+});
+test('failed appearance save keeps existing settings',()=>{
+ const {store}=load(null,true);store.get().theme='retro98';store.get().home.wallpaperId='custom';const prev=JSON.stringify(store.get());
+ assert.equal(store.restoreAppearance(),false);assert.equal(JSON.stringify(store.get()),prev);
+});

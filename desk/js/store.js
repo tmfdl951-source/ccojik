@@ -524,6 +524,33 @@
     return commitMemos(t.memos.filter(n=>n.id!==id),t.activeMemoId===id?null:t.activeMemoId);
   }
 
+  // Restore the shipped creator preset, not the generic migration defaults.
+  // Appearance is a separate operation: never clear IndexedDB or work data.
+  function firstRunAppearance() { return JSON.parse(JSON.stringify(FIRST_RUN_APPEARANCE)); }
+
+  function restoreAppearance() {
+    const st=get(), preset=merge(null);
+    const previous={home:st.home,theme:st.theme,characterSettings:st.characterSettings,
+      favorites:st.favorites,favoriteSettings:st.favoriteSettings,tools:st.tools};
+    const base=preset.favorites[0];
+    st.home=preset.home;
+    st.theme=preset.theme;
+    st.characterSettings=preset.characterSettings;
+    st.favorites=st.favorites.map(f=>f.id===BASE_ID
+      ? {...f,accentColor:base.accentColor,showName:base.showName}
+      : f);
+    if(!st.favorites.some(f=>f.id===BASE_ID))st.favorites.unshift(base);
+    st.favoriteSettings={...st.favoriteSettings,
+      activeFavoriteId:BASE_ID,rotationMode:'fixed',
+      daily:preset.favoriteSettings.daily,dailyQuote:preset.favoriteSettings.dailyQuote,
+      decoration:preset.favoriteSettings.decoration,decorationLevel:preset.favoriteSettings.decorationLevel};
+    // Keep saved links, but remove their custom launcher placement for an exact preset.
+    st.tools={...st.tools,shortcuts:st.tools.shortcuts.map(x=>({...x,pinned:false}))};
+    if(save())return true;
+    Object.assign(st,previous);
+    return false;
+  }
+
   function reset() {
     try {
       localStorage.removeItem(KEY);
@@ -535,7 +562,7 @@
   }
 
   DESK.store = {
-    load, save, get, update, reset, makeId, monthKey, memoWrite, memoSelect, memoRemove,
+    load, save, get, update, reset, restoreAppearance, firstRunAppearance, makeId, monthKey, memoWrite, memoSelect, memoRemove,
     DEFAULTS, BASE_ID, blankFavorite, layoutPlan, placeTile, dimensions, isWidget, shortcutUrl,
   };
 })(window.DESK);
