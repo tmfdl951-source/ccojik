@@ -194,6 +194,12 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
      for(let i=0;i<2;i++)assert.equal(new Set(results.map(p=>p[i])).size,6,relation+' '+tone+' '+JSON.stringify(results));
     }
    }
+   await page.locator('#chips-relation').getByRole('button',{name:'상사',exact:true}).click();
+   await page.locator('#chips-intent').getByRole('button',{name:'자동',exact:true}).click();
+   await page.locator('#chips-tone').getByRole('button',{name:'부드럽게',exact:true}).click();
+   await page.locator('#tr-input').fill('아까부터 기다리고 있는데 자료 언제 주시나요?');
+   await page.locator('#tr-run').click();
+   assert.equal(await page.locator('#tr-results .result-text').first().innerText(),'바쁘시겠지만, 요청드린 자료를 언제쯤 전달받을 수 있을지 확인 부탁드립니다.');
    assert(Number.parseFloat(await page.locator('#tr-results .result-text').first().evaluate(e=>getComputedStyle(e).fontSize))>=16);
 
   }

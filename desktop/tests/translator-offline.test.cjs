@@ -116,3 +116,20 @@ test('situations express their actual purpose and automatic detection separates 
  assert.match(get('거절','내일까지 보내기 어려울 것 같아').recommended,/내일까지 보내기/);
  assert.match(get('거절','자료 보내줘').comment,/초안/);
 });
+
+test('waiting for requested deliverables uses a natural receipt inquiry, not the literal waiting preamble',()=>{
+ const text='아까부터 기다리고 있는데 자료 언제 주시나요?';
+ const expected='바쁘시겠지만, 요청드린 자료를 언제쯤 전달받을 수 있을지 확인 부탁드립니다.';
+ const get=(source=text,relation='상사',tone='soft',intent='자동')=>desk.translator.translateOfficeText({text:source,relation,tone,intent});
+ assert.equal(get().recommended,expected);
+ assert.equal(get().intent,'확인');
+ assert.equal(get(text,'상사','soft','확인').recommended,expected);
+ assert.match(get('계속 기다리고 있는데 수정본 언제까지 보내주실 수 있나요?').recommended,/요청드린 수정본을 언제까지 전달받을 수 있을지/);
+ assert.match(get('한참 기다리고 있는데 계약서 몇 시쯤 받을 수 있나요?').recommended,/계약서를 몇 시쯤/);
+ for(const relation of ['상사','동료','후배','거래처'])for(const tone of ['soft','base','firm']){
+   const outputs=['확인','요청','재촉','보고','거절','사과'].map(intent=>get(text,relation,tone,intent));
+   for(const result of outputs){assert(result.changed);assert.match(result.recommended,/자료/);assert.doesNotMatch(result.recommended,/아까부터 기다리고 있는데/);}
+   for(const field of ['recommended','short'])assert.equal(new Set(outputs.map(x=>x[field])).size,6);
+ }
+ assert.match(get('아까부터 기다리고 있는데 오늘 3시까지 자료 언제 주시나요?').recommended,/오늘 3시까지/);
+});

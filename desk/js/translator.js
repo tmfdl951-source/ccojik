@@ -368,9 +368,33 @@
     return renderInquiry({clause,relation,tone,intent});
   }
 
+  // Separate a colloquial waiting preamble from the actual delivery subject.
+  // Only match general waiting language; a concrete date/time or condition
+  // is not stripped, and other question/statement types use the normal parser.
+  function waitingDeliveryRewrite(raw,tone,relation,intent) {
+    const m=raw.match(/^(?:아까부터|계속|한참(?:\s*동안)?)\s*기다리고\s*있(?:는데|습니다만)\s*[,，]?\s*(.+?)\s*(언제\s*(?:까지|쯤)?|몇\s*시\s*(?:까지|쯤)?)\s*(?:주(?:시나요|실까요|실\s*수\s*있(?:나요|을까요)|나요|는지|세요)|보내\s*(?:주(?:시나요|실까요|실\s*수\s*있(?:나요|을까요)|세요)|나요|요|줄래요?)|받을\s*수\s*있(?:나요|을까요|어요)|전달(?:해\s*주실\s*수\s*있(?:나요|을까요)|\s*가능(?:한가요|할까요)))$/);
+    if(!m)return null;
+    let item=m[1].trim().replace(/(?:은|는|을|를)$/,'').trim()
+      .replace(/클린본(?!\s*(?:영상|파일))/g,'클린본 영상 파일');
+    if(!item||/[,.!?;:]/.test(item)||/(?:인데|지만|말고|제외|않고|기다리)/.test(item))return null;
+    const last=item.charCodeAt(item.length-1);
+    const object=item+(last>=0xac00&&last<=0xd7a3&&(last-0xac00)%28!==0?'을':'를');
+    const mark=m[2].replace(/\s+/g,'');
+    const when=mark.startsWith('몇시')?(mark.includes('까지')?'몇 시까지':'몇 시쯤'):(mark.includes('까지')?'언제까지':'언제쯤');
+    const honor=relation==='후배'?'요청한':'요청드린';
+    const target=/^(?:요청(?:한|드린|했던)|부탁(?:한|드린|했던))\s/.test(item)?object:honor+' '+object;
+    const clause=target+' '+when+' 전달받을 수 있을지';
+    const brief=item+' 전달 가능 '+(mark.includes('까지')?'기한':mark.startsWith('몇시')?'시간':'일정');
+    if(intent==='확인'&&relation==='상사'&&tone==='soft'){
+      return {recommended:'바쁘시겠지만, '+clause+' 확인 부탁드립니다.',short:clause+' 확인 부탁드려도 될까요?'};
+    }
+    return renderInquiry({clause,question:target+' '+when+' 전달받을 수 있을까요?',brief,relation,tone,intent});
+  }
+
   // Offline patterns: no network, no invented commitments or dates.
   function contextualRewrite(source, tone, relation, intent) {
     const raw=clean(source).replace(/[.!?。！？]+$/,'').trim();
+    const waiting=waitingDeliveryRewrite(raw,tone,relation,intent);if(waiting)return waiting;
     const timing=timingRewrite(raw,tone,relation,intent);if(timing)return timing;
     const subject=value=>value.trim().replace(/(?:은|는|을|를)$/,'').trim()
       .replace(/클린본(?!\s*(?:영상|파일))/g,'클린본 영상 파일');
